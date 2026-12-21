@@ -216,6 +216,108 @@ test("saves made from a list show on every remembered tab", async ({ page }) => 
   await expect(page.getByRole("listitem").filter({ hasText: "Old one" })).toContainText("Weekend Hauling");
 });
 
+// One case for each remaining kind of save (plan, Verification: "one browser test per kind of
+// save"). Each visits every tab first, so an old copy of it is remembered, then saves and
+// taps through the tabs without a reload.
+const link = (page: Page, name: string) => page.getByRole("main").getByRole("link", { name, exact: true });
+
+test("adding an item shows on every remembered tab", async ({ page }) => {
+  await signInNewAccount(page, "tabs-add");
+  await page.goto("/inbox");
+  await addItem(page, { title: "Already here" });
+  await visitEveryTab(page);
+  await open(page, "Inbox");
+  await addItem(page, { title: "Just added" });
+  for (const name of ["Today", "Everything", "Inbox"]) {
+    await open(page, name);
+    await expect(link(page, "Just added"), name).toBeVisible();
+  }
+});
+
+test("ticking an item in a list shows on every remembered tab", async ({ page }) => {
+  await signInNewAccount(page, "tabs-tick");
+  await page.goto("/inbox");
+  await addItem(page, { title: "Tick me" });
+  await visitEveryTab(page);
+  await open(page, "Inbox");
+  await page.getByRole("checkbox", { name: "Done: Tick me" }).click();
+  await expect(link(page, "Tick me")).toHaveCount(0);
+  await open(page, "Today");
+  await expect(page.getByRole("region", { name: "Done today" }).getByRole("link", { name: "Tick me" })).toBeVisible();
+  await open(page, "Everything");
+  await expect(page.getByRole("checkbox", { name: "Done: Tick me" })).toBeChecked();
+});
+
+test("saving an item's edit form shows on every remembered tab", async ({ page }) => {
+  await signInNewAccount(page, "tabs-edit");
+  await page.goto("/inbox");
+  await addItem(page, { title: "Old name" });
+  await visitEveryTab(page);
+  await link(page, "Old name").click();
+  const form = page.getByRole("form", { name: "Edit item" });
+  await form.getByLabel("Title").fill("New name");
+  await form.getByRole("button", { name: "Save changes" }).click();
+  await expect(form.getByRole("status")).toHaveText("Saved.");
+  for (const name of ["Inbox", "Today", "Everything"]) {
+    await open(page, name);
+    await expect(link(page, "New name"), name).toBeVisible();
+    await expect(link(page, "Old name"), name).toHaveCount(0);
+  }
+});
+
+test("reopening an item shows on every remembered tab", async ({ page }) => {
+  await signInNewAccount(page, "tabs-reopen");
+  await page.goto("/inbox");
+  await addItem(page, { title: "Not finished after all" });
+  await page.getByRole("checkbox", { name: "Done: Not finished after all" }).click();
+  await expect(link(page, "Not finished after all")).toHaveCount(0);
+  await visitEveryTab(page);
+  await link(page, "Not finished after all").click();
+  await page.getByRole("button", { name: "Reopen" }).click();
+  await expect(page.getByRole("button", { name: "Mark done" })).toBeVisible();
+  await open(page, "Inbox");
+  await expect(link(page, "Not finished after all")).toBeVisible();
+  await open(page, "Today");
+  await expect(page.getByRole("region", { name: "No date" }).getByRole("link", { name: "Not finished after all" })).toBeVisible();
+});
+
+test("a project made in the add box shows on the remembered Projects tab and in the side menu", async ({ page }) => {
+  await signInNewAccount(page, "tabs-add-project");
+  await page.goto("/inbox");
+  await addItem(page, { title: "Something" });
+  await visitEveryTab(page);
+  await open(page, "Inbox");
+  const box = addBox(page);
+  await box.getByLabel("New item").fill("Buy a second trailer");
+  await box.getByRole("combobox", { name: "Project" }).selectOption({ label: "New project…" });
+  await box.getByLabel("New project name").fill("Weekend Hauling");
+  await box.getByRole("button", { name: "Add" }).click();
+  await expect(box.getByRole("status")).toContainText("to Weekend Hauling");
+  await expect(page.getByRole("navigation", { name: "Your projects" }).getByRole("link", { name: "Weekend Hauling" })).toBeVisible();
+  await open(page, "Projects");
+  await expect(link(page, "Weekend Hauling")).toBeVisible();
+  await expect(link(page, "Buy a second trailer")).toBeVisible();
+});
+
+test("deleting a project shows on every remembered tab and in the side menu", async ({ page }) => {
+  await signInNewAccount(page, "tabs-delete-project");
+  await newProject(page, "Weekend Hauling");
+  await addItem(page, { title: "Orphaned to-do" });
+  await visitEveryTab(page);
+  const side = page.getByRole("navigation", { name: "Your projects" });
+  await side.getByRole("link", { name: "Weekend Hauling" }).click();
+  await page.getByRole("link", { name: "Delete" }).click();
+  await page.getByRole("button", { name: /Delete/ }).click();
+  await expect(title(page, "Projects")).toBeVisible();
+  await expect(page.getByText("No projects yet.")).toBeVisible();
+  await expect(side).toHaveCount(0);
+  await open(page, "Inbox");
+  await expect(link(page, "Orphaned to-do")).toBeVisible();
+  await open(page, "Today");
+  await expect(link(page, "Orphaned to-do")).toBeVisible();
+  await expect(link(page, "Weekend Hauling")).toHaveCount(0);
+});
+
 // Security: remembered tabs must never outlive the sign-in they were loaded under.
 test("after signing out, the next person on the same browser sees none of the last person's items", async ({ page }) => {
   await signInNewAccount(page, "tabs-person-a");
