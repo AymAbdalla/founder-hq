@@ -16,7 +16,8 @@ type State = { problems: string[]; added: string; attempt: number };
 // project, date and time, and press Add. "New project…" creates a project on the spot. Every field is held in
 // state, so nothing typed is lost when a save fails (spec P48). After an add, every choice
 // goes back to its start, so the next item never lands in a project by accident, and the
-// message says where the item went.
+// message says where the item went. Anything changed while the save was running is kept: it
+// belongs to the next item.
 export function AddItem({ projects, defaultProject = "" }: { projects: PickerProject[]; defaultProject?: string }) {
   const [title, setTitle] = useState("");
   const [kind, setKind] = useState<ItemKind>("todo");
@@ -33,14 +34,16 @@ export function AddItem({ projects, defaultProject = "" }: { projects: PickerPro
       try {
         const result = await createItemAction(form);
         if (!result.ok) return { problems: result.problems, added: "", attempt: prev.attempt + 1 };
-        setTitle("");
-        setKind("todo");
-        setPriority("");
-        setProject(defaultProject);
-        setNewProject("");
-        setDate("");
-        setTime("");
-        titleRef.current?.focus();
+        // A field goes back to its start only if it still holds what was sent.
+        const next = <T extends string>(name: string, now: T, start: T) => (now === (form.get(name) ?? "") ? start : now);
+        setTitle((now) => next("title", now, ""));
+        setKind((now) => next("kind", now, "todo"));
+        setPriority((now) => next("priority", now, ""));
+        setProject((now) => next("project", now, defaultProject));
+        setNewProject((now) => next("newProject", now, ""));
+        setDate((now) => next("date", now, ""));
+        setTime((now) => next("time", now, ""));
+        if (titleRef.current?.value === form.get("title")) titleRef.current.focus();
         const where = result.where ? `to ${result.where}` : "to the Inbox";
         return { problems: [], added: `Added “${result.title}” ${where}.`, attempt: prev.attempt + 1 };
       } catch {
@@ -50,8 +53,10 @@ export function AddItem({ projects, defaultProject = "" }: { projects: PickerPro
     { problems: [], added: "", attempt: 0 },
   );
 
+  // React resets a form after its action runs, which would put the drop-downs back on screen
+  // while the choices held above say otherwise. This box sets its own fields, so it opts out.
   return (
-    <form action={action} className="capture" aria-label="Add an item" noValidate>
+    <form action={action} onReset={(e) => e.preventDefault()} className="capture" aria-label="Add an item" noValidate>
       <div className="capture-line">
         <Icon name="plus" />
         <input

@@ -331,6 +331,59 @@ test("after an add, the add box starts fresh, so the next item doesn't land in t
   await expect(row(group(page, "To sort"), "Call the accountant")).toBeVisible();
 });
 
+// Spec P48: nothing typed is lost. A slow save must not wipe what was typed while it ran.
+test("typing the next item while the last one is still saving keeps what was typed", async ({ page }) => {
+  await signInNewAccount(page, "items-typing-ahead");
+  await page.goto("/inbox");
+  const box = addBox(page);
+  await page.route("**/*", async (route) => {
+    if (route.request().method() === "POST") await new Promise((r) => setTimeout(r, 1500));
+    await route.continue();
+  });
+
+  await box.getByLabel("New item").fill("First thing");
+  await box.getByLabel("Kind").selectOption({ label: "Idea" });
+  await box.getByLabel("Date").fill("2027-03-01");
+  await box.getByRole("button", { name: "Add" }).click();
+  await box.getByLabel("New item").fill("Second thing");
+  await box.getByLabel("Priority").selectOption({ label: "High" });
+  await box.getByLabel("Time").fill("09:30");
+  await expect(box.getByRole("status")).toContainText("Added “First thing”");
+
+  // Changed while saving: kept. Not touched since pressing Add: back to the start.
+  await expect(box.getByLabel("New item")).toHaveValue("Second thing");
+  await expect(box.getByLabel("Priority")).toHaveValue("high");
+  await expect(box.getByLabel("Time")).toHaveValue("09:30");
+  await expect(box.getByLabel("Kind")).toHaveValue("todo");
+  await expect(box.getByLabel("Date")).toHaveValue("");
+
+  // What the box shows is what gets saved.
+  await box.getByLabel("Date").fill("2027-04-02");
+  await box.getByRole("button", { name: "Add" }).click();
+  await expect(box.getByRole("status")).toContainText("Added “Second thing”");
+  await page.unrouteAll();
+  await page.reload();
+  const second = row(group(page, "To sort"), "Second thing");
+  await expect(second.getByRole("combobox")).toHaveValue("high");
+  await expect(second).toContainText("Apr 2, 2027 · 09:30");
+  await expect(row(group(page, "To sort"), "First thing").getByRole("combobox")).toHaveValue("");
+});
+
+test("an add that fails keeps every choice, not only the title (spec P48)", async ({ page, context }) => {
+  await signInNewAccount(page, "items-failed-choices");
+  await page.goto("/inbox");
+  const box = addBox(page);
+  await box.getByLabel("New item").fill("Fix the gate");
+  await box.getByLabel("Kind").selectOption({ label: "Feature" });
+  await box.getByLabel("Priority").selectOption({ label: "Medium" });
+  await context.setOffline(true);
+  await box.getByRole("button", { name: "Add" }).click();
+  await expect(alert(box, "Not saved")).toBeVisible();
+  await expect(box.getByLabel("New item")).toHaveValue("Fix the gate");
+  await expect(box.getByLabel("Kind")).toHaveValue("feature");
+  await expect(box.getByLabel("Priority")).toHaveValue("medium");
+});
+
 test("a longest-allowed item title and project name with no spaces fit a 400px screen (independent check F3)", async ({ page }) => {
   await signInNewAccount(page, "items-longtitle");
   const projectPage = await newProject(page, "W".repeat(80));

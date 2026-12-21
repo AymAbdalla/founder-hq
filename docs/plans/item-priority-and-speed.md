@@ -172,6 +172,7 @@ flowchart TD
 - 2026-12-21: links other than the five tabs are no longer loaded ahead at all; Next.js was already asking the server about project and page links, and a loading screen would have added every visible item.
 - 2026-12-21: saves now also refresh the side menu's project list, which used to keep a new, renamed or archived project's old state until a full reload.
 - 2026-12-21: the keep-awake job reads the site's address from the notification job's stored address instead of a new secret, so releasing it needs no extra setup.
+- 2026-12-21: after the independent check, the add box was fixed with Aym's yes ("Yes, add the six missing tab tests and fix the add box"). Adding an item cleared every field, including text typed for the next item while the save ran. Testing that found a second fault with the same effect: React put the drop-downs back on screen after every save, so a failed add also lost the chosen kind, project and priority. Both faults were there before this work.
 
 ### Tradeoffs
 
