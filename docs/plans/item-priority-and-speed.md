@@ -180,4 +180,4 @@ flowchart TD
 
 ### Open questions
 
-- 2026-12-21: `npm run audit`, part of `npm run check`, already failed on `709520e` before any change here: new advisories for semver (moderate, inside Next.js's image package, so it counts as shipped), cross-spawn (critical, development tools, Windows only) and minimatch (low). Fixing them changes package versions, which this plan does not cover. Needs Aym's decision before merge.
+- 2026-12-21: `npm run audit`, part of `npm run check`, already failed on `709520e` before any change here: new advisories for semver (moderate, inside Next.js's image package, so it counts as shipped), cross-spawn (critical, development tools, Windows only) and minimatch (low). Fixing them changes package versions, which this plan does not cover. **Answered Dec 21 ("Yes, update them"):** semver (6.3.2 and 7.8.6) and cross-spawn (7.1.2) updated in the lockfile only, all published more than 14 days ago; the audit passes. minimatch (low, development only) does not fail the audit and was left alone.
