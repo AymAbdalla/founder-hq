@@ -156,6 +156,98 @@ flowchart TD
 
 **It does not authorize:** pushing, opening a pull request, merging, touching the hosted database, deploying, or adding a package.
 
+## Addition, Dec 21: stay awake near the visitor
+
+Status: **approved by Aym on Dec 21, 2026** ("Approve, go"), including the early live test. Source of agreement: Aym's "lets fix the speed and bring that live as well" and "Go, both fixes" (Dec 21). Branch: `wake-near-visitors`, started from `build-public-hq` at `ff7ad5f`, because slices 20 to 23 are merged. Everything above this section stays as approved.
+
+### Why slice 23 was not enough
+
+Slices 20 to 23 went live on Dec 21. Slice 23's hosted check **failed**: after about 9 idle minutes the first response took 1.12 s and 0.94 s, against a target of 0.7 s. A third try (0.19 s) does not count, because the app had been used under 4 minutes earlier.
+
+Every page passes through two servers:
+
+- **The page server** runs in Oregon next to the database. The ping keeps it awake.
+- **The proxy** (`src/proxy.ts`) runs near the visitor, and Vercel does not let its region be chosen ([Vercel, read Dec 21](https://vercel.com/docs/functions/configuring-functions/region)). The ping starts in Oregon, so it wakes a copy near San Francisco. A visitor in the eastern US gets the copy in Washington DC, which had gone to sleep: Vercel recorded cold starts of 737 and 686 ms in those two tries, while the page server was awake.
+
+The proxy also waits on the database's sign-in service. In one signed-in visit it spent 1.17 s renewing the sign-in and fetching the key that verifies it. The renewal is needed about once an hour. The key is not: every page verifies the sign-in again itself.
+
+### Slices
+
+| # | Slice | Surfaces | Change | Acceptance check | Blocked by |
+| --- | --- | --- | --- | --- | --- |
+| 24 | **Ping from the East** | A small Supabase function, a new migration | The 4-minute job calls a function that runs in Virginia, and the function requests the public sign-in page. One request then passes through both the proxy near eastern visitors and the page server. Without the new settings, the job pings directly, as today. | Proof first, before anything depends on it: three calls 4 minutes apart arrive through Vercel's Washington DC side, and a visit after them finds the proxy awake. After release: first response under 0.7 s in 3 tries out of 3, each after 9 minutes in which Vercel shows no other visit. | — |
+| 25 | **A proxy that doesn't wait** | `src/lib/supabase/proxy-session.ts` | The proxy renews an expired sign-in, as today, and no longer fetches the verification key. | Test against a stand-in sign-in service: a current sign-in causes no requests from the proxy; an expired one causes exactly one renewal and saves the new sign-in; a forged sign-in still ends up on the sign-in page. | — |
+
+If the proof in slice 24 fails, the builder stops and tells Aym before building the rest of it.
+
+### Expected result
+
+| Visit | Now | Estimate after |
+| --- | --- | --- |
+| Back after 10 to 60 minutes | about 1 s or more | about 0.3 s |
+| Back after more than an hour, signed in | 1.2 s or more | about 0.8 to 1 s, so probably still over 0.7 s |
+
+The second row is measured and reported, not promised. It needs the sign-in renewed in Oregon.
+
+### Dependencies
+
+| Dependency | Needed by | Exists now? | Provider | If missing |
+| --- | --- | --- | --- | --- |
+| Supabase functions on the free plan (500,000 calls a month) | 24 | Yes, none used yet | — | — |
+| Running a function in a chosen region ([Supabase, read Dec 21](https://supabase.com/docs/guides/functions/regional-invocation)) | 24 | Documented; proven in the first step | — | Slice 24 stops |
+| Two new entries in the database's secret store: the function's address with its region, and a new shared secret | 24 | No | The builder makes the secret on Aym's Mac and never shows it | The job pings directly, as today |
+| Vercel's 30-minute detail view | Final timing | Yes, on the free plan | — | Idle gaps can't be proven, and the result is reported as unproven |
+
+### Verification
+
+| Requirement | Check | Runs now? |
+| --- | --- | --- |
+| The function requests only the sign-in page, and only with the right secret | Unit tests against a small local web server | Yes |
+| The job calls the function when set up, and pings directly when not | Database tests in local Supabase | Yes |
+| The proxy makes no needless requests and still renews | Tests against a stand-in sign-in service | Yes |
+| Signing in, staying signed in and signing out still work | The full `npm run check`, including the expired sign-in and next-person tests | Yes |
+| Speed after a break | Timed on the hosted copy, with Vercel's record of each idle gap | After release |
+
+### Security
+
+| Risk | What stops it |
+| --- | --- |
+| A stranger calls the function to use up the free allowance | It answers only to the shared secret, compared in constant time, and does nothing else. |
+| Someone makes the function request another address | The address is a setting on the function. Nothing in the request can change it. |
+| The proxy stops checking that a sign-in is genuine | It never decided who gets in. Every signed-in page verifies the sign-in, and the database checks it again on every request. A forged sign-in is tested. |
+| The new secret leaks | It is separate from the reminder job's secret, kept in the function's settings and the database's secret store, and never in files, logs or commands. |
+
+### The scheduled job, changed
+
+Still one run every 4 minutes with no retries and a 10-second limit: about 10,800 function calls in 30 days, 2% of Supabase's free allowance, and the same number of Vercel requests as today. Slice 23's stop rule and 24-hour usage check still apply. To go back to the direct ping, remove the function's address from the secret store.
+
+### Release
+
+After an independent Check, and in this order: merge (needs the word "merge"), store the settings, apply the migration, deploy the app, then time it. Aym's "bring that live as well" covers the live steps. To undo: remove the stored address and redeploy the previous version.
+
+### Not included
+
+- Moving the database and server to the eastern US. It would also fix visits after an hour away, but needs a new database project, moving the data and signing in again. **Decide at slice 19**, when the region is chosen anyway.
+- Visitors far from the eastern US, whose proxy copy can still be asleep. Revisit when HQ has other users.
+
+### Flow
+
+```mermaid
+flowchart TD
+  P[Proof: Virginia ping wakes the right copy] --> S24[24 Ping from the East]
+  S24 --> C2[Check in a fresh chat]
+  S25[25 A proxy that does not wait] --> C2
+  C2 --> M[Merge]
+  M --> G[Settings, migration, deploy]
+  G --> T[Time it after real idle gaps]
+```
+
+### Approval
+
+**Approving this addition authorizes:** building slices 24 and 25 on `wake-near-visitors`, committing them with their records, and one early live step: putting the small function on the hosted Supabase project with its secret and calling it by hand for the proof. Nothing calls it on a schedule until release.
+
+**It does not authorize:** pushing, a pull request, or merging.
+
 ## Decisions during build
 
 ### Interpretations
