@@ -1,6 +1,6 @@
 # Founder HQ: product spec
 
-Status: **approved by Aym on Nov 1, 2026, including all proposals P1 to P50** ("approve all"). Written Nov 1 and revised the same day after a three-angle helper review (faithfulness, acceptance checks, completeness). Revised Nov 2, 2026 with Aym's approval ("approved"): purpose, audience, "waiting on", AI tools in general, and the look of Today and Projects. The open items in section 8 are still open.
+Status: **approved by Aym on Nov 1, 2026, including all proposals P1 to P50** ("approve all"). Written Nov 1 and revised the same day after a three-angle helper review (faithfulness, acceptance checks, completeness). Revised Nov 2, 2026 with Aym's approval ("approved"): purpose, audience, "waiting on", AI tools in general, and the look of Today and Projects. Revised Dec 21, 2026 with Aym's approval ("Yes, go"): item priority (P51, P52, checks 64 to 67). The open items in section 8 are still open.
 
 This spec says what the public product does, not how it is built. Technology, hosting, name, web address and running cost are chosen in the plan (see Open items). Each subsection of section 3 has two lists:
 
@@ -65,6 +65,7 @@ People who build, run and grow projects (apps, side projects, businesses) have m
 **Agreed:**
 - An item is a to-do, a reminder, an idea or a feature, and belongs to a project or to the Inbox (no project).
 - **Waiting on** *(Nov 2)*: an item can wait on one or more other items, in the same project or another one. While it waits, it shows "Waiting on:" with their titles and stays out of Today. When the last item it waits on is ticked done, it becomes ready by itself. There are no chains, timelines or calculated start dates.
+- **P51. Priority** *(Dec 21)*: An item can have a priority: High, Medium, Low or none. New and existing items start at none. It can be set when adding an item, on its edit page, and directly from a list.
 
 **Proposed, not agreed (carried from the current page):**
 - P10. An item has a title, optional notes, an optional date and an optional time. A reminder must have a date. A time without a date means today. An empty title is refused with a message.
@@ -78,6 +79,7 @@ People who build, run and grow projects (apps, side projects, businesses) have m
 - Today, Inbox, Projects and Everything views.
 - *(Nov 2)* Today leaves out items that are waiting on other items. They show again once ready.
 - *(Nov 2)* **Done-work grid:** one square per day for the last year, shaded by how many items were ticked done that day, with today marked and a count above it. When GitHub is connected, a switch shows commits per day instead. Each project page has its own grid for that project. Ticking an item done updates today's square at once.
+- **P52. Order** *(Dec 21)*: Lists show higher priority first within their groups, then date, then oldest. A switch puts them back in date order. A project's next step is its highest-priority open item that isn't an idea and isn't waiting on another item.
 
 **Proposed, not agreed (carried from the current page):**
 - P14. **Today** shows overdue items, items due today, the next 7 days, later, and open items with no date. Ideas without a date are left out.
@@ -297,6 +299,12 @@ Checks are done from the outside, in a browser, on a phone, or with an AI tool. 
 62. Ask a connected AI tool to add an item that waits on another item. HQ shows it as waiting.
 63. Claude Desktop connects through MCP and lists the account's projects, like check 51.
 
+**Added Dec 21**
+64. **(P51)** Set High on an item while adding it, Medium on a second item from its edit page, and Low on a third directly from a list. Each shows after a reload. Set one back to none: it shows no priority after a reload.
+65. **(P52)** In Today, add three items with no date: the first with no priority, the second Low, the third High. They show as High, Low, then no priority. An overdue Low item still shows under Overdue, above all of them.
+66. **(P52)** Switch to date order: items show by date, then oldest first, whatever their priority. Switch back: higher priority comes first again.
+67. **(P52)** In a project with an older to-do with no priority and a newer High to-do, the project's next step is the High one. Make the High one wait on another item: the next step is no longer the High one.
+
 ## 6. Terms
 
 | Term | Meaning |
@@ -339,6 +347,9 @@ All decisions were made by Aym in chat on Nov 1, 2026 and recorded in docs/PLAN.
 | AI tools in general, including Claude Desktop | Approved Nov 2 |
 | GitHub sign-in joins an existing account when its verified email matches (P2 changed) | Chat Nov 2: "we can have github sign in normally", then "do it all" |
 | Look: rows instead of cards, green means done, done-work grid, 7-day strips, plan progress as blocks | Mobbin research and prototype v2, approved Nov 2 ("i like it, approve it") |
+| Priority is High, Medium, Low or none (not numbers or drag order) | Chat Dec 21: "High, Medium, Low (or none)" |
+| Priority always sets the order, with a switch back to date order; it also picks a project's next step | Chat Dec 21: "1, always" |
+| P51, P52 and checks 64 to 67 added to this spec | Chat Dec 21: "Yes, go" |
 
 ## 8. Open items
 
