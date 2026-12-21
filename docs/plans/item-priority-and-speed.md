@@ -270,6 +270,7 @@ flowchart TD
 
 - 2026-12-21: the row's drop-down is invisible and lies over a word chip, instead of showing the browser's own box; this keeps the chip as narrow as its word and still opens the phone's normal picker.
 - 2026-12-21: React keeps a loading screen up for at least 300 ms once it shows. Measured locally, a first visit shows its title after about 15 ms and its content after about 310 ms; going back to a remembered tab takes about 15 ms. A very quick first answer therefore shows slightly later than it could, in exchange for an instant response to every tap.
+- 2026-12-21, slice 25: the proxy only renews a sign-in and no longer checks that it is genuine. The pages already do that, so a comment in the file and a test with a forged sign-in now guard the rule that the proxy never decides who gets in.
 
 ### Open questions
 
