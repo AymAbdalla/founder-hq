@@ -59,7 +59,7 @@ function useMark(): Mark {
 export function NavLinks() {
   const { current } = useMark();
   return VIEWS.map((v) => (
-    <AppLink key={v.href} href={v.href} aria-current={v.href === current ? "page" : undefined}>
+    <AppLink key={v.href} href={v.href} prefetch="auto" aria-current={v.href === current ? "page" : undefined}>
       <Icon name={v.icon} />
       {v.label}
     </AppLink>

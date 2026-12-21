@@ -500,6 +500,11 @@ a.icon-btn { display: inline-grid; place-items: center; color: inherit; }
    link takes the "you are here" look at once. The pending marker is an empty span inside the
    link (AppLink), so nothing moves. */
 .link-pending { display: none; }
+.ghost { display: flex; flex-direction: column; margin-top: 8px; border-top: 1px solid var(--line); }
+.ghost span { height: 40px; border-bottom: 1px solid var(--line); display: flex; align-items: center; }
+.ghost span::before { content: ""; height: 10px; width: 46%; border-radius: 4px; background: var(--ground-3); }
+.ghost span:nth-child(3n + 2)::before { width: 62%; }
+.ghost span:nth-child(3n)::before { width: 34%; }
 .app::before {
   content: ""; position: fixed; top: 0; left: 0; right: 0; height: 2px; z-index: 50; pointer-events: none;
   background: var(--green); transform-origin: left; transform: scaleX(0); opacity: 0;

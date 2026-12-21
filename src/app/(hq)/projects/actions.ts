@@ -1,8 +1,12 @@
 "use server";
 
+import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { createProject, deleteProject, setProjectStatus, updateProject } from "@/lib/projects/data";
 import { isProjectId, isProjectStatus, parseProjectInput } from "@/lib/projects/input";
+
+// Every action that saves calls refresh(), so remembered tabs and the side menu's project list
+// never show old data.
 
 // Create and edit return a result instead of redirecting, so the form can keep what was
 // typed when something goes wrong (spec P48). The form moves to the project page on success.
@@ -20,6 +24,7 @@ export async function createProjectAction(form: FormData): Promise<SaveResult> {
   const parsed = parseProjectInput(fields(form));
   if (!parsed.ok) return { ok: false, problems: parsed.problems };
   const saved = await createProject(parsed.value);
+  if (saved.ok) refresh();
   return saved.ok ? { ok: true, id: saved.value.id } : { ok: false, problems: [saved.message] };
 }
 
@@ -29,6 +34,7 @@ export async function updateProjectAction(id: string, form: FormData): Promise<S
   if (!parsed.ok) return { ok: false, problems: parsed.problems };
   const { name, kind, summary, notes } = parsed.value;
   const saved = await updateProject(id, { name, kind, summary, notes });
+  if (saved.ok) refresh();
   return saved.ok ? { ok: true, id } : { ok: false, problems: [saved.message] };
 }
 
@@ -36,6 +42,7 @@ export async function updateProjectAction(id: string, form: FormData): Promise<S
 export async function setStatusAction(id: string, status: string): Promise<void> {
   if (!isProjectId(id) || !isProjectStatus(status)) redirect("/projects");
   const saved = await setProjectStatus(id, status);
+  if (saved.ok) refresh();
   redirect(saved.ok ? `/projects/${id}` : `/projects/${id}?error=status`);
 }
 
@@ -45,5 +52,6 @@ export async function deleteProjectAction(id: string, form: FormData): Promise<v
   if (!isProjectId(id)) redirect("/projects");
   const keepItems = form.get("items") !== "delete";
   const deleted = await deleteProject(id, keepItems);
+  if (deleted.ok) refresh();
   redirect(deleted.ok ? "/projects" : `/projects/${id}?error=delete`);
 }

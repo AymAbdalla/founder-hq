@@ -144,15 +144,15 @@ test("lists put higher priority first inside each group; the switch goes to date
 
   await page.goto("/");
   await expect(row(group(page, "Overdue"), "Overdue low")).toBeVisible();
-  expect(await titles(group(page, "No date"))).toEqual(["Undated high", "Undated low", "Undated none"]);
+  await expect.poll(() => titles(group(page, "No date"))).toEqual(["Undated high", "Undated low", "Undated none"]);
   const headings = await page.getByRole("heading", { level: 2 }).allTextContents();
   expect(headings.findIndex((h) => h.startsWith("Overdue"))).toBeLessThan(headings.findIndex((h) => h.startsWith("No date")));
 
   // The other lists follow the same order.
   await page.goto("/inbox");
-  expect(await titles(group(page, "To sort"))).toEqual(["Undated high", "Overdue low", "Undated low", "Undated none"]);
+  await expect.poll(() => titles(group(page, "To sort"))).toEqual(["Undated high", "Overdue low", "Undated low", "Undated none"]);
   await page.goto("/everything");
-  expect(await titles(group(page, "Items"))).toEqual(["Undated high", "Overdue low", "Undated low", "Undated none"]);
+  await expect.poll(() => titles(group(page, "Items"))).toEqual(["Undated high", "Overdue low", "Undated low", "Undated none"]);
 
   // Date order, on every list, after a reload too.
   await expect(order(page).getByRole("button", { name: "Priority" })).toHaveAttribute("aria-pressed", "true");
@@ -161,9 +161,9 @@ test("lists put higher priority first inside each group; the switch goes to date
   await expect.poll(() => titles(group(page, "Items"))).toEqual(byDate);
   await page.reload();
   await expect(order(page).getByRole("button", { name: "Date" })).toHaveAttribute("aria-pressed", "true");
-  expect(await titles(group(page, "Items"))).toEqual(byDate);
+  await expect.poll(() => titles(group(page, "Items"))).toEqual(byDate);
   await page.goto("/");
-  expect(await titles(group(page, "No date"))).toEqual(["Undated none", "Undated low", "Undated high"]);
+  await expect.poll(() => titles(group(page, "No date"))).toEqual(["Undated none", "Undated low", "Undated high"]);
 
   await order(page).getByRole("button", { name: "Priority" }).click();
   await expect.poll(() => titles(group(page, "No date"))).toEqual(["Undated high", "Undated low", "Undated none"]);
@@ -177,7 +177,7 @@ test("a project's next step is its highest-priority item that isn't waiting (che
   await expect(page.getByRole("heading", { level: 1, name: "Weekend Hauling" })).toBeVisible();
   await addItem(page, { title: "Wash the truck" });
   await addItem(page, { title: "Renew the insurance", priority: "High" });
-  expect(await titles(group(page, "To-dos and reminders"))).toEqual(["Renew the insurance", "Wash the truck"]);
+  await expect.poll(() => titles(group(page, "To-dos and reminders"))).toEqual(["Renew the insurance", "Wash the truck"]);
 
   const next = () => page.getByRole("row").filter({ hasText: "Weekend Hauling" }).locator(".c-next");
   await page.goto("/projects");

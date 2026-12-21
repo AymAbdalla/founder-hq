@@ -9,6 +9,8 @@ import { createProject } from "@/lib/projects/data";
 import { isProjectId, parseProjectInput } from "@/lib/projects/input";
 import { currentTimeZone } from "@/lib/time-zone";
 
+// Every action that saves calls refresh(), so tabs remembered in the browser never show old data.
+
 // The add box and the edit form get a result back instead of a redirect, so they can keep
 // what was typed when something goes wrong (spec P48).
 export type ItemSaveResult = { ok: true; title: string; where: string | null } | { ok: false; problems: string[] };
@@ -88,6 +90,7 @@ export async function setPriorityAction(id: string, priority: string): Promise<R
 export async function setDoneFromPageAction(id: string, done: boolean): Promise<void> {
   if (!isItemId(id)) redirect("/");
   const saved = await setItemDone(id, done === true);
+  if (saved.ok) refresh();
   redirect(saved.ok ? `/items/${id}` : `/items/${id}?error=done`);
 }
 
@@ -96,6 +99,7 @@ export async function deleteItemAction(id: string): Promise<void> {
   const found = await getItem(id);
   const back = found.ok && found.value?.project_id ? `/projects/${found.value.project_id}` : "/inbox";
   const deleted = await deleteItem(id);
+  if (deleted.ok) refresh();
   redirect(deleted.ok ? back : `/items/${id}?error=delete`);
 }
 
@@ -109,12 +113,14 @@ export async function addWaitAction(id: string, form: FormData): Promise<void> {
   const waitsOn = text(form, "waitsOn");
   if (!isItemId(waitsOn)) redirect(`/items/${id}?error=wait-pick`);
   const saved = await addWait(id, waitsOn);
+  if (saved.ok) refresh();
   redirect(saved.ok ? `/items/${id}` : `/items/${id}?error=${WAIT_ERRORS[saved.message] ?? "wait"}`);
 }
 
 export async function removeWaitAction(id: string, waitsOn: string): Promise<void> {
   if (!isItemId(id) || !isItemId(waitsOn)) redirect("/");
   const saved = await removeWait(id, waitsOn);
+  if (saved.ok) refresh();
   redirect(saved.ok ? `/items/${id}` : `/items/${id}?error=wait-remove`);
 }
 

@@ -163,15 +163,19 @@ flowchart TD
 - 2026-12-21: "Directly from a list" means every open row on Today, Inbox, project pages and Everything; finished rows have no control, because their order does not depend on it.
 - 2026-12-21: the Priority / Date switch shows only when a page has two or more items to order; with one or none it would do nothing.
 - 2026-12-21: in Everything, finished items stay below open ones, newest first, in both orders, as before.
+- 2026-12-21: "a loading screen for each tab" is one shared file that takes the tab's title from the address; item and project pages get the same grey rows without a title.
 
 ### Deviations
 
 - 2026-12-21: the add box's "Added …" message now wraps long words; a 200-character title with no spaces pushed the page to 2,542 px wide on a phone. The fault was there before this work, and slice 20's phone test found it.
 - 2026-12-21: three existing input tests that compare whole items gained `priority: null`, because P51 adds the field and starts it at none.
+- 2026-12-21: links other than the five tabs are no longer loaded ahead at all; Next.js was already asking the server about project and page links, and a loading screen would have added every visible item.
+- 2026-12-21: saves now also refresh the side menu's project list, which used to keep a new, renamed or archived project's old state until a full reload.
 
 ### Tradeoffs
 
 - 2026-12-21: the row's drop-down is invisible and lies over a word chip, instead of showing the browser's own box; this keeps the chip as narrow as its word and still opens the phone's normal picker.
+- 2026-12-21: React keeps a loading screen up for at least 300 ms once it shows. Measured locally, a first visit shows its title after about 15 ms and its content after about 310 ms; going back to a remembered tab takes about 15 ms. A very quick first answer therefore shows slightly later than it could, in exchange for an instant response to every tap.
 
 ### Open questions
 
