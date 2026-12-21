@@ -256,6 +256,7 @@ flowchart TD
 - 2026-12-21: the Priority / Date switch shows only when a page has two or more items to order; with one or none it would do nothing.
 - 2026-12-21: in Everything, finished items stay below open ones, newest first, in both orders, as before.
 - 2026-12-21: "a loading screen for each tab" is one shared file that takes the tab's title from the address; item and project pages get the same grey rows without a title.
+- 2026-12-21, slice 24 proof, passed on the hosted copy: three calls 4 minutes apart ran in us-east-1 and entered through Washington DC, and each found the proxy awake (33, 51 and 48 ms). A real browser visit 2 minutes after the third call, and 10 minutes after any visit but the function's, also found it awake for its home page (24 ms). A second copy started cold for a background file (614 ms), which does not hold up the page. The builder's own test visit came after that browser visit, so it is not counted.
 
 ### Deviations
 
@@ -265,6 +266,7 @@ flowchart TD
 - 2026-12-21: saves now also refresh the side menu's project list, which used to keep a new, renamed or archived project's old state until a full reload.
 - 2026-12-21: the keep-awake job reads the site's address from the notification job's stored address instead of a new secret, so releasing it needs no extra setup.
 - 2026-12-21: after the independent check, the add box was fixed with Aym's yes ("Yes, add the six missing tab tests and fix the add box"). Adding an item cleared every field, including text typed for the next item while the save ran. Testing that found a second fault with the same effect: React put the drop-downs back on screen after every save, so a failed add also lost the chosen kind, project and priority. Both faults were there before this work.
+- 2026-12-21, slice 24: the keep-awake tests now pause the local database's own scheduler while they run. It fired in the middle of one full run and made that test fail; the job itself was right.
 
 ### Tradeoffs
 
