@@ -160,8 +160,17 @@ flowchart TD
 
 ### Interpretations
 
+- 2026-12-21: "Directly from a list" means every open row on Today, Inbox, project pages and Everything; finished rows have no control, because their order does not depend on it.
+
 ### Deviations
+
+- 2026-12-21: the add box's "Added …" message now wraps long words; a 200-character title with no spaces pushed the page to 2,542 px wide on a phone. The fault was there before this work, and slice 20's phone test found it.
+- 2026-12-21: three existing input tests that compare whole items gained `priority: null`, because P51 adds the field and starts it at none.
 
 ### Tradeoffs
 
+- 2026-12-21: the row's drop-down is invisible and lies over a word chip, instead of showing the browser's own box; this keeps the chip as narrow as its word and still opens the phone's normal picker.
+
 ### Open questions
+
+- 2026-12-21: `npm run audit`, part of `npm run check`, already failed on `709520e` before any change here: new advisories for semver (moderate, inside Next.js's image package, so it counts as shipped), cross-spawn (critical, development tools, Windows only) and minimatch (low). Fixing them changes package versions, which this plan does not cover. Needs Aym's decision before merge.

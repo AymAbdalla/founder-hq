@@ -2,7 +2,7 @@
 
 import { useActionState, useRef, useState } from "react";
 import { createItemAction } from "@/app/(hq)/items/actions";
-import { ITEM_KINDS, KIND_LABEL, TITLE_MAX, type ItemKind } from "@/lib/items/input";
+import { ITEM_KINDS, KIND_LABEL, NO_PRIORITY, PRIORITIES, PRIORITY_LABEL, TITLE_MAX, type ItemKind, type Priority } from "@/lib/items/input";
 import { NAME_MAX } from "@/lib/projects/input";
 import { Icon } from "./icons";
 import type { PickerProject } from "./items";
@@ -12,14 +12,15 @@ const NEW_PROJECT = "new";
 
 type State = { problems: string[]; added: string; attempt: number };
 
-// Spec P11: one line to add an item. Type the title, optionally pick kind, project, date and
-// time, and press Add. "New project…" creates a project on the spot. Every field is held in
+// Spec P11: one line to add an item. Type the title, optionally pick kind, priority (P51),
+// project, date and time, and press Add. "New project…" creates a project on the spot. Every field is held in
 // state, so nothing typed is lost when a save fails (spec P48). After an add, every choice
 // goes back to its start, so the next item never lands in a project by accident, and the
 // message says where the item went.
 export function AddItem({ projects, defaultProject = "" }: { projects: PickerProject[]; defaultProject?: string }) {
   const [title, setTitle] = useState("");
   const [kind, setKind] = useState<ItemKind>("todo");
+  const [priority, setPriority] = useState<Priority | "">("");
   const [project, setProject] = useState(defaultProject);
   const [newProject, setNewProject] = useState("");
   const [date, setDate] = useState("");
@@ -34,6 +35,7 @@ export function AddItem({ projects, defaultProject = "" }: { projects: PickerPro
         if (!result.ok) return { problems: result.problems, added: "", attempt: prev.attempt + 1 };
         setTitle("");
         setKind("todo");
+        setPriority("");
         setProject(defaultProject);
         setNewProject("");
         setDate("");
@@ -71,6 +73,14 @@ export function AddItem({ projects, defaultProject = "" }: { projects: PickerPro
           {ITEM_KINDS.map((k) => (
             <option key={k} value={k}>
               {KIND_LABEL[k]}
+            </option>
+          ))}
+        </select>
+        <select name="priority" aria-label="Priority" className="chip-select" value={priority} onChange={(e) => setPriority(e.target.value as Priority | "")}>
+          <option value="">{NO_PRIORITY}</option>
+          {PRIORITIES.map((p) => (
+            <option key={p} value={p}>
+              {PRIORITY_LABEL[p]}
             </option>
           ))}
         </select>

@@ -6,11 +6,20 @@ import { isProjectId } from "@/lib/projects/input";
 export const ITEM_KINDS = ["todo", "reminder", "idea", "feature"] as const;
 export type ItemKind = (typeof ITEM_KINDS)[number];
 export const KIND_LABEL: Record<ItemKind, string> = { todo: "To-do", reminder: "Reminder", idea: "Idea", feature: "Feature" };
+// Spec P51, most important first. No priority is stored as empty (null).
+export const PRIORITIES = ["high", "medium", "low"] as const;
+export type Priority = (typeof PRIORITIES)[number];
+export const PRIORITY_LABEL: Record<Priority, string> = { high: "High", medium: "Medium", low: "Low" };
+export const NO_PRIORITY = "No priority";
 export const TITLE_MAX = 200;
 export const ITEM_NOTES_MAX = 10000;
 
 export function isItemKind(v: unknown): v is ItemKind {
   return typeof v === "string" && (ITEM_KINDS as readonly string[]).includes(v);
+}
+
+export function isPriority(v: unknown): v is Priority {
+  return typeof v === "string" && (PRIORITIES as readonly string[]).includes(v);
 }
 
 // Items use the same UUID rule as projects.
@@ -21,6 +30,7 @@ export function isItemId(v: unknown): v is string {
 export type ItemInput = {
   title: string;
   kind: ItemKind;
+  priority: Priority | null;
   notes: string | null;
   project_id: string | null;
   due_date: string | null;
@@ -41,6 +51,12 @@ export function parseItemInput(raw: Record<string, unknown>, today: string): Ite
   if (raw.kind !== undefined && raw.kind !== null && raw.kind !== "") {
     if (isItemKind(raw.kind)) kind = raw.kind;
     else problems.push("Choose to-do, reminder, idea or feature.");
+  }
+
+  let priority: Priority | null = null;
+  if (raw.priority !== undefined && raw.priority !== null && raw.priority !== "") {
+    if (isPriority(raw.priority)) priority = raw.priority;
+    else problems.push("Choose high, medium, low or no priority.");
   }
 
   const notesText = text(raw.notes);
@@ -72,5 +88,5 @@ export function parseItemInput(raw: Record<string, unknown>, today: string): Ite
 
   if (kind === "reminder" && due_date === null && dateText === "") problems.push("A reminder needs a date.");
 
-  return problems.length > 0 ? { ok: false, problems } : { ok: true, value: { title, kind, notes, project_id, due_date, due_time } };
+  return problems.length > 0 ? { ok: false, problems } : { ok: true, value: { title, kind, priority, notes, project_id, due_date, due_time } };
 }

@@ -43,6 +43,24 @@ describe("item fields and limits", () => {
     for (const kind of ["idea", "feature"]) expect((await add(a, { title: "K", kind })).error).toBeNull();
   });
 
+  // Spec P51. Guard: the database's own rule on the priority column, reached directly here.
+  it("starts with no priority, accepts high, medium and low, and can go back to none", async () => {
+    const { data, error } = await add(a, { title: "P" });
+    expect(error).toBeNull();
+    expect(data).toHaveProperty("priority", null);
+    for (const priority of ["high", "medium", "low", null]) {
+      const saved = await a.db.from("items").update({ priority }).eq("id", data!.id).select("priority").single();
+      expect(saved.error).toBeNull();
+      expect(saved.data).toEqual({ priority });
+    }
+  });
+
+  it("refuses any other priority with a rule violation", async () => {
+    for (const priority of ["urgent", "High", ""]) {
+      expect((await add(a, { title: "P", priority })).error?.code).toBe("23514");
+    }
+  });
+
   it("refuses a reminder without a date and accepts one with a date", async () => {
     expect((await add(a, { title: "R", kind: "reminder" })).error).not.toBeNull();
     expect((await add(a, { title: "R", kind: "reminder", due_date: "2026-11-05" })).error).toBeNull();

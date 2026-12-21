@@ -93,6 +93,16 @@ describe("two-account isolation: items and waits", () => {
     expect(data).toEqual({ title: "A's private item", done_at: null });
   });
 
+  it("does not let B see or change the priority of A's item", async () => {
+    const set = await a.db.from("items").update({ priority: "low" }).eq("id", aItem).select("priority");
+    expect(set.data).toEqual([{ priority: "low" }]);
+    const tried = await b.db.from("items").update({ priority: "high" }).eq("id", aItem).select("id");
+    expect(tried.data).toEqual([]);
+    expect((await b.db.from("items").select("priority").eq("id", aItem)).data).toEqual([]);
+    const { data } = await a.db.from("items").select("priority").eq("id", aItem).single();
+    expect(data).toEqual({ priority: "low" });
+  });
+
   it("does not let B delete A's item", async () => {
     await b.db.from("items").delete().eq("id", aItem);
     const { data } = await a.db.from("items").select("id").eq("id", aItem);

@@ -2,10 +2,10 @@
 
 import { useActionState } from "react";
 import type { ItemSaveResult } from "@/app/(hq)/items/actions";
-import { ITEM_KINDS, ITEM_NOTES_MAX, KIND_LABEL, TITLE_MAX } from "@/lib/items/input";
+import { ITEM_KINDS, ITEM_NOTES_MAX, KIND_LABEL, NO_PRIORITY, PRIORITIES, PRIORITY_LABEL, TITLE_MAX } from "@/lib/items/input";
 import type { PickerProject } from "./items";
 
-type Values = { title: string; kind: string; project: string; date: string; time: string; notes: string };
+type Values = { title: string; kind: string; priority: string; project: string; date: string; time: string; notes: string };
 type State = { problems: string[]; saved: boolean; values: Values; attempt: number };
 
 const OFFLINE = "Not saved: HQ couldn't be reached. Your text is still here. Try again when you're back online.";
@@ -15,7 +15,7 @@ function read(form: FormData): Values {
     const value = form.get(name);
     return typeof value === "string" ? value : "";
   };
-  return { title: text("title"), kind: text("kind"), project: text("project"), date: text("date"), time: text("time"), notes: text("notes") };
+  return { title: text("title"), kind: text("kind"), priority: text("priority"), project: text("project"), date: text("date"), time: text("time"), notes: text("notes") };
 }
 
 // Edit every field of an item, including moving it to another project or the Inbox (spec P12).
@@ -98,6 +98,17 @@ export function ItemForm({
           <label htmlFor="item-time">Time</label>
           <input id="item-time" type="time" name="time" defaultValue={v.time} />
         </div>
+      </div>
+      <div className="field">
+        <label htmlFor="item-priority">Priority</label>
+        <select id="item-priority" name="priority" defaultValue={v.priority}>
+          <option value="">{NO_PRIORITY}</option>
+          {PRIORITIES.map((p) => (
+            <option key={p} value={p}>
+              {PRIORITY_LABEL[p]}
+            </option>
+          ))}
+        </select>
       </div>
       <div className="field">
         <label htmlFor="item-notes">Notes</label>
