@@ -171,6 +171,7 @@ flowchart TD
 - 2026-12-21: three existing input tests that compare whole items gained `priority: null`, because P51 adds the field and starts it at none.
 - 2026-12-21: links other than the five tabs are no longer loaded ahead at all; Next.js was already asking the server about project and page links, and a loading screen would have added every visible item.
 - 2026-12-21: saves now also refresh the side menu's project list, which used to keep a new, renamed or archived project's old state until a full reload.
+- 2026-12-21: the keep-awake job reads the site's address from the notification job's stored address instead of a new secret, so releasing it needs no extra setup.
 
 ### Tradeoffs
 
