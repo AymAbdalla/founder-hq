@@ -8,19 +8,37 @@ describe("parseItemInput", () => {
   it("returns clean values with defaults", () => {
     expect(parseItemInput({ title: "  Write intro " }, TODAY)).toEqual({
       ok: true,
-      value: { title: "Write intro", kind: "todo", notes: null, project_id: null, due_date: null, due_time: null },
+      value: { title: "Write intro", kind: "todo", priority: null, notes: null, project_id: null, due_date: null, due_time: null },
     });
   });
 
   it("keeps every field when given", () => {
     const r = parseItemInput(
-      { title: "Call", kind: "reminder", notes: " n ", project: PROJECT, date: "2026-11-05", time: "09:05:00" },
+      { title: "Call", kind: "reminder", priority: "medium", notes: " n ", project: PROJECT, date: "2026-11-05", time: "09:05:00" },
       TODAY,
     );
     expect(r).toEqual({
       ok: true,
-      value: { title: "Call", kind: "reminder", notes: "n", project_id: PROJECT, due_date: "2026-11-05", due_time: "09:05" },
+      value: { title: "Call", kind: "reminder", priority: "medium", notes: "n", project_id: PROJECT, due_date: "2026-11-05", due_time: "09:05" },
     });
+  });
+
+  // Spec P51: High, Medium, Low or none.
+  it("keeps high, medium and low, and reads a missing or empty priority as none", () => {
+    for (const priority of ["high", "medium", "low"]) {
+      const r = parseItemInput({ title: "x", priority }, TODAY);
+      expect(r.ok && r.value.priority).toBe(priority);
+    }
+    for (const priority of [undefined, null, ""]) {
+      const r = parseItemInput({ title: "x", priority }, TODAY);
+      expect(r.ok && r.value.priority).toBeNull();
+    }
+  });
+
+  it("refuses any other priority", () => {
+    for (const priority of ["urgent", "High", "1", 1, ["high"]]) {
+      expect(parseItemInput({ title: "x", priority }, TODAY)).toEqual({ ok: false, problems: ["Choose high, medium, low or no priority."] });
+    }
   });
 
   it("asks for a title", () => {
@@ -85,7 +103,7 @@ describe("parseItemInput", () => {
   it("treats a time with no date as today", () => {
     expect(parseItemInput({ title: "x", time: "14:30" }, TODAY)).toEqual({
       ok: true,
-      value: { title: "x", kind: "todo", notes: null, project_id: null, due_date: "2026-11-02", due_time: "14:30" },
+      value: { title: "x", kind: "todo", priority: null, notes: null, project_id: null, due_date: "2026-11-02", due_time: "14:30" },
     });
   });
 

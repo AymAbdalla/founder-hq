@@ -6,7 +6,10 @@ import { DoneGrid } from "@/components/done-grid";
 import { ItemGroup, pickerProjects } from "@/components/items";
 import { STATUS_LABEL, StatusMark, ProjectNotFound, loadProject, shortDate } from "@/components/projects";
 import { requireSignedIn } from "@/components/signed-in";
+import { SortSwitch } from "@/components/sort-switch";
 import { listDone, listItems } from "@/lib/items/data";
+import { currentSort } from "@/lib/items/sort";
+import { orderItems } from "@/lib/items/views";
 import { currentTimeZone, hoursAgo } from "@/lib/time-zone";
 import { todayIn } from "@/lib/dates";
 import { setStatusAction } from "../actions";
@@ -45,7 +48,8 @@ export default async function ProjectPage({
     listDone(hoursAgo(54 * 7 * 24)),
   ]);
   const doneHere = done.ok ? done.value.filter((d) => d.project_id === project.id).map((d) => d.done_at) : [];
-  const openItems = open.ok ? open.value : [];
+  const sort = await currentSort();
+  const openItems = orderItems(open.ok ? open.value : [], sort);
   const of = (...kinds: string[]) => openItems.filter((i) => kinds.includes(i.kind));
   const finished = (recent.ok ? recent.value : []).sort((a, b) => (b.done_at ?? "").localeCompare(a.done_at ?? "")).slice(0, 20);
   const statusButton = (status: string, label: string) => (
@@ -91,6 +95,7 @@ export default async function ProjectPage({
           Couldn&apos;t load this project&apos;s items. Try again in a moment.
         </p>
       )}
+      {openItems.length > 1 && <SortSwitch sort={sort} />}
       <ItemGroup title="To-dos and reminders" items={of("todo", "reminder")} today={today} hideProject empty="No open to-dos. Add the next step above." />
       <ItemGroup title="Features" items={of("feature")} today={today} hideProject />
       <ItemGroup title="Ideas" items={of("idea")} today={today} hideProject />

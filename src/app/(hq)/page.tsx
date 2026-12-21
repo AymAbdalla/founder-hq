@@ -4,9 +4,11 @@ import { AppFrame } from "@/components/app-frame";
 import { DoneGrid } from "@/components/done-grid";
 import { ItemGroup, pickerProjects } from "@/components/items";
 import { requireSignedIn } from "@/components/signed-in";
+import { SortSwitch } from "@/components/sort-switch";
 import { todayIn } from "@/lib/dates";
 import { listDone, listItems } from "@/lib/items/data";
-import { todayGroups } from "@/lib/items/views";
+import { currentSort } from "@/lib/items/sort";
+import { orderItems, todayGroups } from "@/lib/items/views";
 import { currentTimeZone, hoursAgo } from "@/lib/time-zone";
 
 // Spec P14 and the Nov 2 rule: overdue, today, the next 7 days, later, and open items with no
@@ -34,7 +36,8 @@ export default async function Home() {
     if (anything.ok && anything.value.length === 0) return <FirstRun />;
   }
 
-  const groups = todayGroups(open.ok ? open.value : [], today);
+  const sort = await currentSort();
+  const groups = todayGroups(orderItems(open.ok ? open.value : [], sort), today);
   const date = new Date(`${today}T00:00:00Z`).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" });
 
   return (
@@ -50,6 +53,7 @@ export default async function Home() {
           Couldn&apos;t load your items. Try again in a moment.
         </p>
       )}
+      {open.ok && open.value.length > 1 && <SortSwitch sort={sort} />}
       <ItemGroup title="Overdue" items={groups.overdue} today={today} tone="overdue" />
       <ItemGroup title="Today" items={groups.today} today={today} empty="Nothing left for today." />
       <ItemGroup title="Next 7 days" items={groups.week} today={today} />

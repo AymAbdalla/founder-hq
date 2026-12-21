@@ -3,16 +3,18 @@
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { isTimeZone, todayIn } from "@/lib/dates";
-import { addWait, createItem, deleteItem, getItem, moveItem, removeWait, setItemDone, updateItem } from "@/lib/items/data";
-import { isItemId, parseItemInput } from "@/lib/items/input";
+import { addWait, createItem, deleteItem, getItem, moveItem, removeWait, setItemDone, setItemPriority, updateItem } from "@/lib/items/data";
+import { isItemId, isPriority, parseItemInput } from "@/lib/items/input";
 import { createProject } from "@/lib/projects/data";
 import { isProjectId, parseProjectInput } from "@/lib/projects/input";
 import { currentTimeZone } from "@/lib/time-zone";
 
+// Every action that saves calls refresh(), so tabs remembered in the browser never show old data.
+
 // The add box and the edit form get a result back instead of a redirect, so they can keep
 // what was typed when something goes wrong (spec P48).
 export type ItemSaveResult = { ok: true; title: string; where: string | null } | { ok: false; problems: string[] };
-export type DoneResult = { ok: true } | { ok: false; message: string };
+export type RowResult = { ok: true } | { ok: false; message: string };
 
 // The value the add box's project picker sends for "New project…".
 const NEW_PROJECT = "new";
@@ -29,7 +31,7 @@ async function todayFor(form: FormData): Promise<string> {
 }
 
 function itemFields(form: FormData, project: string | undefined) {
-  return { title: text(form, "title"), kind: text(form, "kind"), notes: text(form, "notes"), project, date: text(form, "date"), time: text(form, "time") };
+  return { title: text(form, "title"), kind: text(form, "kind"), priority: text(form, "priority"), notes: text(form, "notes"), project, date: text(form, "date"), time: text(form, "time") };
 }
 
 export async function createItemAction(form: FormData): Promise<ItemSaveResult> {
@@ -66,9 +68,19 @@ export async function updateItemAction(id: string, form: FormData): Promise<Item
 }
 
 // The checkbox on every item row.
-export async function setDoneAction(id: string, done: boolean): Promise<DoneResult> {
+export async function setDoneAction(id: string, done: boolean): Promise<RowResult> {
   if (!isItemId(id) || typeof done !== "boolean") return { ok: false, message: "That item doesn't exist." };
   const saved = await setItemDone(id, done);
+  if (!saved.ok) return { ok: false, message: saved.message };
+  refresh();
+  return { ok: true };
+}
+
+// The priority control on every open item row (spec P51). An empty choice clears it.
+export async function setPriorityAction(id: string, priority: string): Promise<RowResult> {
+  if (!isItemId(id)) return { ok: false, message: "That item doesn't exist." };
+  if (priority !== "" && !isPriority(priority)) return { ok: false, message: "Choose high, medium, low or no priority." };
+  const saved = await setItemPriority(id, priority === "" ? null : priority);
   if (!saved.ok) return { ok: false, message: saved.message };
   refresh();
   return { ok: true };
@@ -78,6 +90,7 @@ export async function setDoneAction(id: string, done: boolean): Promise<DoneResu
 export async function setDoneFromPageAction(id: string, done: boolean): Promise<void> {
   if (!isItemId(id)) redirect("/");
   const saved = await setItemDone(id, done === true);
+  if (saved.ok) refresh();
   redirect(saved.ok ? `/items/${id}` : `/items/${id}?error=done`);
 }
 
@@ -86,6 +99,7 @@ export async function deleteItemAction(id: string): Promise<void> {
   const found = await getItem(id);
   const back = found.ok && found.value?.project_id ? `/projects/${found.value.project_id}` : "/inbox";
   const deleted = await deleteItem(id);
+  if (deleted.ok) refresh();
   redirect(deleted.ok ? back : `/items/${id}?error=delete`);
 }
 
@@ -99,12 +113,14 @@ export async function addWaitAction(id: string, form: FormData): Promise<void> {
   const waitsOn = text(form, "waitsOn");
   if (!isItemId(waitsOn)) redirect(`/items/${id}?error=wait-pick`);
   const saved = await addWait(id, waitsOn);
+  if (saved.ok) refresh();
   redirect(saved.ok ? `/items/${id}` : `/items/${id}?error=${WAIT_ERRORS[saved.message] ?? "wait"}`);
 }
 
 export async function removeWaitAction(id: string, waitsOn: string): Promise<void> {
   if (!isItemId(id) || !isItemId(waitsOn)) redirect("/");
   const saved = await removeWait(id, waitsOn);
+  if (saved.ok) refresh();
   redirect(saved.ok ? `/items/${id}` : `/items/${id}?error=wait-remove`);
 }
 

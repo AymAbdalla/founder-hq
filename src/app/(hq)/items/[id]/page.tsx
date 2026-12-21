@@ -5,7 +5,7 @@ import { ItemForm } from "@/components/item-form";
 import { ItemNotFound, dueText, loadItem, pickerProjects } from "@/components/items";
 import { requireSignedIn } from "@/components/signed-in";
 import { listItems } from "@/lib/items/data";
-import { KIND_LABEL } from "@/lib/items/input";
+import { KIND_LABEL, PRIORITY_LABEL } from "@/lib/items/input";
 import { currentToday } from "@/lib/time-zone";
 import { addWaitAction, removeWaitAction, setDoneFromPageAction, updateItemAction } from "../actions";
 
@@ -60,6 +60,7 @@ export default async function ItemPage({ params, searchParams }: { params: Promi
       <p className="facts">
         <span>{done ? "Done" : "Open"}</span>
         <span>{KIND_LABEL[item.kind]}</span>
+        {item.priority && <span>{PRIORITY_LABEL[item.priority]} priority</span>}
         {due.text && <span className={due.tone}>{due.text}</span>}
         {!done && waitingOn.length > 0 && <span>Waiting on: {waitingOn.map((w) => w.title).join(", ")}</span>}
       </p>
@@ -81,6 +82,7 @@ export default async function ItemPage({ params, searchParams }: { params: Promi
         initial={{
           title: item.title,
           kind: item.kind,
+          priority: item.priority ?? "",
           project: item.project_id ?? "",
           date: item.due_date ?? "",
           time: item.due_time ?? "",

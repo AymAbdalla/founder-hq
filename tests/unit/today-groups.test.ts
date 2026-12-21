@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isWaiting, todayGroups } from "@/lib/items/views";
+import { isWaiting, orderItems, todayGroups } from "@/lib/items/views";
 
 type T = Parameters<typeof todayGroups>[0][number] & { n: string };
 const TODAY = "2026-11-02";
@@ -75,5 +75,38 @@ describe("isWaiting", () => {
     expect(isWaiting({ waitsOn: [] })).toBe(false);
     expect(isWaiting({ waitsOn: [{ id: "1", title: "a", done: true }] })).toBe(false);
     expect(isWaiting({ waitsOn: [{ id: "1", title: "a", done: false }] })).toBe(true);
+  });
+});
+
+// Spec P52: higher priority first, then date, then oldest. The input arrives by date, then oldest.
+describe("orderItems", () => {
+  const list = [
+    { n: "due, none", priority: null },
+    { n: "due, low", priority: "low" as const },
+    { n: "later, high", priority: "high" as const },
+    { n: "undated old, none", priority: null },
+    { n: "undated old, high", priority: "high" as const },
+    { n: "undated new, medium", priority: "medium" as const },
+  ];
+
+  it("puts high, medium, low, then none, keeping date and age order inside each", () => {
+    expect(orderItems(list, "priority").map((i) => i.n)).toEqual([
+      "later, high",
+      "undated old, high",
+      "undated new, medium",
+      "due, low",
+      "due, none",
+      "undated old, none",
+    ]);
+  });
+
+  it("leaves date order alone when asked for date order", () => {
+    expect(orderItems(list, "date").map((i) => i.n)).toEqual(list.map((i) => i.n));
+  });
+
+  it("does not change the list it was given", () => {
+    const before = list.map((i) => i.n);
+    orderItems(list, "priority");
+    expect(list.map((i) => i.n)).toEqual(before);
   });
 });

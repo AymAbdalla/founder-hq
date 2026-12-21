@@ -13,6 +13,9 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // A tab you just left is remembered for 30 seconds, so going back to it is instant. Every
+  // save must call refresh() (next/cache), which clears what is remembered.
+  experimental: { staleTimes: { dynamic: 30 } },
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },

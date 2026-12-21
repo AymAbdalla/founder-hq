@@ -10,9 +10,11 @@ function LinkPending() {
 }
 
 // A link inside signed-in HQ. Same as Next's Link, plus instant feedback while the next page loads.
-export function AppLink({ children, ...props }: React.ComponentProps<typeof Link>) {
+// Links are not loaded ahead unless asked (`prefetch="auto"`, used by the main tabs): a long
+// list would otherwise ask the server about every item on screen.
+export function AppLink({ children, prefetch = false, ...props }: React.ComponentProps<typeof Link>) {
   return (
-    <Link {...props}>
+    <Link prefetch={prefetch} {...props}>
       {children}
       <LinkPending />
     </Link>

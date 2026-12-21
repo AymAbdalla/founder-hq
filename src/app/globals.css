@@ -316,10 +316,17 @@ svg.status .bars { stroke: var(--text-3); stroke-width: 1.5; stroke-linecap: rou
 .chip-select:hover, .chip-input:hover { color: var(--text); border-color: var(--line-strong); }
 .chip-select:focus-visible, .chip-input:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .chip-input::placeholder { color: var(--text-3); }
-.capture-msg { margin: 6px 0 0 24px; font-size: 13px; }
+.capture-msg { margin: 6px 0 0 24px; font-size: 13px; overflow-wrap: anywhere; }
 .capture-msg:empty { display: none; }
 .capture .form-alert p { margin: 0; }
 
+/* The Priority / Date switch above the lists (P52) */
+.order { display: flex; justify-content: flex-end; align-items: center; gap: 2px; margin: -8px 0 4px; font-size: 13px; color: var(--text-3); }
+.order span { margin-right: 6px; }
+.order button { min-height: 28px; padding: 0 9px; border: 0; border-radius: 6px; background: none; color: var(--text-3); font: inherit; cursor: pointer; }
+.order button:hover { color: var(--text); }
+.order button[aria-pressed="true"] { background: var(--ground-3); color: var(--text); font-weight: 550; }
+.order button:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .group { margin-bottom: 22px; }
 .page .group-head { margin-top: 0; gap: 8px; }
 .group-head .n { font-weight: 400; color: var(--text-3); }
@@ -340,6 +347,18 @@ svg.status .bars { stroke: var(--text-3); stroke-width: 1.5; stroke-linecap: rou
 .soon { color: var(--amber); }
 .row .due.late { color: var(--red); }
 .row .due.soon { color: var(--amber); }
+/* Priority on a row (P51): a word chip with the browser's own drop-down laid invisibly over it.
+   The word carries the level; the fill only backs it up. Red and amber stay for due dates. */
+.prio { position: relative; flex: none; display: inline-flex; justify-content: flex-end; min-width: 66px; }
+.prio select { position: absolute; inset: -8px -4px; width: calc(100% + 8px); height: calc(100% + 16px); margin: 0; opacity: 0; cursor: pointer; font: inherit; }
+.prio-chip { font-size: 12px; font-weight: 550; line-height: 18px; padding: 1px 8px; border: 1px solid transparent; border-radius: 5px; color: var(--text-2); pointer-events: none; }
+.prio[data-level="high"] .prio-chip { background: var(--text); color: var(--ground); }
+.prio[data-level="medium"] .prio-chip { border-color: var(--line-strong); color: var(--text); }
+.prio[data-level="none"] .prio-chip { font-weight: 400; color: var(--text-3); opacity: 0; }
+.row:hover .prio-chip, .row:focus-within .prio .prio-chip { opacity: 1; }
+.prio select:hover + .prio-chip { border-color: var(--line-strong); }
+.prio select:focus-visible + .prio-chip { outline: 2px solid var(--focus); outline-offset: 2px; }
+@media (hover: none) { .prio[data-level="none"] .prio-chip { opacity: 1; } }
 .row.done .title { color: var(--text-3); text-decoration: line-through; text-decoration-color: var(--line-strong); }
 .row-alert { font-size: 13px; color: var(--red); }
 
@@ -387,6 +406,10 @@ svg.status .bars { stroke: var(--text-3); stroke-width: 1.5; stroke-linecap: rou
   .row-main { flex-basis: calc(100% - 60px); }
   .row .proj, .row .due { min-width: 0; text-align: left; padding-left: 30px; }
   .row .proj + .due { padding-left: 0; }
+  .prio { min-width: 0; margin-left: 30px; }
+  .prio[data-level="none"] .prio-chip { opacity: 1; }
+  .row .proj + .prio { margin-left: 0; }
+  .row .prio + .due { padding-left: 0; }
   .field-row { grid-template-columns: 1fr; }
 }
 
@@ -477,6 +500,11 @@ a.icon-btn { display: inline-grid; place-items: center; color: inherit; }
    link takes the "you are here" look at once. The pending marker is an empty span inside the
    link (AppLink), so nothing moves. */
 .link-pending { display: none; }
+.ghost { display: flex; flex-direction: column; margin-top: 8px; border-top: 1px solid var(--line); }
+.ghost span { height: 40px; border-bottom: 1px solid var(--line); display: flex; align-items: center; }
+.ghost span::before { content: ""; height: 10px; width: 46%; border-radius: 4px; background: var(--ground-3); }
+.ghost span:nth-child(3n + 2)::before { width: 62%; }
+.ghost span:nth-child(3n)::before { width: 34%; }
 .app::before {
   content: ""; position: fixed; top: 0; left: 0; right: 0; height: 2px; z-index: 50; pointer-events: none;
   background: var(--green); transform-origin: left; transform: scaleX(0); opacity: 0;

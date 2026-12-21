@@ -3,7 +3,10 @@ import { AddItem } from "@/components/add-item";
 import { AppFrame } from "@/components/app-frame";
 import { ItemGroup, pickerProjects, type PickerProject } from "@/components/items";
 import { requireSignedIn } from "@/components/signed-in";
+import { SortSwitch } from "@/components/sort-switch";
 import { listItems, type Item } from "@/lib/items/data";
+import { currentSort } from "@/lib/items/sort";
+import { orderItems } from "@/lib/items/views";
 import { currentToday } from "@/lib/time-zone";
 import { assignItemAction } from "../items/actions";
 
@@ -42,7 +45,7 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
   await requireSignedIn();
   const { error } = await searchParams;
   const message = error && Object.hasOwn(ERRORS, error) ? ERRORS[error] : null;
-  const [items, projects, today] = await Promise.all([listItems({ inbox: true, open: true }), pickerProjects(), currentToday()]);
+  const [items, projects, today, sort] = await Promise.all([listItems({ inbox: true, open: true }), pickerProjects(), currentToday(), currentSort()]);
   return (
     <AppFrame current="/inbox">
       <div className="page-head">
@@ -60,9 +63,10 @@ export default async function InboxPage({ searchParams }: { searchParams: Promis
           Couldn&apos;t load your items. Try again in a moment.
         </p>
       )}
+      {items.ok && items.value.length > 1 && <SortSwitch sort={sort} />}
       <ItemGroup
         title="To sort"
-        items={items.ok ? items.value : []}
+        items={orderItems(items.ok ? items.value : [], sort)}
         today={today}
         empty="Inbox is empty. Anything you add without a project lands here."
         extra={(item) => <Assign item={item} projects={projects} />}
