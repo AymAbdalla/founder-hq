@@ -320,6 +320,13 @@ svg.status .bars { stroke: var(--text-3); stroke-width: 1.5; stroke-linecap: rou
 .capture-msg:empty { display: none; }
 .capture .form-alert p { margin: 0; }
 
+/* The Priority / Date switch above the lists (P52) */
+.order { display: flex; justify-content: flex-end; align-items: center; gap: 2px; margin: -8px 0 4px; font-size: 13px; color: var(--text-3); }
+.order span { margin-right: 6px; }
+.order button { min-height: 28px; padding: 0 9px; border: 0; border-radius: 6px; background: none; color: var(--text-3); font: inherit; cursor: pointer; }
+.order button:hover { color: var(--text); }
+.order button[aria-pressed="true"] { background: var(--ground-3); color: var(--text); font-weight: 550; }
+.order button:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .group { margin-bottom: 22px; }
 .page .group-head { margin-top: 0; gap: 8px; }
 .group-head .n { font-weight: 400; color: var(--text-3); }

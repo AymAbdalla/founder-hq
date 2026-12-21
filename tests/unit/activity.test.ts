@@ -90,7 +90,7 @@ describe("monthTotals", () => {
 });
 
 describe("projectSummary", () => {
-  const base = { kind: "todo" as const, done_at: null, due_date: null, due_time: null, created_at: "2026-10-01T00:00:00Z", waitsOn: [] };
+  const base = { kind: "todo" as const, priority: null, done_at: null, due_date: null, due_time: null, created_at: "2026-10-01T00:00:00Z", waitsOn: [] };
   const mk = (id: string, over: Partial<Parameters<typeof projectSummary>[0][number]> = {}) => ({ ...base, id, title: `t-${id}`, ...over });
   const run = (items: ReturnType<typeof mk>[]) => projectSummary(items, "2026-11-03", "UTC");
 
@@ -103,6 +103,20 @@ describe("projectSummary", () => {
       mk("ok2"),
     ]);
     expect(s.next).toEqual({ id: "ok1", title: "t-ok1" });
+  });
+  // Spec P52: the next step is the highest-priority open item that isn't an idea or waiting.
+  it("picks the highest priority, whatever its place in the list", () => {
+    expect(run([mk("old"), mk("low", { priority: "low" }), mk("high", { priority: "high" }), mk("high2", { priority: "high" })]).next?.id).toBe("high");
+  });
+  it("passes over a high idea, a high waiting item and a high done item", () => {
+    const s = run([
+      mk("old"),
+      mk("idea", { kind: "idea", priority: "high" }),
+      mk("wait", { priority: "high", waitsOn: [{ id: "x", title: "X", done: false }] }),
+      mk("done", { priority: "high", done_at: "2026-11-01T10:00:00Z" }),
+      mk("medium", { priority: "medium" }),
+    ]);
+    expect(s.next?.id).toBe("medium");
   });
   it("does not skip an item whose blocker is done", () => {
     const s = run([mk("a", { waitsOn: [{ id: "x", title: "X", done: true }] })]);

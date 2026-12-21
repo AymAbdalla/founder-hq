@@ -161,6 +161,8 @@ flowchart TD
 ### Interpretations
 
 - 2026-12-21: "Directly from a list" means every open row on Today, Inbox, project pages and Everything; finished rows have no control, because their order does not depend on it.
+- 2026-12-21: the Priority / Date switch shows only when a page has two or more items to order; with one or none it would do nothing.
+- 2026-12-21: in Everything, finished items stay below open ones, newest first, in both orders, as before.
 
 ### Deviations
 

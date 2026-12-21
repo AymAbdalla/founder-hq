@@ -3,9 +3,12 @@ import { AppFrame } from "@/components/app-frame";
 import { Icon } from "@/components/icons";
 import { ItemGroup } from "@/components/items";
 import { requireSignedIn } from "@/components/signed-in";
+import { SortSwitch } from "@/components/sort-switch";
 import { listItems } from "@/lib/items/data";
 import { filterEverything, parseEverythingFilter } from "@/lib/items/everything";
 import { ITEM_KINDS, KIND_LABEL } from "@/lib/items/input";
+import { currentSort } from "@/lib/items/sort";
+import { orderItems } from "@/lib/items/views";
 import { listProjects } from "@/lib/projects/data";
 import { currentToday } from "@/lib/time-zone";
 
@@ -19,9 +22,10 @@ export default async function EverythingPage({ searchParams }: { searchParams: P
   await connection();
   await requireSignedIn();
   const filter = parseEverythingFilter(await searchParams);
-  const [items, projects, today] = await Promise.all([listItems(), listProjects(), currentToday()]);
+  const [items, projects, today, sort] = await Promise.all([listItems(), listProjects(), currentToday(), currentSort()]);
   const all = items.ok ? items.value : [];
-  const shown = filterEverything(all, filter);
+  // Finished items stay after the open ones, newest first, in either order.
+  const shown = filterEverything(orderItems(all, sort), filter);
   const current = (projects.ok ? projects.value : []).filter((p) => p.status !== "archived");
 
   return (
@@ -67,6 +71,7 @@ export default async function EverythingPage({ searchParams }: { searchParams: P
           Couldn&apos;t load your items. Try again in a moment.
         </p>
       )}
+      {shown.length > 1 && <SortSwitch sort={sort} />}
       <ItemGroup
         title="Items"
         items={shown}

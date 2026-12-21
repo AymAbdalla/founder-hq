@@ -1,6 +1,6 @@
 import { addDays, todayIn } from "@/lib/dates";
 import type { Item } from "@/lib/items/data";
-import { isWaiting } from "@/lib/items/views";
+import { isWaiting, orderItems } from "@/lib/items/views";
 
 export type Day = { date: string; count: number };
 export type Grid = { cells: (Day | null)[]; months: (string | null)[]; total: number; today: Day };
@@ -89,12 +89,13 @@ export function monthTotals(days: Day[]): { month: string; count: number }[] {
 }
 
 export function projectSummary(
-  items: Pick<Item, "id" | "title" | "kind" | "done_at" | "due_date" | "due_time" | "created_at" | "waitsOn">[],
+  items: Pick<Item, "id" | "title" | "kind" | "priority" | "done_at" | "due_date" | "due_time" | "created_at" | "waitsOn">[],
   today: string,
   timeZone: string,
 ): ProjectSummary {
   const open = items.filter((i) => i.done_at === null);
-  const nextItem = open.find((i) => i.kind !== "idea" && !isWaiting(i));
+  // Spec P52: the next step follows priority, whichever order the lists are in.
+  const nextItem = orderItems(open, "priority").find((i) => i.kind !== "idea" && !isWaiting(i));
   let latest: { title: string; done_at: string } | null = null;
   const doneAts: string[] = [];
   for (const i of items) {

@@ -120,3 +120,83 @@ test("on a 400px phone the priority control is visible, big enough to tap, and n
   expect(box!.width).toBeGreaterThanOrEqual(24);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(400);
 });
+
+// The titles in a group, top to bottom.
+const titles = (scope: Locator) => scope.getByRole("listitem").locator("a.title").allTextContents();
+const order = (page: Page) => page.getByRole("group", { name: "Order" });
+
+const daysFromNow = (page: Page, n: number) =>
+  page.evaluate((days) => {
+    const d = new Date();
+    d.setDate(d.getDate() + days);
+    return d.toLocaleDateString("en-CA");
+  }, n);
+
+test("lists put higher priority first inside each group; the switch goes to date order and back (checks 65, 66)", async ({ page }) => {
+  await signInNewAccount(page, "priority-order");
+  await page.goto("/inbox");
+  await page.goto("/");
+  await page.goto("/inbox");
+  await addItem(page, { title: "Undated none" });
+  await addItem(page, { title: "Undated low", priority: "Low" });
+  await addItem(page, { title: "Undated high", priority: "High" });
+  await addItem(page, { title: "Overdue low", priority: "Low", date: await daysFromNow(page, -2) });
+
+  await page.goto("/");
+  await expect(row(group(page, "Overdue"), "Overdue low")).toBeVisible();
+  expect(await titles(group(page, "No date"))).toEqual(["Undated high", "Undated low", "Undated none"]);
+  const headings = await page.getByRole("heading", { level: 2 }).allTextContents();
+  expect(headings.findIndex((h) => h.startsWith("Overdue"))).toBeLessThan(headings.findIndex((h) => h.startsWith("No date")));
+
+  // The other lists follow the same order.
+  await page.goto("/inbox");
+  expect(await titles(group(page, "To sort"))).toEqual(["Undated high", "Overdue low", "Undated low", "Undated none"]);
+  await page.goto("/everything");
+  expect(await titles(group(page, "Items"))).toEqual(["Undated high", "Overdue low", "Undated low", "Undated none"]);
+
+  // Date order, on every list, after a reload too.
+  await expect(order(page).getByRole("button", { name: "Priority" })).toHaveAttribute("aria-pressed", "true");
+  await order(page).getByRole("button", { name: "Date" }).click();
+  const byDate = ["Overdue low", "Undated none", "Undated low", "Undated high"];
+  await expect.poll(() => titles(group(page, "Items"))).toEqual(byDate);
+  await page.reload();
+  await expect(order(page).getByRole("button", { name: "Date" })).toHaveAttribute("aria-pressed", "true");
+  expect(await titles(group(page, "Items"))).toEqual(byDate);
+  await page.goto("/");
+  expect(await titles(group(page, "No date"))).toEqual(["Undated none", "Undated low", "Undated high"]);
+
+  await order(page).getByRole("button", { name: "Priority" }).click();
+  await expect.poll(() => titles(group(page, "No date"))).toEqual(["Undated high", "Undated low", "Undated none"]);
+});
+
+test("a project's next step is its highest-priority item that isn't waiting (check 67)", async ({ page }) => {
+  await signInNewAccount(page, "priority-next");
+  await page.goto("/projects/new");
+  await page.getByLabel("Name").fill("Weekend Hauling");
+  await page.getByRole("button", { name: "Create project" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Weekend Hauling" })).toBeVisible();
+  await addItem(page, { title: "Wash the truck" });
+  await addItem(page, { title: "Renew the insurance", priority: "High" });
+  expect(await titles(group(page, "To-dos and reminders"))).toEqual(["Renew the insurance", "Wash the truck"]);
+
+  const next = () => page.getByRole("row").filter({ hasText: "Weekend Hauling" }).locator(".c-next");
+  await page.goto("/projects");
+  await expect(next()).toHaveText("Renew the insurance");
+
+  await next().getByRole("link").click();
+  await page.getByLabel("Item to wait on").selectOption({ label: "Wash the truck" });
+  await page.locator(".wait-add").getByRole("button", { name: "Add" }).click();
+  await expect(page.getByRole("button", { name: "Stop waiting on Wash the truck" })).toBeVisible();
+  await page.goto("/projects");
+  await expect(next()).toHaveText("Wash the truck");
+});
+
+test("after a priority change moves a row, the keyboard stays on that row", async ({ page }) => {
+  await signInNewAccount(page, "priority-focus");
+  await page.goto("/inbox");
+  for (const title of ["One", "Two", "Three"]) await addItem(page, { title });
+  await rowPriority(page, "Three").focus();
+  await page.keyboard.press("h");
+  await expect.poll(() => titles(group(page, "To sort"))).toEqual(["Three", "One", "Two"]);
+  await expect(rowPriority(page, "Three")).toBeFocused();
+});
