@@ -5,6 +5,9 @@ import { TITLE_MAX } from "@/lib/items/input";
 export const MAX_CHARS = 200_000;
 export const MAX_LINES = 500;
 const HEADING_MAX = 100;
+// Only this much of one line is read. The patterns in clean() get slow on one very long line
+// (the time grows with the square of its length), and a title keeps 200 characters anyway.
+export const LINE_MAX = 1000;
 const FILE_NAME_MAX = 100;
 
 // The text of a plan line as compared for duplicates: lower case, runs of spaces and tabs as one space.
@@ -32,7 +35,7 @@ function wellFormed(text: string): string {
 // Simple inline Markdown down to plain words: links and images keep their text, and the marks
 // around bold, italic, struck-through and code text go. Anything else, HTML included, stays as typed.
 function clean(raw: string): string {
-  let t = wellFormed(raw).replace(CONTROL, " ");
+  let t = wellFormed(raw.slice(0, LINE_MAX)).replace(CONTROL, " ");
   t = t.replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1");
   t = t.replace(/(`+)([^`]*?)\1/g, "$2");
   t = t.replace(/\*\*(?=\S)(.+?)(?<=\S)\*\*/g, "$1");

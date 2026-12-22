@@ -144,3 +144,33 @@ describe("the cap on new demo accounts", () => {
     }
   });
 });
+
+describe("how much a demo account can hold", () => {
+  const rows = (n: number, name: string) => Array.from({ length: n }, (_, i) => ({ title: `${name} ${i}` }));
+
+  it("stops at 300 items, even in one big add, and a real account is not limited", async () => {
+    const fresh = await newDemoAccount();
+    expect((await fresh.db.from("items").insert(rows(301, "too many"))).error).not.toBeNull();
+    expect((await fresh.db.from("items").select("id")).data).toEqual([]);
+    expect((await fresh.db.from("items").insert(rows(300, "fits"))).error).toBeNull();
+    expect((await fresh.db.from("items").insert({ title: "one more" })).error).not.toBeNull();
+    expect((await real.db.from("items").insert(rows(301, "real"))).error).toBeNull();
+  });
+
+  it("stops at 20 projects", async () => {
+    const fresh = await newDemoAccount();
+    const names = Array.from({ length: 20 }, (_, i) => ({ name: `Project ${i}` }));
+    expect((await fresh.db.from("projects").insert(names)).error).toBeNull();
+    expect((await fresh.db.from("projects").insert({ name: "One more" })).error).not.toBeNull();
+  });
+});
+
+describe("adding an item for another account", () => {
+  it("is refused the same way whether or not that account exists", async () => {
+    const forReal = await demo.db.from("items").insert({ title: "Planted", account_id: real.id });
+    const forNobody = await demo.db.from("items").insert({ title: "Planted", account_id: "00000000-0000-4000-8000-000000000001" });
+    expect(forReal.error?.code).toBe("42501");
+    expect(forNobody.error?.code).toBe("42501");
+    expect(forNobody.error?.message).toBe(forReal.error?.message);
+  });
+});

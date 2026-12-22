@@ -1,6 +1,7 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { requireSignedIn } from "@/components/signed-in";
 import { existingKeys, resolveTarget, saveImport, withKeys } from "@/lib/import/data";
 import { parsePlan, safeFileName, type PlanFact } from "@/lib/import/plan";
 import { decodePlanBytes, FILE_BYTES_MAX, EMPTY_IMPORT, type ImportState } from "@/lib/import/state";
@@ -16,6 +17,8 @@ function lineFeeds(text: string): string {
 }
 
 export async function importAction(prev: ImportState, form: FormData): Promise<ImportState> {
+  // Before any reading of the text: nobody signed out gets to make the server parse a file.
+  await requireSignedIn();
   const base: ImportState = { ...EMPTY_IMPORT, attempt: prev.attempt + 1, text: lineFeeds(field(form, "text")), fileName: safeFileName(field(form, "fileName")) ?? "", project: field(form, "project") };
   const refuse = (problem: string): ImportState => ({ ...base, problem });
 
@@ -45,8 +48,9 @@ export async function importAction(prev: ImportState, form: FormData): Promise<I
   if (field(form, "intent") === "import") {
     if (fresh.length > 0) {
       const saved = await saveImport(target.value, fresh, base.fileName === "" ? null : base.fileName);
-      if (!saved.ok) return refuse(saved.message);
+      // Some rows may have been saved before a failure, so the other pages are refreshed either way.
       refresh();
+      if (!saved.ok) return refuse(saved.message);
       return { ...base, result: { added: saved.value, already: existing.length + (fresh.length - saved.value), repeated: parsed.repeated.length, targetName: target.value.name, href: target.value.href } };
     }
     return { ...base, result: { added: 0, already: existing.length, repeated: parsed.repeated.length, targetName: target.value.name, href: target.value.href } };

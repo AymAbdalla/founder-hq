@@ -2,9 +2,11 @@
 // nothing and changes nothing, so every rule here is covered by tests/unit/github-match.test.ts.
 //
 // "Tick only on a clear match" means exactly one of:
-// - the title or description names items by reference (HQ-12): every open one named is ticked;
-// - there is no reference at all, and the title equals the title of exactly one open item.
-// Anything else ticks nothing.
+// - the title names items by reference (HQ-12), or the description names them right after a
+//   closing word ("Closes HQ-12", "fixes: HQ-12", "Resolved HQ-12"): every open one named is ticked;
+// - there is no reference anywhere, and the title equals the title of exactly one open item.
+// Anything else ticks nothing. A description that only mentions a reference ("follow-up to
+// HQ-12") ticks nothing, and neither does a pull request that reverts another one.
 import { REF_PREFIX } from "@/lib/items/input";
 
 export const TITLE_LIMIT = 300;
@@ -19,9 +21,14 @@ export type MatchResult = { outcome: MatchOutcome; itemIds: string[] };
 // HQ-1.5 and HQ-012 are all refused). A full stop that ends a sentence is fine.
 const REFERENCE = new RegExp(`(?<![A-Za-z0-9_-])${REF_PREFIX}([1-9][0-9]{0,8})(?![A-Za-z0-9_]|[-.][A-Za-z0-9_])`, "gi");
 
-export function findRefs(text: string): number[] {
+// The same reference, straight after a closing word: the words GitHub itself reads in a description.
+const CLOSING = new RegExp(`(?<![A-Za-z0-9_-])(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?[ \\t]+${REFERENCE.source}`, "gi");
+// GitHub titles a revert 'Revert "<the old title>"', so the old title's references come along.
+const REVERT = /^\s*revert\b/i;
+
+export function findRefs(text: string, pattern: RegExp = REFERENCE): number[] {
   const found: number[] = [];
-  for (const match of text.matchAll(REFERENCE)) {
+  for (const match of text.matchAll(pattern)) {
     const n = Number(match[1]);
     if (!found.includes(n)) found.push(n);
     if (found.length === MAX_REFS) break;
@@ -42,8 +49,10 @@ export function matchPullRequest(pr: { title: string; body: string }, items: rea
   const body = pr.body.slice(0, BODY_LIMIT);
   const usable = items.filter((i) => !i.archived);
 
-  const refs = findRefs(`${title}\n${body}`);
-  if (refs.length > 0) {
+  if (REVERT.test(title)) return none("no_match");
+  const mentioned = findRefs(`${title}\n${body}`);
+  if (mentioned.length > 0) {
+    const refs = [...new Set([...findRefs(title), ...findRefs(body, CLOSING)])].slice(0, MAX_REFS);
     const named = refs.flatMap((n) => usable.filter((i) => i.refNumber === n));
     const open = named.filter((i) => !i.done);
     if (open.length > 0) return { outcome: "ticked", itemIds: open.map((i) => i.id) };

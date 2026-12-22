@@ -157,3 +157,25 @@ describe("importKey", () => {
     expect(importKey("inbox", "a")).not.toBe(importKey("inbox", "b"));
   });
 });
+
+describe("parsePlan: hostile long lines", () => {
+  it.each([
+    ["[", "["],
+    ["[a", "[a"],
+    ["*a ", "*a "],
+    ["_a ", "_a "],
+    ["**a ", "**a "],
+  ])("reads a 200,000-character line of %j quickly", (_name, piece) => {
+    const text = "- [ ] " + piece.repeat(Math.floor((MAX_CHARS - 6) / piece.length));
+    const started = performance.now();
+    const r = parsePlan(text);
+    expect(performance.now() - started).toBeLessThan(500);
+    expect(r.ok && r.items.length).toBe(1);
+  });
+
+  it("reads only the first 1,000 characters of a line", () => {
+    const r = ok("- [ ] " + "word ".repeat(400) + "**tail**");
+    expect(r.items[0].full.length).toBeLessThanOrEqual(1000);
+    expect(r.items[0].full).not.toContain("tail");
+  });
+});

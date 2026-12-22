@@ -1,5 +1,6 @@
 import { signOut } from "@/app/actions";
 import { resetDemoAction } from "@/lib/demo/actions";
+import { DemoResetButton } from "./demo-reset-button";
 
 // Shown at the top of every signed-in page while the account is a demo account. Plain words
 // first, then the two things a visitor can do: start the sample over, or sign up for real.
@@ -11,7 +12,7 @@ export function DemoBanner() {
       </p>
       <div className="demo-banner-actions">
         <form action={resetDemoAction}>
-          <button type="submit" className="btn btn-small">Reset demo</button>
+          <DemoResetButton />
         </form>
         <form action={signOut}>
           <button type="submit" className="btn btn-small btn-primary">Sign up</button>

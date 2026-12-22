@@ -44,11 +44,12 @@ export default async function GithubSettingsPage({ searchParams }: { searchParam
           every delivery below.
         </p>
         <p className="lede">
-          There are two ways to match. First, the pull request&apos;s title or description names the item by its reference, such as{" "}
-          <code>HQ-12</code>; every item shows its reference on its page, and naming several ticks all of them. Second, when it names no
-          reference, its title is exactly the title of one open item, ignoring capital letters and extra spaces.
+          There are two ways to match. First, the pull request names the item by its reference, such as <code>HQ-12</code>: either in
+          its title, or in its description right after a closing word, as in <code>Closes HQ-12</code>. Every item shows its reference
+          on its page, and naming several ticks all of them. Second, when it names no reference anywhere, its title is exactly the title
+          of one open item, ignoring capital letters and extra spaces.
         </p>
-        <p className="lede">If two items have that title, or nothing matches, nothing is ticked.</p>
+        <p className="lede">If two items have that title, nothing matches, the description only mentions a reference, or the pull request reverts another one, nothing is ticked.</p>
       </section>
 
       {error === "delete" && (

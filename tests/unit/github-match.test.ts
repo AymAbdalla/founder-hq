@@ -68,7 +68,19 @@ describe("matchPullRequest by reference", () => {
   });
 
   it("ticks the item named in the description", () => {
-    expect(matchPullRequest({ title: "Docs", body: "Part of hq-13" }, items)).toEqual({ outcome: "ticked", itemIds: ["b"] });
+    expect(matchPullRequest({ title: "Docs", body: "Thanks all.\nCloses hq-13" }, items)).toEqual({ outcome: "ticked", itemIds: ["b"] });
+    expect(matchPullRequest({ title: "Docs", body: "fixes: HQ-13 and resolved HQ-12" }, items)).toEqual({ outcome: "ticked", itemIds: ["b", "a"] });
+  });
+
+  it("ticks nothing when the description only mentions a reference", () => {
+    expect(matchPullRequest({ title: "Docs", body: "Part of hq-13" }, items)).toEqual({ outcome: "no_match", itemIds: [] });
+    expect(matchPullRequest({ title: "Docs", body: "Follow-up to HQ-12, not closing it" }, items)).toEqual({ outcome: "no_match", itemIds: [] });
+    expect(matchPullRequest({ title: "Docs", body: "prefixes HQ-12" }, items)).toEqual({ outcome: "no_match", itemIds: [] });
+  });
+
+  it("ticks nothing for a pull request that reverts another", () => {
+    expect(matchPullRequest({ title: 'Revert "Docs (HQ-12)"', body: "Closes HQ-13" }, items)).toEqual({ outcome: "no_match", itemIds: [] });
+    expect(matchPullRequest({ title: "revert: docs HQ-12", body: "" }, items)).toEqual({ outcome: "no_match", itemIds: [] });
   });
 
   it("ticks every open item named, once each", () => {
@@ -107,9 +119,9 @@ describe("matchPullRequest by reference", () => {
   });
 
   it("reads only the first 20,000 characters of the description", () => {
-    const far = "x".repeat(20_000) + " HQ-12";
+    const far = "x".repeat(20_000) + " closes HQ-12";
     expect(matchPullRequest({ title: "t", body: far }, items)).toEqual({ outcome: "no_match", itemIds: [] });
-    const near = "x".repeat(19_990) + " HQ-12";
+    const near = "x".repeat(19_980) + " closes HQ-12";
     expect(matchPullRequest({ title: "t", body: near }, items)).toEqual({ outcome: "ticked", itemIds: ["a"] });
   });
 

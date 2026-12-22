@@ -148,7 +148,7 @@ test("the same delivery id twice has no second effect", async ({ page, request }
   const item = addItem(account, "Replay target");
   const hook = await makeHook(page);
   const delivery = randomUUID();
-  const body = mergedPr("x", `HQ-${item.ref}`);
+  const body = mergedPr("x", `Closes HQ-${item.ref}`);
 
   expect(await (await deliver(request, hook, body, { delivery })).json()).toEqual({ ok: true });
   // Reopen the item; a replay of the same delivery must not tick it again.
@@ -189,7 +189,7 @@ test("a webhook of account A never ticks an item of account B, even with the sam
   // Both accounts' first items are HQ-1, and both are titled the same.
   expect(itemA.ref).toBe(itemB.ref);
 
-  await deliver(request, hookA, mergedPr("x", `HQ-${itemB.ref}`));
+  await deliver(request, hookA, mergedPr("x", `Closes HQ-${itemB.ref}`));
   expect(itemState(itemA.id).done).toBe(true);
   expect(itemState(itemB.id).done).toBe(false);
 
