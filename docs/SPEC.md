@@ -1,6 +1,6 @@
 # Founder HQ: product spec
 
-Status: **approved by Aym on Nov 1, 2026, including all proposals P1 to P50** ("approve all"). Written Nov 1 and revised the same day after a three-angle helper review (faithfulness, acceptance checks, completeness). Revised Nov 2, 2026 with Aym's approval ("approved"): purpose, audience, "waiting on", AI tools in general, and the look of Today and Projects. Revised Dec 21, 2026 with Aym's approval ("Yes, go"): item priority (P51, P52, checks 64 to 67). The open items in section 8 are still open.
+Status: **approved by Aym on Nov 1, 2026, including all proposals P1 to P50** ("approve all"). Written Nov 1 and revised the same day after a three-angle helper review (faithfulness, acceptance checks, completeness). Revised Nov 2, 2026 with Aym's approval ("approved"): purpose, audience, "waiting on", AI tools in general, and the look of Today and Projects. Revised Dec 21, 2026 with Aym's approval ("Yes, go"): item priority (P51, P52, checks 64 to 67). Revised Dec 22, 2026 with Aym's approval ("spec is fine", then "Yes, add the seven new features"): item state, the item reference, the board, the calendar view, plan import, ticking on a merged pull request and the demo (P53 to P59, checks 68 to 81). The open items in section 8 are still open.
 
 This spec says what the public product does, not how it is built. Technology, hosting, name, web address and running cost are chosen in the plan (see Open items). Each subsection of section 3 has two lists:
 
@@ -27,6 +27,7 @@ People who build, run and grow projects (apps, side projects, businesses) have m
 - Anyone can sign up and sign in, on a phone or a computer.
 - The product is free at launch, with no payment screens or payment code.
 - A paid plan can be added later without moving or rebuilding users' data.
+- **P59. Demo** *(Dec 22)*: The sign-in page has a "Try the demo" button. It opens a new throwaway account, one per visitor, filled with invented projects and items, with a banner saying it is a demo. The banner can reset the sample and leads to sign-up. A demo account is as private as any other account (P1), cannot create a pull-request webhook or a notification sign-up, holds at most 300 items and 20 projects, and is deleted 24 hours after it was made. How many demos can be started per hour is capped.
 
 **Proposed, not agreed:**
 - P1. Each account's data is private to that account. Nothing from one account appears in another account's views, search, export, notifications or AI tool responses. *Reason: a basic promise for any public product.*
@@ -66,6 +67,9 @@ People who build, run and grow projects (apps, side projects, businesses) have m
 - An item is a to-do, a reminder, an idea or a feature, and belongs to a project or to the Inbox (no project).
 - **Waiting on** *(Nov 2)*: an item can wait on one or more other items, in the same project or another one. While it waits, it shows "Waiting on:" with their titles and stays out of Today. When the last item it waits on is ticked done, it becomes ready by itself. There are no chains, timelines or calculated start dates.
 - **P51. Priority** *(Dec 21)*: An item can have a priority: High, Medium, Low or none. New and existing items start at none. It can be set when adding an item, on its edit page, and directly from a list.
+- **P53. State** *(Dec 22)*: An item is To do, Doing or Done. New items start at To do. Ticking an item sets Done; reopening it sets To do. The state can also be changed on the item's page and on the board. "Waiting on" stays a mark on the item, not a state.
+- **P54. Reference** *(Dec 22)*: Every item has a short reference that is unique within its account, such as `HQ-12`. It is given when the item is made, never changes, and shows on the item's page. Numbers are not reused and can have gaps.
+- **P57. Plan import** *(Dec 22)*: A user can paste the text of a plan or spec, or choose its `.md` file, and pick a project or the Inbox. HQ shows a preview: lines that will become items, lines already imported, and ticked lines that are skipped. On confirming, every unticked checkbox line becomes a to-do. A line is "already imported" when the same target already holds an item imported from the same text, ignoring case and extra spaces, so importing the same plan again adds nothing. Deleting an imported item lets a later import add it again. The text is used to make the items and is not kept. Limits: 200,000 characters, 500 checkbox lines, a 1,000,000-byte file, and the first 1,000 characters of a line.
 
 **Proposed, not agreed (carried from the current page):**
 - P10. An item has a title, optional notes, an optional date and an optional time. A reminder must have a date. A time without a date means today. An empty title is refused with a message.
@@ -80,6 +84,9 @@ People who build, run and grow projects (apps, side projects, businesses) have m
 - *(Nov 2)* Today leaves out items that are waiting on other items. They show again once ready.
 - *(Nov 2)* **Done-work grid:** one square per day for the last year, shaded by how many items were ticked done that day, with today marked and a count above it. When GitHub is connected, a switch shows commits per day instead. Each project page has its own grid for that project. Ticking an item done updates today's square at once.
 - **P52. Order** *(Dec 21)*: Lists show higher priority first within their groups, then date, then oldest. A switch puts them back in date order. A project's next step is its highest-priority open item that isn't an idea and isn't waiting on another item.
+- **P55. Board** *(Dec 22)*: A board shows items in three columns, To do, Doing and Done, each with its name and a count. A card can be moved to another column by its "Move to" buttons, by the Left and Right arrow keys, or by dragging with a mouse, and each move is announced to screen readers. Moving a card to Done ticks the item; moving it out reopens it. The Done column shows the last 14 days. Cards follow the list order (P52) and cannot be ordered by hand. The board can be filtered by project. At phone width the columns stack as sections.
+- **P56. Calendar** *(Dec 22)*: A calendar shows items on their due date, by month or by week, with previous, next and today controls. Today is marked, and done items are marked in words. On a computer a day in the month shows up to three titles, then "+N more" leading to that week. On a phone the month shows a count per day with the chosen day's list below, and the week is a list with one section per day. This is a view inside HQ; syncing with outside calendars stays out (section 4).
+- *(Dec 22)* Board and Calendar are reached from a List / Board / Calendar switch at the top of Today, and from the side menu on a computer.
 
 **Proposed, not agreed (carried from the current page):**
 - P14. **Today** shows overdue items, items due today, the next 7 days, later, and open items with no date. Ideas without a date are left out.
@@ -137,6 +144,15 @@ The earlier personal-page ideas of a morning digest and calendar events are not 
 - P32. When access ends from GitHub's side, HQ says which repo or account is affected and stops showing those facts as current. Access can end because the user revoked HQ on GitHub, removed a repo from the selection, or lost access, or because the repo was deleted, made private or transferred. The project and its items stay. Stored facts for repos HQ can no longer read are deleted. A renamed repo stays linked.
 - P33. Disconnecting GitHub in HQ, or deselecting a repo, deletes the stored facts for those repos.
 
+**Agreed Dec 22:**
+- **P58. Tick on a merged pull request**: In settings, a user can create a webhook: an address and a secret that HQ makes for that account, with the secret shown once. The user adds them to a repo on GitHub for the "Pull requests" event. When a pull request merges, HQ ticks an item of that account only on a clear match:
+  - the pull request's title contains the reference of an open item (`HQ-12`); or
+  - its description names a reference right after a closing word (`Closes HQ-12`, `Fixes HQ-12`, `Resolves HQ-12`); or
+  - it names no reference anywhere and its title equals exactly one open item's title, ignoring case and extra spaces.
+
+  Two or more matches by title tick nothing. A description that only mentions a reference ticks nothing, and neither does a pull request whose title starts with "Revert". Every signed delivery is listed in settings with its outcome. A delivery with a wrong signature, a repeated delivery and an oversized delivery are refused and change nothing. HQ still only reads: it receives these messages and never changes anything on GitHub. An account can have up to 10 webhooks.
+- *(Dec 22)* This hand-set webhook stands in, for now, for the GitHub connection above (the plan's slice 11, a GitHub App), which is not built yet and can replace the hand setup later.
+
 ### 3.8 Helper program for the user's computer
 
 **Agreed:**
@@ -192,14 +208,15 @@ The earlier personal-page ideas of a morning digest and calendar events are not 
 - teams, sharing and shared projects
 - writing to GitHub issues or opening pull requests
 - GitLab and Bitbucket
-- calendar sync
+- calendar sync (the calendar view, P56, is in)
 - importing tasks from other tools
-- turning plan checkboxes into HQ items
 - a weekly review summary
 - editing offline
 - the helper on Windows
 
 Email reminders, the morning digest and calendar events for reminders are Open items.
+
+*(Dec 22)* "Turning plan checkboxes into HQ items" was on the list above and is now in version 1 as plan import (P57).
 
 **Not carried over from the current page:** its code, its seeded projects and its personal paths. It stays as a reference for screens and features.
 
@@ -305,6 +322,22 @@ Checks are done from the outside, in a browser, on a phone, or with an AI tool. 
 66. **(P52)** Switch to date order: items show by date, then oldest first, whatever their priority. Switch back: higher priority comes first again.
 67. **(P52)** In a project with an older to-do with no priority and a newer High to-do, the project's next step is the High one. Make the High one wait on another item: the next step is no longer the High one.
 
+**Added Dec 22**
+68. **(P53)** Tick an item done: its page shows Done. Reopen it: its page shows To do. Set it to Doing on its page: the board shows it under Doing after a reload.
+69. **(P54)** Add two items in account A. Each item's page shows a different reference of the form `HQ-n`. Account B's first item can have the same number without showing A's item anywhere.
+70. **(P55)** The board shows To do, Doing and Done with counts. Move a card with its "Move to" button: the move is announced, both counts change, and the card is in the new column after a reload. Moving it to Done ticks the item; moving it back reopens it.
+71. **(P55)** Move a card using only the keyboard, and again with VoiceOver. At 400 pixels wide the columns stack and nothing scrolls sideways.
+72. **(P56)** An item due on a given day shows on that day in the month and in the week. Previous, next and today move the calendar. Today is marked, and a done item is marked in words.
+73. **(P56)** At phone width the month shows a count on that day and the item in the chosen day's list, and nothing scrolls sideways. A screen reader can read the month day by day.
+74. **(P57)** Paste a plan with 3 ticked and 5 unticked checkboxes and choose a project. The preview shows 5 new and 3 skipped. Confirm: the project has 5 new to-dos.
+75. **(P57)** Import the same text into the same project again: the preview shows 5 already imported and nothing is added. Choosing the same text as a `.md` file gives the same result.
+76. **(P58)** Create a webhook in settings and add its address and secret to the test repo on GitHub. Merge a pull request whose title names an open item's reference: the item is ticked, and the delivery shows in settings with that outcome.
+77. **(P58)** A merged pull request whose description only mentions a reference, one whose title starts with "Revert", and one whose title equals two open items' titles each tick nothing, and each delivery is listed with its outcome.
+78. **(P58)** A delivery signed with the wrong secret, the same delivery sent twice, and an oversized delivery change no items.
+79. **(P59)** Press "Try the demo" on the sign-in page. A banner says it is a demo, and sample projects and items show with no sign-up. A second visitor's demo shows none of the first visitor's changes.
+80. **(P59)** Change the sample, then reset the demo: the sample is back as it started.
+81. **(P59)** A demo account cannot create a webhook or a notification sign-up, and it no longer exists 24 hours after it was made.
+
 ## 6. Terms
 
 | Term | Meaning |
@@ -318,6 +351,12 @@ Checks are done from the outside, in a browser, on a phone, or with an AI tool. 
 | AI tool connection | The way AI tools read and add to a user's HQ. |
 | Waiting on | An item that cannot start until other items are done. It stays out of Today until they are. |
 | Done-work grid | One square per day for the last year, darker the more items were ticked done that day. |
+| State | Where an item stands: To do, Doing or Done. |
+| Reference | An item's short number within its account, such as `HQ-12`. |
+| Board | Items shown in columns by state. |
+| Plan import | Turning the unticked checkbox lines of a pasted or chosen plan into items. |
+| Webhook | An address and secret that let GitHub tell HQ a pull request merged. |
+| Demo account | A throwaway account with invented sample data, deleted after 24 hours. |
 | MCP | Model Context Protocol: the standard way AI tools call another app's actions, such as "list projects" or "add item". |
 | Installable | The website can be added to a Home Screen or Dock and opens like an app. |
 
@@ -350,6 +389,8 @@ All decisions were made by Aym in chat on Nov 1, 2026 and recorded in docs/PLAN.
 | Priority is High, Medium, Low or none (not numbers or drag order) | Chat Dec 21: "High, Medium, Low (or none)" |
 | Priority always sets the order, with a switch back to date order; it also picks a project's next step | Chat Dec 21: "1, always" |
 | P51, P52 and checks 64 to 67 added to this spec | Chat Dec 21: "Yes, go" |
+| Board, calendar view, plan import, tick on a merged pull request and a demo are built | Chat Dec 22: "include a calendar view and a kanban board", with the list of five features |
+| P53 to P59 and checks 68 to 81 added to this spec; plan import moves into version 1; the hand-set webhook stands in for the GitHub App for now | Chat Dec 22: "spec is fine", then "Yes, add the seven new features to docs/SPEC.md" |
 
 ## 8. Open items
 

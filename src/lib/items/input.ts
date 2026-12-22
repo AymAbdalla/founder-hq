@@ -11,11 +11,24 @@ export const PRIORITIES = ["high", "medium", "low"] as const;
 export type Priority = (typeof PRIORITIES)[number];
 export const PRIORITY_LABEL: Record<Priority, string> = { high: "High", medium: "Medium", low: "Low" };
 export const NO_PRIORITY = "No priority";
+// Plan slice 26: where an item stands, in board order. The database keeps Done in step with done_at.
+export const ITEM_STATES = ["todo", "doing", "done"] as const;
+export type ItemState = (typeof ITEM_STATES)[number];
+export const STATE_LABEL: Record<ItemState, string> = { todo: "To do", doing: "Doing", done: "Done" };
+// An item's short reference, counted per account. A merged pull request can name it to tick the item.
+export const REF_PREFIX = "HQ-";
+export function itemRef(refNumber: number): string {
+  return `${REF_PREFIX}${refNumber}`;
+}
 export const TITLE_MAX = 200;
 export const ITEM_NOTES_MAX = 10000;
 
 export function isItemKind(v: unknown): v is ItemKind {
   return typeof v === "string" && (ITEM_KINDS as readonly string[]).includes(v);
+}
+
+export function isItemState(v: unknown): v is ItemState {
+  return typeof v === "string" && (ITEM_STATES as readonly string[]).includes(v);
 }
 
 export function isPriority(v: unknown): v is Priority {
@@ -35,6 +48,8 @@ export type ItemInput = {
   project_id: string | null;
   due_date: string | null;
   due_time: string | null;
+  // Only present when the form sent one; the add box sends none, so new items start as To do.
+  state?: ItemState;
 };
 export type ItemParse = { ok: true; value: ItemInput } | { ok: false; problems: string[] };
 
@@ -57,6 +72,12 @@ export function parseItemInput(raw: Record<string, unknown>, today: string): Ite
   if (raw.priority !== undefined && raw.priority !== null && raw.priority !== "") {
     if (isPriority(raw.priority)) priority = raw.priority;
     else problems.push("Choose high, medium, low or no priority.");
+  }
+
+  let state: ItemState | undefined;
+  if (raw.state !== undefined && raw.state !== null && raw.state !== "") {
+    if (isItemState(raw.state)) state = raw.state;
+    else problems.push("Choose to do, doing or done.");
   }
 
   const notesText = text(raw.notes);
@@ -88,5 +109,5 @@ export function parseItemInput(raw: Record<string, unknown>, today: string): Ite
 
   if (kind === "reminder" && due_date === null && dateText === "") problems.push("A reminder needs a date.");
 
-  return problems.length > 0 ? { ok: false, problems } : { ok: true, value: { title, kind, priority, notes, project_id, due_date, due_time } };
+  return problems.length > 0 ? { ok: false, problems } : { ok: true, value: { title, kind, priority, notes, project_id, due_date, due_time, ...(state ? { state } : {}) } };
 }

@@ -1,0 +1,34 @@
+/* github: the pull-request webhook page (plan slice 30). Sharp rows, no cards; colours come
+   from the shared variables so light and dark both work. State is always said in words. */
+.gh-section { margin-bottom: 28px; max-width: 760px; }
+.gh-section .lede { margin-top: 0; }
+.gh-section code, .gh-steps code, .lede code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 12.5px; background: var(--ground-3); padding: 1px 5px; border-radius: 4px; }
+.gh-label { font-weight: 550; overflow-wrap: anywhere; }
+.gh-hooks .row .btn { flex: none; min-height: 44px; }
+.gh-log .row { align-items: flex-start; padding: 10px 2px; }
+.gh-log .row-main { gap: 2px; }
+.gh-pr { overflow-wrap: anywhere; }
+.gh-repo { overflow-wrap: anywhere; }
+.gh-outcome { font-size: 13px; color: var(--text-2); overflow-wrap: anywhere; }
+.gh-log .due { min-width: 0; white-space: normal; text-align: right; flex: none; max-width: 40%; }
+.gh-confirm { border: 1px solid var(--red); border-radius: 8px; padding: 12px 14px; margin: 0 0 14px; }
+.gh-confirm h3 { margin: 0 0 6px; font-size: 15px; overflow-wrap: anywhere; }
+.gh-confirm p { margin: 0 0 12px; overflow-wrap: anywhere; }
+.gh-form { max-width: 420px; }
+.gh-form .field input { min-height: 44px; }
+.gh-add .btn { min-height: 44px; }
+.gh-new { margin-top: 16px; border-top: 1px solid var(--line-strong); padding-top: 14px; }
+.gh-new h3 { margin: 0 0 8px; font-size: 15px; }
+.gh-warn { margin: 0 0 12px; padding: 8px 10px; border-left: 3px solid var(--amber); background: var(--ground-2); overflow-wrap: anywhere; }
+.gh-copy { margin-bottom: 6px; }
+.gh-copy-line { display: flex; gap: 8px; align-items: stretch; }
+.gh-copy-line input { flex: 1; min-width: 0; min-height: 44px; font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 13px; }
+.gh-copy-line .btn { flex: none; min-height: 44px; }
+.gh-copy .saved-msg { min-height: 1.2em; color: var(--text-2); }
+.gh-steps { margin: 10px 0 0; padding-left: 20px; overflow-wrap: anywhere; }
+.gh-steps li { margin-bottom: 4px; }
+@media (max-width: 760px) {
+  .gh-log .row { flex-wrap: wrap; }
+  .gh-log .row-main { flex-basis: 100%; }
+  .gh-log .due { max-width: none; text-align: left; padding-left: 0; }
+}

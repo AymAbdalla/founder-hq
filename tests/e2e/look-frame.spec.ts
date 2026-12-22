@@ -6,6 +6,8 @@ import { signInNewAccount } from "../support/session";
 
 const VIEWS = [
   { path: "/", name: "Today" },
+  { path: "/board", name: "Board" },
+  { path: "/calendar", name: "Calendar" },
   { path: "/inbox", name: "Inbox" },
   { path: "/projects", name: "Projects" },
   { path: "/plans", name: "Plans" },
@@ -15,6 +17,9 @@ const VIEWS = [
 // Everything in slice 8.
 const PLACEHOLDERS = VIEWS.filter((v) => v.path === "/plans");
 const SIGNED_IN_ONLY = VIEWS.slice(1);
+// A phone keeps five tabs. Board and Calendar are reached from the switch at the top of Today
+// (plan slice 26), and the Today tab stays marked while one of them is open.
+const TABS = VIEWS.filter((v) => v.path !== "/board" && v.path !== "/calendar");
 const DARK_GROUND = "rgb(16, 19, 18)";
 const LIGHT_GROUND = "rgb(255, 255, 255)";
 
@@ -28,7 +33,7 @@ async function watchPolicyViolations(page: Page) {
 const violations = (page: Page) => page.evaluate(() => (window as unknown as { __csp: string[] }).__csp);
 const background = (page: Page) => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
 
-test("desktop: the main menu has five links and marks the current page", async ({ page }) => {
+test("desktop: the main menu has seven links and marks the current page", async ({ page }) => {
   await signInNewAccount(page, "frame-nav");
   for (const view of VIEWS) {
     await page.goto(view.path);
@@ -66,7 +71,7 @@ test("phone: bottom tabs show, the side rail is hidden, and nothing scrolls side
   await page.goto("/");
 
   const tabs = page.getByRole("navigation", { name: "Main" });
-  await expect(tabs.getByRole("link")).toHaveText(VIEWS.map((v) => v.name));
+  await expect(tabs.getByRole("link")).toHaveText(TABS.map((v) => v.name));
   const box = await tabs.boundingBox();
   expect(box!.y + box!.height, "tab bar sits at the bottom edge").toBeGreaterThan(844 - 4);
   // Only one menu is visible at a time, so the rail's menu is not in the page for a reader.

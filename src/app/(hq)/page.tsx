@@ -5,6 +5,7 @@ import { DoneGrid } from "@/components/done-grid";
 import { ItemGroup, pickerProjects } from "@/components/items";
 import { requireSignedIn } from "@/components/signed-in";
 import { SortSwitch } from "@/components/sort-switch";
+import { ViewSwitch } from "@/components/view-switch";
 import { todayIn } from "@/lib/dates";
 import { listDone, listItems } from "@/lib/items/data";
 import { currentSort } from "@/lib/items/sort";
@@ -45,6 +46,7 @@ export default async function Home() {
       <div className="page-head">
         <h1>Today</h1>
         <span className="when">{date}</span>
+        <ViewSwitch current="list" />
       </div>
       <DoneGrid doneAts={year.ok ? year.value.map((d) => d.done_at) : []} timeZone={zone} today={today} weeks={53} span="the last year" />
       <AddItem projects={projects} />

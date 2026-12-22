@@ -3,8 +3,8 @@
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { isTimeZone, todayIn } from "@/lib/dates";
-import { addWait, createItem, deleteItem, getItem, moveItem, removeWait, setItemDone, setItemPriority, updateItem } from "@/lib/items/data";
-import { isItemId, isPriority, parseItemInput } from "@/lib/items/input";
+import { addWait, createItem, deleteItem, getItem, moveItem, removeWait, setItemDone, setItemPriority, setItemState, updateItem } from "@/lib/items/data";
+import { isItemId, isItemState, isPriority, parseItemInput } from "@/lib/items/input";
 import { createProject } from "@/lib/projects/data";
 import { isProjectId, parseProjectInput } from "@/lib/projects/input";
 import { currentTimeZone } from "@/lib/time-zone";
@@ -30,8 +30,13 @@ async function todayFor(form: FormData): Promise<string> {
   return todayIn(isTimeZone(zone) ? zone : await currentTimeZone());
 }
 
+// The edit form sends the state it was opened with beside the one chosen. The state is only
+// changed when the person chose a different one, so saving a note never undoes a tick made
+// elsewhere in the meantime.
 function itemFields(form: FormData, project: string | undefined) {
-  return { title: text(form, "title"), kind: text(form, "kind"), priority: text(form, "priority"), notes: text(form, "notes"), project, date: text(form, "date"), time: text(form, "time") };
+  const chosen = text(form, "state");
+  const state = chosen !== undefined && chosen !== text(form, "stateWas") ? chosen : undefined;
+  return { state, title: text(form, "title"), kind: text(form, "kind"), priority: text(form, "priority"), notes: text(form, "notes"), project, date: text(form, "date"), time: text(form, "time") };
 }
 
 export async function createItemAction(form: FormData): Promise<ItemSaveResult> {
@@ -74,6 +79,21 @@ export async function setDoneAction(id: string, done: boolean): Promise<RowResul
   if (!saved.ok) return { ok: false, message: saved.message };
   refresh();
   return { ok: true };
+}
+
+// The Move to buttons, the arrow keys and drag and drop on the board.
+export async function moveItemStateAction(id: string, state: string): Promise<RowResult> {
+  if (!isItemId(id) || !isItemState(state)) return { ok: false, message: "That item doesn't exist." };
+  const saved = await setItemState(id, state);
+  if (!saved.ok) return { ok: false, message: saved.message };
+  refresh();
+  return { ok: true };
+}
+
+// The same move for the board's buttons before the browser code has loaded: a plain form post,
+// which redraws the board from the server.
+export async function moveItemStateFormAction(id: string, state: string): Promise<void> {
+  await moveItemStateAction(id, state);
 }
 
 // The priority control on every open item row (spec P51). An empty choice clears it.
