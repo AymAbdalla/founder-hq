@@ -4,7 +4,7 @@ import { getProject } from "@/lib/projects/data";
 import type { ProjectStatus } from "@/lib/projects/input";
 import { allRows } from "@/lib/supabase/all-rows";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import type { ItemInput, ItemKind, Priority } from "./input";
+import type { ItemInput, ItemKind, ItemState, Priority } from "./input";
 import { isWaiting } from "./views";
 
 // Thin database calls for items and their "waits on" links. They run as the signed-in user, so
@@ -15,6 +15,8 @@ export type Item = {
   project_id: string | null;
   kind: ItemKind;
   priority: Priority | null;
+  state: ItemState;
+  ref_number: number;
   title: string;
   notes: string | null;
   due_date: string | null;
@@ -31,7 +33,7 @@ export { isWaiting };
 
 export type ItemFilter = { project?: string; inbox?: boolean; open?: boolean; doneSince?: string };
 
-const COLUMNS = "id, project_id, kind, priority, title, notes, due_date, due_time, done_at, created_at, updated_at, project:projects(id,name,status)";
+const COLUMNS = "id, project_id, kind, priority, state, ref_number, title, notes, due_date, due_time, done_at, created_at, updated_at, project:projects(id,name,status)";
 const GENERIC_FAILURE = "Couldn't save the item. Try again.";
 const MISSING_ITEM = "That item doesn't exist.";
 const CHUNK = 100;

@@ -1,6 +1,12 @@
 import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
 import "./globals.css";
+import "./styles/views.css";
+import "./styles/board.css";
+import "./styles/calendar.css";
+import "./styles/import.css";
+import "./styles/github.css";
+import "./styles/demo.css";
 
 export const metadata: Metadata = {
   title: "Founder HQ",

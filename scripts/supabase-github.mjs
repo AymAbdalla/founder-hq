@@ -40,7 +40,7 @@ function writeFakeConfig() {
   rmSync(fakeDir, { recursive: true, force: true });
   mkdirSync(join(fakeDir, "supabase"), { recursive: true });
   writeFileSync(join(fakeDir, "supabase", "config.toml"), fake);
-  for (const name of ["migrations", "templates", "seed.sql", ".env"]) {
+  for (const name of ["migrations", "templates", "functions", "seed.sql", ".env"]) {
     const target = join(root, "supabase", name);
     // Copied, not linked: Supabase refuses files that resolve outside the folder it starts from.
     if (existsSync(target)) cpSync(target, join(fakeDir, "supabase", name), { recursive: true });

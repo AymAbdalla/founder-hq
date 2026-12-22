@@ -1,6 +1,6 @@
 import { signOut } from "@/app/actions";
 import { listProjects } from "@/lib/projects/data";
-import { FrameMark, FrameMarkProvider, NavLinks, NotificationsLink, RailProjects } from "./frame-nav";
+import { FrameMark, FrameMarkProvider, NavLinks, NotificationsLink, RailProjects, SettingsLink } from "./frame-nav";
 import { Brand } from "./icons";
 import { ThemeSwitch } from "./theme-switch";
 import { TimeZoneSync } from "./time-zone-sync";
@@ -35,6 +35,7 @@ export async function Frame({ children }: { children: React.ReactNode }) {
           <div className="rail-foot">
             <div className="foot-actions">
               <NotificationsLink />
+              <SettingsLink />
               <ThemeSwitch />
               <SignOut />
             </div>
@@ -45,6 +46,7 @@ export async function Frame({ children }: { children: React.ReactNode }) {
             <Brand />
             <div className="foot-actions">
               <NotificationsLink />
+              <SettingsLink />
               <ThemeSwitch />
               <SignOut />
             </div>
@@ -54,7 +56,7 @@ export async function Frame({ children }: { children: React.ReactNode }) {
           </main>
         </div>
         <nav className="tabbar" aria-label="Main">
-          <NavLinks />
+          <NavLinks place="tabs" />
         </nav>
         <TimeZoneSync />
       </div>

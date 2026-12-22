@@ -4,7 +4,8 @@ import webpush from "web-push";
 
 // Runs against a production build (`npm run build:canary` first), never the dev server,
 // so the checks see the same headers and scripts users get.
-const PORT = 3100;
+// HQ_E2E_PORT lets a second copy of the repo run its browser tests beside this one.
+const PORT = Number(process.env.HQ_E2E_PORT ?? 3100);
 
 // Made-up notification keys and job secret for the test server, made fresh for each run and
 // never stored. Set once here so test workers (which load this file again) see the same values.

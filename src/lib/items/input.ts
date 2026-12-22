@@ -11,11 +11,24 @@ export const PRIORITIES = ["high", "medium", "low"] as const;
 export type Priority = (typeof PRIORITIES)[number];
 export const PRIORITY_LABEL: Record<Priority, string> = { high: "High", medium: "Medium", low: "Low" };
 export const NO_PRIORITY = "No priority";
+// Plan slice 26: where an item stands, in board order. The database keeps Done in step with done_at.
+export const ITEM_STATES = ["todo", "doing", "done"] as const;
+export type ItemState = (typeof ITEM_STATES)[number];
+export const STATE_LABEL: Record<ItemState, string> = { todo: "To do", doing: "Doing", done: "Done" };
+// An item's short reference, counted per account. A merged pull request can name it to tick the item.
+export const REF_PREFIX = "HQ-";
+export function itemRef(refNumber: number): string {
+  return `${REF_PREFIX}${refNumber}`;
+}
 export const TITLE_MAX = 200;
 export const ITEM_NOTES_MAX = 10000;
 
 export function isItemKind(v: unknown): v is ItemKind {
   return typeof v === "string" && (ITEM_KINDS as readonly string[]).includes(v);
+}
+
+export function isItemState(v: unknown): v is ItemState {
+  return typeof v === "string" && (ITEM_STATES as readonly string[]).includes(v);
 }
 
 export function isPriority(v: unknown): v is Priority {

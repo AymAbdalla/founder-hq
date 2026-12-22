@@ -9,8 +9,13 @@ import { Icon, type IconName } from "./icons";
 // page area changes. Which tab and project are marked comes from the address, so a tap marks
 // its tab at once. A page whose place the address can't tell (an item page: Inbox or a
 // project?) says so with <FrameMark>.
-export const VIEWS: { href: string; label: string; icon: IconName }[] = [
+// Board and Calendar are two more ways to look at the same items. A computer lists them in
+// the rail. A phone keeps its five tabs: there they are reached from the List / Board /
+// Calendar switch at the top of Today, and the Today tab stays marked while they are open.
+export const VIEWS: { href: string; label: string; icon: IconName; railOnly?: boolean }[] = [
   { href: "/", label: "Today", icon: "today" },
+  { href: "/board", label: "Board", icon: "board", railOnly: true },
+  { href: "/calendar", label: "Calendar", icon: "calendar", railOnly: true },
   { href: "/inbox", label: "Inbox", icon: "inbox" },
   { href: "/projects", label: "Projects", icon: "projects" },
   { href: "/plans", label: "Plans", icon: "plans" },
@@ -43,7 +48,7 @@ export function markFromPath(path: string): Mark {
   const project = PROJECT_PATH.exec(path)?.[1];
   if (path === "/") return { current: "/" };
   if (path.startsWith("/items/")) return { current: "" };
-  const view = [...VIEWS.slice(1).map((v) => v.href), "/notifications"].find((href) => path === href || path.startsWith(`${href}/`));
+  const view = [...VIEWS.slice(1).map((v) => v.href), "/notifications", "/settings", "/import"].find((href) => path === href || path.startsWith(`${href}/`));
   return { current: view ?? "", project };
 }
 
@@ -56,10 +61,14 @@ function useMark(): Mark {
   return mark && path.startsWith("/items/") ? mark : fromPath;
 }
 
-export function NavLinks() {
+const TODAY_FAMILY = ["/", "/board", "/calendar"];
+
+export function NavLinks({ place = "rail" }: { place?: "rail" | "tabs" }) {
   const { current } = useMark();
-  return VIEWS.map((v) => (
-    <AppLink key={v.href} href={v.href} prefetch="auto" aria-current={v.href === current ? "page" : undefined}>
+  const views = place === "tabs" ? VIEWS.filter((v) => !v.railOnly) : VIEWS;
+  const isCurrent = (href: string) => href === current || (place === "tabs" && href === "/" && TODAY_FAMILY.includes(current));
+  return views.map((v) => (
+    <AppLink key={v.href} href={v.href} prefetch="auto" aria-current={isCurrent(v.href) ? "page" : undefined}>
       <Icon name={v.icon} />
       {v.label}
     </AppLink>
@@ -71,6 +80,15 @@ export function NotificationsLink() {
   return (
     <AppLink href="/notifications" className="icon-btn" aria-label="Notifications" title="Notifications" aria-current={current === "/notifications" ? "page" : undefined}>
       <Icon name="bell" />
+    </AppLink>
+  );
+}
+
+export function SettingsLink() {
+  const { current } = useMark();
+  return (
+    <AppLink href="/settings" className="icon-btn" aria-label="Settings" title="Settings" aria-current={current === "/settings" || current === "/import" ? "page" : undefined}>
+      <Icon name="gear" />
     </AppLink>
   );
 }

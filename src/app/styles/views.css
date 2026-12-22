@@ -1,0 +1,20 @@
+/* Shared by the new views (plan slice 26): the List / Board / Calendar switch, the item
+   reference, and the Settings page. Each view's own styles are in its own file beside this one. */
+.view-switch { display: flex; gap: 2px; margin-left: auto; font-size: 13px; }
+.view-switch a {
+  display: inline-flex; align-items: center; min-height: 30px; padding: 0 10px; border-radius: 6px;
+  color: var(--text-3); text-decoration: none;
+}
+.view-switch a:hover { color: var(--text); }
+.view-switch a[aria-current="page"] { background: var(--ground-3); color: var(--text); font-weight: 550; }
+.view-switch a:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.facts .ref { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--text-3); }
+.settings-list { list-style: none; margin: 0; padding: 0; max-width: 640px; }
+.settings-list li { display: flex; flex-direction: column; gap: 2px; padding: 12px 2px; border-bottom: 1px solid var(--line); }
+.settings-list a { color: var(--text); font-weight: 550; text-decoration: none; }
+.settings-list a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.settings-list span { color: var(--text-2); font-size: 13px; }
+@media (max-width: 760px) {
+  .page-head { flex-wrap: wrap; }
+  .view-switch a { min-height: 36px; }
+}
