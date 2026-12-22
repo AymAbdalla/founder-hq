@@ -48,6 +48,8 @@ export type ItemInput = {
   project_id: string | null;
   due_date: string | null;
   due_time: string | null;
+  // Only present when the form sent one; the add box sends none, so new items start as To do.
+  state?: ItemState;
 };
 export type ItemParse = { ok: true; value: ItemInput } | { ok: false; problems: string[] };
 
@@ -70,6 +72,12 @@ export function parseItemInput(raw: Record<string, unknown>, today: string): Ite
   if (raw.priority !== undefined && raw.priority !== null && raw.priority !== "") {
     if (isPriority(raw.priority)) priority = raw.priority;
     else problems.push("Choose high, medium, low or no priority.");
+  }
+
+  let state: ItemState | undefined;
+  if (raw.state !== undefined && raw.state !== null && raw.state !== "") {
+    if (isItemState(raw.state)) state = raw.state;
+    else problems.push("Choose to do, doing or done.");
   }
 
   const notesText = text(raw.notes);
@@ -101,5 +109,5 @@ export function parseItemInput(raw: Record<string, unknown>, today: string): Ite
 
   if (kind === "reminder" && due_date === null && dateText === "") problems.push("A reminder needs a date.");
 
-  return problems.length > 0 ? { ok: false, problems } : { ok: true, value: { title, kind, priority, notes, project_id, due_date, due_time } };
+  return problems.length > 0 ? { ok: false, problems } : { ok: true, value: { title, kind, priority, notes, project_id, due_date, due_time, ...(state ? { state } : {}) } };
 }

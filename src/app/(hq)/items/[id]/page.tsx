@@ -83,6 +83,7 @@ export default async function ItemPage({ params, searchParams }: { params: Promi
         currentProject={item.project ? { id: item.project.id, name: item.project.name } : null}
         initial={{
           title: item.title,
+          state: item.state,
           kind: item.kind,
           priority: item.priority ?? "",
           project: item.project_id ?? "",

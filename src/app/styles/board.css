@@ -1,1 +1,52 @@
-/* board: styles for this part of HQ live here (plan slices 27 to 31). */
+/* Board (plan slice 27): three columns by state. Rows and fine borders, no heavy cards.
+   State is always in words (the column heading), never by colour alone. */
+.board-help { margin: 0 0 8px; color: var(--text-3); font-size: 13px; max-width: 70ch; }
+.board-status { margin: 0 0 12px; min-height: 20px; font-size: 13px; color: var(--text-2); }
+.board-alert { margin: 0 0 12px; padding: 8px 12px; border: 1px solid var(--red); border-radius: 6px; color: var(--red); font-size: 14px; }
+.board-nothing { color: var(--text-2); max-width: 60ch; margin: 0; padding: 18px 0; border-top: 1px solid var(--line); }
+.board-nothing a { color: var(--text); }
+
+.board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.board-col { min-width: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--ground-2); padding: 0 10px 10px; }
+.board-col[data-over="true"] { outline: 2px dashed var(--focus); outline-offset: 2px; background: var(--ground-3); }
+.page .board-head { margin: 0 0 8px; padding: 0 2px; height: 38px; gap: 6px; font-size: 13px; font-weight: 600; color: var(--text); }
+.board-head .n { font-weight: 400; color: var(--text-3); }
+.board-note { font-weight: 400; color: var(--text-3); white-space: pre; }
+.board-empty { margin: 0; padding: 12px 2px; color: var(--text-3); font-size: 13px; }
+.board-drop { margin: 0 0 8px; padding: 8px; border: 1px dashed var(--line-strong); border-radius: 6px; font-size: 13px; color: var(--text-2); text-align: center; }
+.board-col[data-over="true"] .board-drop { border-color: var(--focus); color: var(--text); }
+
+.board-cards { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.board-card { background: var(--ground); border: 1px solid var(--line); border-radius: 6px; padding: 10px 10px 8px; cursor: grab; overflow-wrap: anywhere; }
+.board-card:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.board-card[data-dragging="true"] { opacity: 0.45; }
+.board-title { color: var(--text); font-weight: 550; text-decoration: none; }
+.board-title:hover { text-decoration: underline; text-underline-offset: 3px; }
+.board-meta { margin: 4px 0 0; display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 13px; color: var(--text-3); }
+.board-meta:empty { display: none; }
+.board-meta .due.late { color: var(--red); }
+.board-meta .due.soon { color: var(--amber); }
+.board-waiting { margin: 4px 0 0; display: flex; align-items: center; gap: 5px; font-size: 13px; color: var(--amber); }
+.board-waiting svg.i { width: 13px; height: 13px; flex: none; }
+
+.board-move { margin-top: 8px; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.board-move form { margin: 0; }
+.board-move-label { font-size: 12px; color: var(--text-3); }
+.board-move-btn {
+  font: inherit; font-size: 13px; color: var(--text-2); background: var(--ground); cursor: pointer;
+  min-height: 32px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 6px;
+}
+.board-move-btn:hover { color: var(--text); background: var(--ground-2); }
+.board-move-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* A phone: the columns stack as three sections, and the Move to buttons are about 44px tall.
+   No dragging is needed, and nothing scrolls sideways. */
+@media (max-width: 760px) {
+  .board { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .board-move-btn { min-height: 44px; min-width: 44px; padding: 0 16px; }
+  .board-move { gap: 8px; }
+  .board-card { cursor: default; }
+}
+@media (pointer: coarse) {
+  .board-move-btn { min-height: 44px; min-width: 44px; }
+}

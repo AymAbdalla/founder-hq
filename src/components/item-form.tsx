@@ -2,11 +2,11 @@
 
 import { useActionState } from "react";
 import type { ItemSaveResult } from "@/app/(hq)/items/actions";
-import { ITEM_KINDS, ITEM_NOTES_MAX, KIND_LABEL, NO_PRIORITY, PRIORITIES, PRIORITY_LABEL, TITLE_MAX } from "@/lib/items/input";
+import { ITEM_KINDS, ITEM_NOTES_MAX, ITEM_STATES, KIND_LABEL, NO_PRIORITY, PRIORITIES, PRIORITY_LABEL, STATE_LABEL, TITLE_MAX } from "@/lib/items/input";
 import type { PickerProject } from "./items";
 
-type Values = { title: string; kind: string; priority: string; project: string; date: string; time: string; notes: string };
-type State = { problems: string[]; saved: boolean; values: Values; attempt: number };
+type Values = { title: string; state: string; kind: string; priority: string; project: string; date: string; time: string; notes: string };
+type State = { problems: string[]; saved: boolean; values: Values; attempt: number; base: string };
 
 const OFFLINE = "Not saved: HQ couldn't be reached. Your text is still here. Try again when you're back online.";
 
@@ -15,7 +15,7 @@ function read(form: FormData): Values {
     const value = form.get(name);
     return typeof value === "string" ? value : "";
   };
-  return { title: text("title"), kind: text("kind"), priority: text("priority"), project: text("project"), date: text("date"), time: text("time"), notes: text("notes") };
+  return { title: text("title"), state: text("state"), kind: text("kind"), priority: text("priority"), project: text("project"), date: text("date"), time: text("time"), notes: text("notes") };
 }
 
 // Edit every field of an item, including moving it to another project or the Inbox (spec P12).
@@ -38,13 +38,13 @@ export function ItemForm({
       try {
         const result = await save(form);
         return result.ok
-          ? { problems: [], saved: true, values, attempt: prev.attempt + 1 }
-          : { problems: result.problems, saved: false, values, attempt: prev.attempt + 1 };
+          ? { problems: [], saved: true, values, attempt: prev.attempt + 1, base: values.state }
+          : { problems: result.problems, saved: false, values, attempt: prev.attempt + 1, base: prev.base };
       } catch {
-        return { problems: [OFFLINE], saved: false, values, attempt: prev.attempt + 1 };
+        return { problems: [OFFLINE], saved: false, values, attempt: prev.attempt + 1, base: prev.base };
       }
     },
-    { problems: [], saved: false, values: initial, attempt: 0 },
+    { problems: [], saved: false, values: initial, attempt: 0, base: initial.state },
   );
 
   // An item in an archived project keeps that project as a choice until it is moved out.
@@ -66,7 +66,18 @@ export function ItemForm({
         <label htmlFor="item-title">Title</label>
         <input id="item-title" name="title" defaultValue={v.title} maxLength={TITLE_MAX} autoComplete="off" />
       </div>
+      <input type="hidden" name="stateWas" value={state.base} />
       <div className="field-row">
+        <div className="field">
+          <label htmlFor="item-state">State</label>
+          <select id="item-state" name="state" defaultValue={v.state}>
+            {ITEM_STATES.map((s) => (
+              <option key={s} value={s}>
+                {STATE_LABEL[s]}
+              </option>
+            ))}
+          </select>
+        </div>
         <div className="field">
           <label htmlFor="item-kind">Kind</label>
           <select id="item-kind" name="kind" defaultValue={v.kind}>
@@ -77,6 +88,8 @@ export function ItemForm({
             ))}
           </select>
         </div>
+      </div>
+      <div className="field-row">
         <div className="field">
           <label htmlFor="item-project">Project</label>
           <select id="item-project" name="project" defaultValue={v.project}>
@@ -84,6 +97,17 @@ export function ItemForm({
             {choices.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="field">
+          <label htmlFor="item-priority">Priority</label>
+          <select id="item-priority" name="priority" defaultValue={v.priority}>
+            <option value="">{NO_PRIORITY}</option>
+            {PRIORITIES.map((p) => (
+              <option key={p} value={p}>
+                {PRIORITY_LABEL[p]}
               </option>
             ))}
           </select>
@@ -98,17 +122,6 @@ export function ItemForm({
           <label htmlFor="item-time">Time</label>
           <input id="item-time" type="time" name="time" defaultValue={v.time} />
         </div>
-      </div>
-      <div className="field">
-        <label htmlFor="item-priority">Priority</label>
-        <select id="item-priority" name="priority" defaultValue={v.priority}>
-          <option value="">{NO_PRIORITY}</option>
-          {PRIORITIES.map((p) => (
-            <option key={p} value={p}>
-              {PRIORITY_LABEL[p]}
-            </option>
-          ))}
-        </select>
       </div>
       <div className="field">
         <label htmlFor="item-notes">Notes</label>
