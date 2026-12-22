@@ -68,12 +68,60 @@ Minor defaults chosen by the builder (cheap to change), and choices this job for
   is no GitHub App yet (slice 11), so a global secret could not prove which account a delivery
   belongs to, and one account could receive another's pull-request titles. Slice 11's GitHub App
   can replace the hand setup later. `GITHUB_WEBHOOK_SECRET` from the main plan is not used here.
-- **Clear match** means one of: the pull request's title or description contains an item
-  reference (`HQ-12`) of an open item of that account; or its title equals exactly one open
-  item's title, ignoring case and extra spaces. Two or more matches by title tick nothing.
+- **Clear match** means one of: the pull request's title contains an item reference (`HQ-12`)
+  of an open item of that account, or its description names one right after a closing word
+  (`Closes HQ-12`, `fixes: HQ-12`, `Resolved HQ-12`); or it names no reference anywhere and its
+  title equals exactly one open item's title, ignoring case and extra spaces. Two or more
+  matches by title tick nothing. Tightened after the helper review: a description that only
+  mentions a reference ("follow-up to HQ-12") ticks nothing, and neither does a pull request
+  whose title starts with "Revert".
 - **Demo accounts are one per visitor**, not one shared account, so a visitor never sees what
   another visitor typed. They are Supabase anonymous users: separate rows with no email, held
   apart from real accounts by the same row-level security.
+
+- **Board moves.** Each card has "Move to" buttons that work as plain forms before the page's
+  script loads; Left and Right arrow keys move a focused card; a mouse can drag. A polite live
+  region says "Moved X to Doing". The item form sends the state only when it was changed
+  (`stateWas`), so saving a note never undoes a tick made elsewhere.
+- **Calendar has no "add on this day" link.** The add box cannot take a preset date yet.
+- **Import limits.** 200,000 characters, 500 checkbox lines, a 1,000,000-byte file, and only
+  the first 1,000 characters of any one line are read (added after the helper review: one very
+  long line could hold the server for seconds). The import action checks sign-in before it
+  reads the text. Simple inline Markdown is turned into plain words the way Markdown reads it,
+  so `__init__` loses its underscores, as it would when rendered.
+- **Webhook secrets sit in a private table**, not Supabase Vault, because HQ needs the plain
+  secret to check each signature and the table cannot be reached through the API. A delivery id
+  is recorded only after the signature passes. The newest 500 deliveries per account are kept;
+  at most 10 webhooks per account.
+- **Demo limits.** The cap of 60 demo starts an hour counts the button only: an anonymous
+  account can also be made straight through the sign-in service, held back only by that
+  service's own per-address limit. So a demo account is also limited to 300 items and 20
+  projects in the database (added after the helper review), and old ones go after 24 hours.
+  Reset keeps the reference counter climbing.
+- **Adding an item for another account** is refused the same way whether or not that account
+  exists (added after the helper review; before, the two failed differently).
+
+### Helper review findings left as they are
+
+Two helper reviews (same chat's subagents, not an independent check) ran on the joined branch.
+Fixed: the six points marked above, the reset button now goes off while a reset runs, and the
+other pages refresh after an import that failed partway. Left, on purpose:
+
+- A Doing item looks like a To do item on Today, Inbox and Everything; only the board and the
+  item page show it. Reopening a done item always lands in To do.
+- Moving an imported item to another project, then importing the same plan there, adds it again.
+- A skipped duplicate still uses up a reference number, so numbers can have gaps.
+- After a failed board move, keyboard focus is lost (the failure is still announced).
+- A bookmarked board filter for an archived project shows an empty board.
+- Board and calendar load every item of the account; fine for hundreds, not built for thousands.
+- A plan file sent without the page's script may hit the framework's request-size limit near
+  1 MB and show a generic error.
+- Deliveries with a bad signature appear only in the server log, not in the account's delivery
+  list (the account cannot be trusted to be the sender's).
+- The webhook route has no rate limit of its own; the host's firewall is the place for that.
+- A demo visitor can turn their own demo account into a real one by adding an email through
+  the sign-in service directly; clean-up then leaves it alone. Nothing else changes.
+- Two overlapping demo resets can still double the sample when the page's script is off.
 
 ## Conflicts with the spec (need Aym's decision; the spec is not edited by agents)
 
@@ -110,9 +158,15 @@ check: a fresh chat still does that before merge).
 
 ## Needs Aym (cannot be done by the builder)
 
-- On GitHub: add the webhook address and secret from `/settings/github` to a repo.
-- On the hosted Supabase project, after merge: apply the migrations, turn on anonymous sign-ins.
-- A VoiceOver pass on the board and calendar on a real iPhone.
+- On GitHub: add the webhook address and secret from `/settings/github` to a repo (content type
+  `application/json`, the "Pull requests" event only), then merge a test pull request.
+- On the hosted Supabase project, after merge: apply the four new migrations
+  (`20261222100000`, `120000`, `130000`, `150000`); turn on "Allow anonymous sign-ins" and leave
+  manual linking off; check that pg_cron runs `hq-demo-cleanup`; look at the anonymous sign-in
+  rate limit, and consider a CAPTCHA on it. Confirm `SUPABASE_SERVICE_ROLE_KEY` is set on the host.
+- A VoiceOver pass on the board and calendar on a real iPhone, and a try of the board by touch.
+- The three spec questions under "Conflicts with the spec".
+- An independent check in a fresh chat before merge.
 
 ## Flow
 
