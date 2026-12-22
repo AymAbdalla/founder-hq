@@ -123,14 +123,23 @@ other pages refresh after an import that failed partway. Left, on purpose:
   the sign-in service directly; clean-up then leaves it alone. Nothing else changes.
 - Two overlapping demo resets can still double the sample when the page's script is off.
 
-## Conflicts with the spec (need Aym's decision; the spec is not edited by agents)
+## Conflicts with the spec (answered by Aym, Dec 22)
+
+All three answered by Aym in chat on Dec 22 ("spec is fine", then "Yes, add the seven new
+features to docs/SPEC.md"). The spec now holds them as P53 to P59 with checks 68 to 81.
+
 
 - Spec section 4 lists "turning plan checkboxes into HQ items" and "importing tasks from other
   tools" as proposed out of version 1. Slice 29 builds the first at Aym's request.
+  **Answered: yes.** Plan import is in version 1 (spec P57).
 - Item state, the board, the calendar view, the reference number, pull-request auto-tick and the
   demo are not in the spec. Proposed spec additions are listed in the main plan's open items.
+  **Answered: add them.** Spec P53 (state), P54 (reference), P55 (board), P56 (calendar),
+  P58 (auto-tick) and P59 (demo).
 - The main plan gives the GitHub webhook to slice 11 with a GitHub App. Slice 30 is a smaller,
   separate route for merged pull requests only.
+  **Answered: fine for now.** Slice 30's route stands in for the slice 11 GitHub App, which can
+  replace the hand setup later (spec section 3.7).
 
 ## Security
 
@@ -165,7 +174,7 @@ check: a fresh chat still does that before merge).
   manual linking off; check that pg_cron runs `hq-demo-cleanup`; look at the anonymous sign-in
   rate limit, and consider a CAPTCHA on it. Confirm `SUPABASE_SERVICE_ROLE_KEY` is set on the host.
 - A VoiceOver pass on the board and calendar on a real iPhone, and a try of the board by touch.
-- The three spec questions under "Conflicts with the spec".
+- ~~The three spec questions under "Conflicts with the spec".~~ Answered Dec 22.
 - An independent check in a fresh chat before merge.
 
 ## Flow
