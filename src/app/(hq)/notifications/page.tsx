@@ -2,6 +2,7 @@ import { connection } from "next/server";
 import { AppFrame } from "@/components/app-frame";
 import { NotificationSetup } from "@/components/notification-setup";
 import { requireSignedIn } from "@/components/signed-in";
+import { isDemoAccount } from "@/lib/demo/account";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { currentTimeZone } from "@/lib/time-zone";
 
@@ -22,6 +23,7 @@ export default async function NotificationsPage() {
   await requireSignedIn();
   const db = await createSupabaseServerClient();
   const timeZone = await currentTimeZone();
+  const demo = await isDemoAccount();
   const [devices, tests] = await Promise.all([
     db.from("push_subscriptions").select("id", { count: "exact", head: true }),
     db.from("test_notifications").select("id, due_at, sent_at, sent_count, failed_at").order("created_at", { ascending: false }).limit(5),
@@ -36,7 +38,11 @@ export default async function NotificationsPage() {
       <p className="lede">
         Reminders can notify your phone and computer when they&apos;re due. Notifications are on for {deviceCount} {deviceCount === 1 ? "device" : "devices"}.
       </p>
-      <NotificationSetup publicKey={process.env.VAPID_PUBLIC_KEY ?? null} />
+      {demo ? (
+        <p className="demo-note">Notifications aren&apos;t available in the demo. Sign up for your own account to turn them on.</p>
+      ) : (
+        <NotificationSetup publicKey={process.env.VAPID_PUBLIC_KEY ?? null} />
+      )}
       <section className="group" aria-label="Recent tests">
         <h2 className="group-head">
           Recent tests <span className="n">{rows.length}</span>

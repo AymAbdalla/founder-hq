@@ -1,5 +1,7 @@
 import { signOut } from "@/app/actions";
+import { isDemoAccount } from "@/lib/demo/account";
 import { listProjects } from "@/lib/projects/data";
+import { DemoBanner } from "./demo-banner";
 import { FrameMark, FrameMarkProvider, NavLinks, NotificationsLink, RailProjects, SettingsLink } from "./frame-nav";
 import { Brand } from "./icons";
 import { ThemeSwitch } from "./theme-switch";
@@ -20,6 +22,7 @@ function SignOut() {
 export async function Frame({ children }: { children: React.ReactNode }) {
   const active = await listProjects("active");
   const projects = active.ok ? active.value.map((p) => ({ id: p.id, name: p.name })) : [];
+  const demo = await isDemoAccount();
   return (
     <FrameMarkProvider>
       <div className="app">
@@ -52,6 +55,7 @@ export async function Frame({ children }: { children: React.ReactNode }) {
             </div>
           </header>
           <main className="page" id="main" tabIndex={-1}>
+            {demo && <DemoBanner />}
             {children}
           </main>
         </div>

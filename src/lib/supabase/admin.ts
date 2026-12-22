@@ -112,3 +112,13 @@ export async function recordGithubDelivery(accountId: string, hookId: string, d:
   if (error || typeof data !== "string") throw new Error(`record failed: ${error?.code ?? "unknown"}`);
   return data;
 }
+
+// --- Demo accounts (plan slice 31) ---
+// The cap on new demo accounts: at most 60 an hour for the whole site. Like the sign-in limits
+// above, it runs before anyone is signed in, so there is no account yet, and it touches no
+// account data. Returns the database's answer: "ok" (and records the start), or "busy".
+export async function allowDemoStart(): Promise<{ answer: string | null; failed: boolean }> {
+  const { data, error } = await masterClient().rpc("allow_demo_start");
+  if (error) return { answer: null, failed: true };
+  return { answer: typeof data === "string" ? data : null, failed: false };
+}

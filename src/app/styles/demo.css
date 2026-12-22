@@ -1,1 +1,18 @@
-/* demo: styles for this part of HQ live here (plan slices 27 to 31). */
+/* demo: the demo banner on signed-in pages, and the "Try the demo" offer on the sign-in page
+   (plan slice 31). Colours come from the shared variables, so light and dark both work. */
+.demo-banner {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px;
+  margin: 0 0 18px; padding: 8px 12px;
+  background: var(--amber-tint); color: var(--text); border: 1px solid var(--line-strong); border-left-width: 4px; border-radius: 6px;
+  font-size: 13px; line-height: 20px;
+}
+.demo-banner-text { margin: 0; flex: 1 1 260px; min-width: 0; overflow-wrap: anywhere; }
+.demo-banner-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.demo-banner-actions form { margin: 0; }
+.demo-banner-actions .btn { min-height: 36px; }
+.demo-note { margin: 12px 0 0; padding: 10px 12px; max-width: 60ch; border: 1px solid var(--line); border-radius: 6px; background: var(--ground-2); color: var(--text-2); }
+.auth .demo-offer { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--line); }
+.auth .demo-offer h2 { font-size: 15px; font-weight: 600; margin: 0 0 6px; }
+@media (max-width: 760px) {
+  .demo-banner-actions .btn { min-height: 44px; }
+}
