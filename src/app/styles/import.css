@@ -1,1 +1,30 @@
-/* import: styles for this part of HQ live here (plan slices 27 to 31). */
+/* Plan import (slice 29): /import */
+.import-form { display: flex; flex-direction: column; gap: 14px; max-width: 760px; }
+.import-form h2 { margin-top: 18px; }
+.import-form h3 { font-size: 13px; font-weight: 600; color: var(--text-2); margin: 16px 0 4px; }
+.import-form .field select, .import-form .field input[type="file"] { max-width: 100%; }
+.import-text { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; line-height: 20px; min-height: 220px; overflow-wrap: anywhere; }
+.import-count { margin: 0; font-size: 13px; }
+.import-count.over { color: var(--red); }
+.import-hint { margin: 0; font-size: 13px; }
+.import-file { font: inherit; color: var(--text); min-height: 44px; padding: 8px 0; }
+.import-select {
+  font: inherit; color: var(--text); background: var(--ground); border: 1px solid var(--line-strong); border-radius: 8px; height: 44px; padding: 0 12px; max-width: 100%;
+}
+.import-select:focus-visible, .import-file:focus-visible, .import-text:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.import-source { margin: 0; overflow-wrap: anywhere; }
+.import-form .text-link { font: inherit; color: var(--text-2); background: none; border: 0; padding: 10px 4px; text-decoration: underline; cursor: pointer; min-height: 44px; }
+.import-form .form-actions .btn { min-height: 44px; }
+.import-alert p { margin: 0; overflow-wrap: anywhere; }
+.import-status { min-height: 1.5em; }
+.import-status p { margin: 0; overflow-wrap: anywhere; color: var(--text); font-weight: 550; }
+.import-preview { display: flex; flex-direction: column; gap: 4px; }
+.import-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.import-list li { display: flex; gap: 12px; align-items: baseline; padding: 8px 2px; border-bottom: 1px solid var(--line); }
+.import-line { flex: none; width: 5.5em; color: var(--text-3); font-size: 12px; font-variant-numeric: tabular-nums; }
+.import-title { min-width: 0; overflow-wrap: anywhere; }
+.import-example { margin: 0 0 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--ground-2); white-space: pre-wrap; overflow-wrap: anywhere; max-width: 100%; font-size: 13px; }
+@media (max-width: 480px) {
+  .import-list li { flex-direction: column; gap: 2px; }
+  .import-line { width: auto; }
+}
