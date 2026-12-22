@@ -51,3 +51,64 @@ export async function claimDueTestNotifications(limit: number): Promise<{ id: st
   if (error) throw new Error(`claim failed: ${error.code ?? "unknown"}`);
   return (data ?? []) as { id: string; account_id: string }[];
 }
+
+// --- GitHub pull-request webhooks (plan slice 30) ---
+// Finds a webhook by the id in its address, before the account is known, like the sign-in
+// limits above. Returns the account and the secret to check the signature with, or null when
+// there is no such webhook. `failed` means the database could not be asked.
+export async function githubHookForDelivery(hookId: string): Promise<{ hook: { accountId: string; secret: string } | null; failed: boolean }> {
+  const { data, error } = await masterClient().rpc("github_hook_for_delivery", { p_hook_id: hookId });
+  if (error) return { hook: null, failed: true };
+  const row = Array.isArray(data) ? data[0] : null;
+  if (!row || typeof row.account_id !== "string" || typeof row.secret !== "string") return { hook: null, failed: false };
+  return { hook: { accountId: row.account_id, secret: row.secret }, failed: false };
+}
+
+export type GithubCandidate = { id: string; refNumber: number; title: string; done: boolean; archived: boolean };
+
+// The account's items that a pull request could mean. Names the account in the call.
+export async function githubMatchCandidates(accountId: string, refs: number[], normalizedTitle: string): Promise<GithubCandidate[]> {
+  const { data, error } = await adminForAccount(accountId).db.rpc("github_match_candidates", {
+    p_account: accountId,
+    p_refs: refs,
+    p_title: normalizedTitle,
+  });
+  if (error) throw new Error(`candidates failed: ${error.code ?? "unknown"}`);
+  return ((data ?? []) as { id: string; ref_number: number; title: string; done: boolean; archived: boolean }[]).map((r) => ({
+    id: r.id,
+    refNumber: r.ref_number,
+    title: r.title,
+    done: r.done,
+    archived: r.archived,
+  }));
+}
+
+export type GithubDelivery = {
+  deliveryId: string;
+  event: string;
+  action: string | null;
+  repository: string | null;
+  number: number | null;
+  title: string | null;
+  outcome: "ticked" | "already_done" | "no_match" | "ambiguous" | "ignored";
+  itemIds: string[];
+};
+
+// Stores a delivery and ticks the named items in one database step, for one account. Returns
+// the outcome that was stored, or "duplicate" when this delivery id was already seen.
+export async function recordGithubDelivery(accountId: string, hookId: string, d: GithubDelivery): Promise<string> {
+  const { data, error } = await adminForAccount(accountId).db.rpc("record_github_delivery", {
+    p_account: accountId,
+    p_hook: hookId,
+    p_delivery: d.deliveryId,
+    p_event: d.event,
+    p_action: d.action,
+    p_repo: d.repository,
+    p_number: d.number,
+    p_title: d.title,
+    p_outcome: d.outcome,
+    p_item_ids: d.itemIds,
+  });
+  if (error || typeof data !== "string") throw new Error(`record failed: ${error?.code ?? "unknown"}`);
+  return data;
+}
