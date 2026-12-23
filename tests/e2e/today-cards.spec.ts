@@ -374,3 +374,57 @@ test("with nothing overdue, due today or undated, Today says so in one calm line
     await s.context.close();
   }
 });
+
+test("the Projects list uses the same cards: every project, counts in words, next step, status words, opens the project page", async ({ browser, baseURL }) => {
+  const s = await newSession(browser, String(baseURL), "tcards-list", { width: 1440, height: 900 });
+  try {
+    seed(
+      s.email,
+      [
+        { name: "Pocket Pantry", color: "blue" },
+        { name: "Empty Shell", color: "teal" },
+        { name: "Sidecar", color: "violet", status: "paused" },
+      ],
+      [
+        { title: "Fix duplicate items", project: "Pocket Pantry", priority: "high", date: -2 },
+        { title: "Send the beta build", project: "Pocket Pantry", date: 0 },
+        { title: "Ship the icon", project: "Pocket Pantry", date: 0 },
+        { title: "Plan the summer release", project: "Pocket Pantry", date: 9 },
+        { title: "Wire up the side panel", project: "Sidecar" },
+      ],
+    );
+    const page = s.page;
+    await page.goto("/projects");
+    const list = page.getByRole("region", { name: "Projects" });
+    await expect(page.getByRole("table")).toHaveCount(0);
+    const pantry = list.getByRole("link", { name: /^Pocket Pantry:/ });
+    await expect(pantry).toHaveAttribute("aria-label", "Pocket Pantry: 4 open, 1 overdue, 2 due today");
+    await expect(pantry.locator(".tc-counts > span")).toHaveText(["4 open", "1 overdue", "2 today"]);
+    await expect(pantry.locator(".tc-top")).toHaveText("Fix duplicate items");
+    await expect(pantry).toHaveAttribute("data-pc", "blue");
+    const empty = list.getByRole("link", { name: /^Empty Shell:/ });
+    await expect(empty).toHaveAttribute("aria-label", "Empty Shell: No open tasks");
+    await expect(empty.locator(".tc-top")).toHaveCount(0);
+    expect(await list.getByRole("link").locator(".tc-name").allTextContents()).toEqual(["Pocket Pantry", "Empty Shell"]);
+    // Paused projects say so in words on the card.
+    await page.goto("/projects?status=paused");
+    const sidecar = page.getByRole("region", { name: "Projects" }).getByRole("link", { name: /^Sidecar/ });
+    await expect(sidecar).toHaveAttribute("aria-label", "Sidecar (paused): 1 open, 1 with no date");
+    await expect(sidecar).toContainText("Paused");
+    // A card opens the project's own page.
+    await page.goto("/projects");
+    await pantry.click();
+    await expect(page).toHaveURL(/\/projects\/[0-9a-f-]{36}$/);
+    await expect(page.getByRole("heading", { level: 1, name: "Pocket Pantry" })).toBeVisible();
+    // Phone: one column, no sideways scroll.
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto("/projects");
+      await expect(list.getByRole("link").first()).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      for (const c of await list.getByRole("link").all()) expect((await c.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    }
+  } finally {
+    await s.context.close();
+  }
+});

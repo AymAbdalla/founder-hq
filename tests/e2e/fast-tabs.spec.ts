@@ -109,7 +109,7 @@ test("only the main menu is loaded ahead, not every link on the page", async ({ 
   await page.waitForLoadState("networkidle");
   // The main menu is loaded ahead: the five tabs, plus Board and Calendar, which sit in the
   // menu on a computer and in the switch at the top of Today (plan slice 26).
-  const menu = [...TABS.map((t) => t.path), "/board", "/calendar"];
+  const menu = [...TABS.map((t) => t.path), "/board", "/calendar", "/daily"];
   expect([...ahead].filter((p) => !menu.includes(p))).toEqual([]);
   expect(ahead.size, "some tabs are loaded ahead").toBeGreaterThan(0);
 });
@@ -166,7 +166,7 @@ test("project saves show on every remembered tab and in the side menu", async ({
   await signInNewAccount(page, "tabs-project-saves");
   await page.goto("/inbox");
   await addItem(page, { title: "Sort the receipts" });
-  const list = page.getByRole("table", { name: "Projects" });
+  const list = page.getByRole("region", { name: "Projects" });
   const side = page.getByRole("navigation", { name: "Your projects" });
 
   // Create, reached and left without a full page load.
@@ -314,8 +314,9 @@ test("a project made in the add box shows on the remembered Projects tab and in 
   await expect(box.getByRole("status")).toContainText("to Weekend Hauling");
   await expect(page.getByRole("navigation", { name: "Your projects" }).getByRole("link", { name: "Weekend Hauling" })).toBeVisible();
   await open(page, "Projects");
-  await expect(link(page, "Weekend Hauling")).toBeVisible();
-  await expect(link(page, "Buy a second trailer")).toBeVisible();
+  const card = page.getByRole("region", { name: "Projects" }).getByRole("link", { name: /^Weekend Hauling:/ });
+  await expect(card).toBeVisible();
+  await expect(card).toContainText("Buy a second trailer");
 });
 
 test("deleting a project shows on every remembered tab and in the side menu", async ({ page }) => {

@@ -1,21 +1,23 @@
 import { AppLink } from "@/components/app-link";
 import { connection } from "next/server";
 import { AppFrame } from "@/components/app-frame";
-import { WeekStrip } from "@/components/done-grid";
 import { Icon } from "@/components/icons";
-import { STATUS_LABEL, StatusMark, shortDate } from "@/components/projects";
+import { STATUS_LABEL } from "@/components/projects";
+import { ProjectListCard } from "@/components/today-cards";
 import { requireSignedIn } from "@/components/signed-in";
 import { projectSummary, type ProjectSummary } from "@/lib/activity";
 import { todayIn } from "@/lib/dates";
 import { listItems, type Item } from "@/lib/items/data";
+import { openCounts } from "@/lib/items/today-cards";
 import { listProjects } from "@/lib/projects/data";
 import { currentTimeZone } from "@/lib/time-zone";
 import { PROJECT_STATUSES, isProjectStatus, type ProjectStatus } from "@/lib/projects/input";
 
 export const metadata = { title: "Projects · Founder HQ" };
 
-// Spec P16: one row per project, tabs for active, paused and archived, and a search box.
-// Each row: status, next step, open items, the last item ticked done and the last 7 days.
+// Spec P16: tabs for active, paused and archived, and a search box. Each project is a card, the
+// same card as Today's (plan slice 33): its open tasks in words and its next step. The card opens
+// the project's own page, where the done-work grid and the latest finished item live.
 // Plan progress and the last commit appear only for projects with a linked repo (slices 11, 12).
 export default async function ProjectsPage({ searchParams }: { searchParams: Promise<{ status?: string; q?: string }> }) {
   await connection();
@@ -78,55 +80,14 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
               {query ? `No ${status} project matches “${query}”.` : `No ${status} projects.`}
             </p>
           ) : (
-            <table className="ptable" aria-label="Projects">
-              <thead>
-                <tr>
-                  <th scope="col">Project</th>
-                  <th scope="col" className="c-next">Next step</th>
-                  <th scope="col" className="num">Open</th>
-                  <th scope="col" className="c-latest">Latest done</th>
-                  <th scope="col" className="c-week">Last 7 days</th>
-                </tr>
-              </thead>
-              <tbody>
-                {shown.map((p) => (
-                  <tr key={p.id}>
-                    <td>
-                      <span className="pname">
-                        <StatusMark status={p.status} />
-                        <span>
-                          <AppLink href={`/projects/${p.id}`}>{p.name}</AppLink>
-                          {(p.kind || p.summary) && <span className="sum">{[p.kind, p.summary].filter(Boolean).join(" · ")}</span>}
-                        </span>
-                      </span>
-                    </td>
-                    <SummaryCells summary={summaries.get(p.id)!} />
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <section className="tc-grid" aria-label="Projects">
+              {shown.map((p) => (
+                <ProjectListCard key={p.id} project={p} counts={openCounts(byProject.get(p.id) ?? [], today)} next={summaries.get(p.id)!.next?.title ?? null} />
+              ))}
+            </section>
           )}
         </>
       )}
     </AppFrame>
-  );
-}
-
-function SummaryCells({ summary }: { summary: ProjectSummary }) {
-  return (
-    <>
-      <td className="c-next">{summary.next ? <AppLink href={`/items/${summary.next.id}`}>{summary.next.title}</AppLink> : <span className="muted">No next step</span>}</td>
-      <td className="num">{summary.open}</td>
-      <td className="c-latest">
-        {summary.latest && (
-          <>
-            <span className="latest-title">{summary.latest.title}</span> <span className="muted">{shortDate(summary.latest.done_at)}</span>
-          </>
-        )}
-      </td>
-      <td className="c-week">
-        <WeekStrip week={summary.week} />
-      </td>
-    </>
   );
 }

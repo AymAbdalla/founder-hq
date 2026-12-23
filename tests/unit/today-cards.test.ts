@@ -4,6 +4,8 @@ import {
   cardHref,
   cardPageGroups,
   masterCounts,
+  openCounts,
+  openCountsLabel,
   parseCardAddress,
   projectCards,
   todayScope,
@@ -192,5 +194,34 @@ describe("card address", () => {
     expect(cardHref({ kind: "high" })).toBe("/today/high");
     expect(cardHref({ kind: "project", id: P1 })).toBe(`/today/project/${P1}`);
     expect(cardAddress({ kind: "none" })).toEqual(["none"]);
+  });
+});
+
+describe("openCounts (the Projects list)", () => {
+  it("counts every open item by date, with no exclusions, so the parts add up to open", () => {
+    const c = openCounts(
+      [
+        item("late", { due_date: "2026-10-30" }),
+        item("now", { due_date: TODAY }),
+        item("later", { due_date: "2026-12-01" }),
+        item("none"),
+        item("idea", { kind: "idea" }),
+        item("waits", { due_date: TODAY, waitsOn: [{ id: "x", title: "X", done: false }] }),
+        item("done", { due_date: TODAY, done_at: "2026-11-02T08:00:00Z" }),
+      ],
+      TODAY,
+    );
+    expect(c).toEqual({ open: 6, overdue: 1, today: 2, undated: 2 });
+  });
+  it("is all zero for no items", () => {
+    expect(openCounts([], TODAY)).toEqual({ open: 0, overdue: 0, today: 0, undated: 0 });
+  });
+});
+
+describe("openCountsLabel", () => {
+  it("says open first, then the non-zero parts, in words", () => {
+    expect(openCountsLabel({ open: 5, overdue: 1, today: 2, undated: 0 })).toBe("5 open, 1 overdue, 2 due today");
+    expect(openCountsLabel({ open: 4, overdue: 0, today: 0, undated: 4 })).toBe("4 open, 4 with no date");
+    expect(openCountsLabel({ open: 0, overdue: 0, today: 0, undated: 0 })).toBe("No open tasks");
   });
 });

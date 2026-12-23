@@ -189,11 +189,12 @@ test("a project's next step is its highest-priority item that isn't waiting (che
   await addItem(page, { title: "Renew the insurance", priority: "High" });
   await expect.poll(() => titles(group(page, "To-dos and reminders"))).toEqual(["Renew the insurance", "Wash the truck"]);
 
-  const next = () => page.getByRole("row").filter({ hasText: "Weekend Hauling" }).locator(".c-next");
+  const next = () => page.getByRole("region", { name: "Projects" }).getByRole("link", { name: /^Weekend Hauling:/ }).locator(".tc-top");
   await page.goto("/projects");
   await expect(next()).toHaveText("Renew the insurance");
 
-  await next().getByRole("link").click();
+  await page.getByRole("region", { name: "Projects" }).getByRole("link", { name: /^Weekend Hauling:/ }).click();
+  await page.getByRole("link", { name: "Renew the insurance", exact: true }).click();
   await page.getByLabel("Item to wait on").selectOption({ label: "Wash the truck" });
   await page.locator(".wait-add").getByRole("button", { name: "Add" }).click();
   await expect(page.getByRole("button", { name: "Stop waiting on Wash the truck" })).toBeVisible();

@@ -29,10 +29,10 @@ test("1,001 items, waiting links and projects all show; none are silently left o
   await expect(page.getByRole("navigation", { name: "Status" }).getByRole("link", { name: /Active/ })).toContainText("1001");
   await page.getByRole("searchbox", { name: "Find a project" }).fill("Extra 1000");
   await page.getByRole("searchbox", { name: "Find a project" }).press("Enter");
-  await expect(page.getByRole("table", { name: "Projects" }).getByRole("link", { name: "Extra 1000" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Projects" }).getByRole("link", { name: "Extra 1000" })).toBeVisible();
 
   await page.goto("/projects");
-  await page.getByRole("table", { name: "Projects" }).getByRole("link", { name: "Big Project" }).click();
+  await page.getByRole("region", { name: "Projects" }).getByRole("link", { name: "Big Project" }).click();
   const todos = page.getByRole("region", { name: "To-dos and reminders" });
   await expect(todos.getByRole("heading")).toContainText("1001");
   await expect(todos.getByRole("listitem")).toHaveCount(1001);

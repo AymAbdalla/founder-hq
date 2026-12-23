@@ -12,7 +12,8 @@ async function newProject(page: Page, fields: { name: string; kind?: string; sum
   await page.getByRole("button", { name: "Create project" }).click();
   await expect(page.getByRole("heading", { level: 1, name: fields.name })).toBeVisible();
 }
-const projectRows = (page: Page) => page.getByRole("table", { name: "Projects" }).getByRole("row").filter({ has: page.getByRole("link") });
+// One card per project on the Projects list; each card is one link.
+const projectRows = (page: Page) => page.getByRole("region", { name: "Projects" }).getByRole("link");
 const alert = (page: Page, text: string | RegExp) => page.getByRole("alert").filter({ hasText: text });
 
 test("a new account sees an empty projects page that says how to start", async ({ page }) => {
@@ -33,7 +34,6 @@ test("creating a project opens its page and lists it under Active and in the sid
   await expect(page.getByRole("navigation", { name: "Status" }).getByRole("link", { name: /Active/ })).toHaveAttribute("aria-current", "page");
   await expect(projectRows(page)).toHaveCount(1);
   await expect(projectRows(page).first()).toContainText("Weekend Hauling");
-  await expect(projectRows(page).first()).toContainText("Second truck and a driver");
   await expect(page.getByRole("navigation", { name: "Your projects" }).getByRole("link", { name: "Weekend Hauling" })).toBeVisible();
 });
 
@@ -88,14 +88,14 @@ test("pausing, archiving and reopening move a project between the status tabs (c
   await expect(projectRows(page)).toHaveCount(0);
 
   await page.goto("/projects?status=paused");
-  await projectRows(page).first().getByRole("link").first().click();
+  await projectRows(page).first().click();
   await page.getByRole("button", { name: "Archive" }).click();
   await expect(page.getByText("Archived", { exact: true })).toBeVisible();
   await expect(menu.getByRole("link", { name: "Sidecar" })).toHaveCount(0);
   await page.goto("/projects?status=archived");
   await expect(projectRows(page)).toHaveCount(1);
 
-  await projectRows(page).first().getByRole("link").first().click();
+  await projectRows(page).first().click();
   await page.getByRole("button", { name: "Reopen" }).click();
   await expect(page.getByText("Active", { exact: true })).toBeVisible();
   await page.goto("/projects");

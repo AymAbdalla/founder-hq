@@ -136,3 +136,27 @@ export function cardAddress(target: CardTarget): string[] {
 export function cardHref(target: CardTarget): string {
   return `/today/${cardAddress(target).join("/")}`;
 }
+
+export type OpenCounts = { open: number; overdue: number; today: number; undated: number };
+
+// The Projects list: every open item of one project, counted by date. Unlike Today's cards
+// nothing is left out (waiting items, ideas), so overdue + today + no date + later = open.
+export function openCounts(items: Pick<CardItem, "due_date" | "done_at">[], today: string): OpenCounts {
+  const c: OpenCounts = { open: 0, overdue: 0, today: 0, undated: 0 };
+  for (const i of items) {
+    if (i.done_at !== null) continue;
+    c.open += 1;
+    if (i.due_date === null) c.undated += 1;
+    else if (i.due_date < today) c.overdue += 1;
+    else if (i.due_date === today) c.today += 1;
+  }
+  return c;
+}
+
+// "5 open, 1 overdue, 2 due today": open first, then the non-zero parts.
+export function openCountsLabel(c: OpenCounts): string {
+  if (c.open === 0) return "No open tasks";
+  return [`${c.open} open`, c.overdue > 0 ? `${c.overdue} overdue` : "", c.today > 0 ? `${c.today} due today` : "", c.undated > 0 ? `${c.undated} with no date` : ""]
+    .filter(Boolean)
+    .join(", ");
+}

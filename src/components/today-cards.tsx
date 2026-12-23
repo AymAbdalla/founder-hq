@@ -1,7 +1,10 @@
 import { AppLink } from "@/components/app-link";
 import { AppFrame } from "@/components/app-frame";
 import { ItemGroup, ItemRow } from "@/components/items";
-import { cardHref, type CardPageGroups, type CardTarget, type Counts, type ProjectCard } from "@/lib/items/today-cards";
+import { STATUS_LABEL } from "@/components/projects";
+import { cardHref, openCountsLabel, type CardPageGroups, type CardTarget, type Counts, type OpenCounts, type ProjectCard } from "@/lib/items/today-cards";
+import type { ProjectColor } from "@/lib/projects/colors";
+import type { ProjectStatus } from "@/lib/projects/input";
 import type { Item } from "@/lib/items/data";
 
 // "1 overdue · 2 today · 4 no date", zero counts left out. Overdue is red and also a word.
@@ -25,15 +28,79 @@ function countsLabel(counts: Counts): string {
     .join(", ");
 }
 
-// One card, one link. The accessible name says the project and every count in words.
+// The one project card, used by Today and by the Projects list so the two always match. One
+// link; `label` is its accessible name. `status` says "Paused" or "Archived" in words.
+export function CardLink({
+  href,
+  name,
+  color,
+  label,
+  status,
+  counts,
+  last,
+}: {
+  href: string;
+  name: string;
+  color: ProjectColor | null;
+  label: string;
+  status?: string;
+  counts: React.ReactNode;
+  last?: string;
+}) {
+  return (
+    <AppLink href={href} className="tc-card" data-pc={color ?? undefined} aria-label={label}>
+      <span className="tc-name">
+        {name}
+        {status && <span className="tc-status">{status}</span>}
+      </span>
+      {counts}
+      {last && <span className="tc-top">{last}</span>}
+    </AppLink>
+  );
+}
+
+// A card on Today: counts of what is overdue, due today or undated, and the most urgent task.
 export function ProjectCardLink({ card }: { card: ProjectCard<Item> }) {
   const target: CardTarget = card.id === null ? { kind: "none" } : { kind: "project", id: card.id };
   return (
-    <AppLink href={cardHref(target)} className="tc-card" data-pc={card.color ?? undefined} aria-label={`${card.name}: ${countsLabel(card.counts)}`}>
-      <span className="tc-name">{card.name}</span>
-      <CountWords counts={card.counts} />
-      <span className="tc-top">{card.top.title}</span>
-    </AppLink>
+    <CardLink
+      href={cardHref(target)}
+      name={card.name}
+      color={card.color}
+      label={`${card.name}: ${countsLabel(card.counts)}`}
+      counts={<CountWords counts={card.counts} />}
+      last={card.top.title}
+    />
+  );
+}
+
+// A card on the Projects list: every open task counted, the next step, and the project's page.
+export function ProjectListCard({ project, counts, next }: { project: { id: string; name: string; color: ProjectColor | null; status: ProjectStatus }; counts: OpenCounts; next: string | null }) {
+  const status = project.status === "active" ? undefined : STATUS_LABEL[project.status];
+  const label = `${project.name}${status ? ` (${status.toLowerCase()})` : ""}: ${openCountsLabel(counts)}`;
+  return (
+    <CardLink
+      href={`/projects/${project.id}`}
+      name={project.name}
+      color={project.color}
+      label={label}
+      status={status}
+      counts={
+        <span className="tc-counts">
+          {counts.open === 0 ? (
+            <span>No open tasks</span>
+          ) : (
+            <>
+              <span>{counts.open} open</span>
+              {counts.overdue > 0 && <span className="tc-late">{counts.overdue} overdue</span>}
+              {counts.today > 0 && <span>{counts.today} today</span>}
+              {counts.undated > 0 && <span>{counts.undated} no date</span>}
+            </>
+          )}
+        </span>
+      }
+      last={next ?? undefined}
+    />
   );
 }
 

@@ -51,3 +51,6 @@
 @media (max-width: 380px) {
   .tc-masters { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* The status word on a Projects-list card, beside the name. */
+.tc-status { margin-left: 8px; font-size: 12px; font-weight: 400; color: var(--text-2); border: 1px solid var(--line-strong); border-radius: 3px; padding: 0 5px; white-space: nowrap; }

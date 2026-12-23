@@ -194,7 +194,7 @@ test("ticking items done fills today's square, the year count and the numbers (c
   await expect(grid.getByText("Days not listed had nothing done.")).toBeVisible();
 });
 
-test("a project's grid covers the whole year, and its 7-day strip names each day (check S8-F1, S8-F2)", async ({ page }) => {
+test("a project's grid covers the whole year (check S8-F1)", async ({ page }) => {
   const email = await signInNewAccount(page, "views-project-year");
   const projectPage = await newProject(page, "Little Radio");
   const owner = `(select id from auth.users where email = ${sqlText(email)})`;
@@ -206,16 +206,9 @@ test("a project's grid covers the whole year, and its 7-day strip names each day
   await expect(row(group(page, "Recently done"), "Record the intro")).toBeVisible();
   await page.goto(projectPage);
   await expect(page.getByRole("region", { name: "Done work" })).toContainText("2 done in the last year");
-
-  const today = await browserDate(page);
-  const dayLabel = new Date(`${today}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
-  await page.goto("/projects");
-  const strip = page.getByRole("table", { name: "Projects" }).getByRole("img", { name: /Last 7 days/ });
-  await expect(strip).toHaveAttribute("aria-label", new RegExp(`${dayLabel}: 1`));
-  await expect(strip).toHaveAttribute("aria-label", /(\w{3} \d{1,2}: \d+[,.] ?){7}/);
 });
 
-test("project rows show the next step, open items, latest done and the last 7 days", async ({ page }) => {
+test("project cards show the open count in words and the next step, and open the project", async ({ page }) => {
   await signInNewAccount(page, "views-rows");
   await newProject(page, "Weekend Hauling");
   await addItem(page, { title: "Have an idea", kind: "Idea" });
@@ -225,11 +218,11 @@ test("project rows show the next step, open items, latest done and the last 7 da
   await expect(row(group(page, "Recently done"), "Wash the truck")).toBeVisible();
 
   await page.goto("/projects");
-  const projectRow = page.getByRole("table", { name: "Projects" }).getByRole("row").filter({ hasText: "Weekend Hauling" });
-  await expect(projectRow.getByRole("cell").nth(1)).toHaveText("Book the dump run");
-  await expect(projectRow.getByRole("cell").nth(2)).toHaveText("2");
-  await expect(projectRow.getByRole("cell").nth(3)).toContainText("Wash the truck");
-  await expect(projectRow.getByRole("img", { name: /Last 7 days: done items on 1 of 7 days/ })).toBeVisible();
+  const projectCard = page.getByRole("region", { name: "Projects" }).getByRole("link", { name: /^Weekend Hauling:/ });
+  await expect(projectCard).toHaveAttribute("aria-label", "Weekend Hauling: 2 open, 1 with no date");
+  await expect(projectCard.locator(".tc-top")).toHaveText("Book the dump run");
+  await projectCard.click();
+  await expect(page.getByRole("heading", { level: 1, name: "Weekend Hauling" })).toBeVisible();
 });
 
 test("account B's searches never return account A's projects or items (check 5)", async ({ browser }) => {

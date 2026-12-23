@@ -84,7 +84,7 @@ test("Try the demo, by keyboard, lands on Today with sample items and the banner
   await expect(page.getByRole("region", { name: "Today", exact: true }).getByRole("listitem")).not.toHaveCount(0);
 
   await page.goto("/projects");
-  for (const name of SAMPLE_PROJECTS) await expect(page.getByRole("table", { name: "Projects" }).getByText(name)).toBeVisible();
+  for (const name of SAMPLE_PROJECTS) await expect(page.getByRole("region", { name: "Projects" }).getByText(name)).toBeVisible();
   await page.goto("/inbox");
   await expect(page.getByText("Ask a friend to proofread the sign-up page")).toBeVisible();
   await page.goto("/everything");
