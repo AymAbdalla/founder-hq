@@ -120,5 +120,6 @@ Defaults chosen by the builder. Each is cheap to change.
 - Done Dec 22: pushed, draft pull request 17 open.
 - A recheck by the independent checker of the two fixes in f88fe7d (title room and tooltip,
   date in the person's time zone).
-- After a merge: the two migrations run on the hosted database (both only add things), then a
-  deploy. Each needs its own yes.
+- Done Dec 23, each on Aym's yes: backup, merge (879932f), the two migrations on the hosted
+  database, and the deploy. See slices 32 to 35 in `docs/agents/build.md`.
+- A signed-in look at the live copy on a phone, and a try of finger drag and VoiceOver.
