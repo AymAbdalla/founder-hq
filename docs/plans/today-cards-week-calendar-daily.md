@@ -113,9 +113,8 @@ Defaults chosen by the builder. Each is cheap to change.
 
 ## Needs Aym
 
-- Spec wording for P16: the Projects list is cards again, and "latest done" and the 7-day strip
-  show only after "Show details". The spec still says rows that always show them. The spec is
-  not edited here; it needs Aym's yes.
+- Spec P16 was changed on Dec 22, with Aym's yes, to describe the cards and the details link.
+  The spec sections for Today cards, the calendar change and Daily are still to write.
 - The spec (`docs/SPEC.md`) is not edited here. If this is kept, the spec needs sections for
   Today cards, the calendar change (it removes the month view that slice 28 added) and Daily.
 - Yes to push and open the draft pull request.
