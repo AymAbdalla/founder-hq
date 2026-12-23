@@ -107,6 +107,8 @@ test("a finished item has no priority control on its row", async ({ page }) => {
   await page.locator("details.tc-fold", { hasText: "No date" }).locator("summary").click();
   await expect(rowPriority(page, "Return the ladder")).toHaveCount(1);
   await page.getByRole("checkbox", { name: "Done: Return the ladder" }).check();
+  // Wait until the save has landed (the row leaves the card page) before moving on.
+  await expect(page.getByRole("checkbox", { name: "Done: Return the ladder" })).toHaveCount(0);
   await page.goto("/");
   await page.locator("details.tc-done summary").click();
   const done = page.locator("details.tc-done");
