@@ -61,15 +61,14 @@
 .tc-wrap { display: flex; flex-direction: column; min-width: 0; }
 .tc-wrap .tc-card { flex: 1; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
 .tc-extra {
-  display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; min-width: 0;
   padding: 8px 14px 8px 18px; border: 1px solid var(--line); border-top: 0; border-radius: 0 0 8px 8px;
   font-size: 13px; color: var(--text-2); background: var(--ground);
 }
-.tc-latest { display: flex; gap: 4px; min-width: 0; white-space: nowrap; }
+/* The latest-done line asks for 22em. Where the card is narrower than that plus the date and the
+   strip, those two drop to a second line and the title gets the whole width. */
+.tc-latest { display: flex; flex: 1 1 22em; gap: 4px; min-width: 0; white-space: nowrap; }
+.tc-latest-date { flex: none; white-space: nowrap; }
 .tc-latest > span { flex: none; }
 .tc-latest .tc-latest-title { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--text); }
 .tc-extra .strip { flex: none; }
-@media (max-width: 760px) {
-  .tc-extra { flex-wrap: wrap; gap: 6px 10px; }
-  .tc-latest { flex: 1 1 100%; }
-}

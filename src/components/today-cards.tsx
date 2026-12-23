@@ -78,7 +78,8 @@ export function ProjectCardLink({ card }: { card: ProjectCard<Item> }) {
 
 // A card on the Projects list: every open task counted, the next step, and the project's page.
 // With `detail`, the last item ticked done and the last 7 days sit under the card, outside its
-// link, so the card stays one tap target and the details are read out on their own.
+// link, so the card stays one tap target and the details are read out on their own. The date is
+// the day in the person's own time zone, the same calendar the 7-day strip uses.
 export function ProjectListCard({
   project,
   counts,
@@ -88,7 +89,7 @@ export function ProjectListCard({
   project: { id: string; name: string; color: ProjectColor | null; status: ProjectStatus };
   counts: OpenCounts;
   next: string | null;
-  detail?: Pick<ProjectSummary, "latest" | "week">;
+  detail?: Pick<ProjectSummary, "latest" | "week"> & { zone: string };
 }) {
   const status = project.status === "active" ? undefined : STATUS_LABEL[project.status];
   const label = `${project.name}${status ? ` (${status.toLowerCase()})` : ""}: ${openCountsLabel(counts)}`;
@@ -124,13 +125,16 @@ export function ProjectListCard({
         <span className="tc-latest">
           {detail.latest ? (
             <>
-              <span>Latest done:</span> <span className="tc-latest-title">{detail.latest.title}</span>{" "}
-              <span className="tc-latest-date">· {shortDate(detail.latest.done_at)}</span>
+              <span>Latest done:</span>{" "}
+              <span className="tc-latest-title" title={detail.latest.title}>
+                {detail.latest.title}
+              </span>
             </>
           ) : (
             "Nothing done yet"
           )}
         </span>
+        {detail.latest && <span className="tc-latest-date">{shortDate(detail.latest.done_at, detail.zone)}</span>}
         <WeekStrip week={detail.week} />
       </div>
     </div>

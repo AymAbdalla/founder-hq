@@ -106,7 +106,7 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
                       project={p}
                       counts={openCounts(byProject.get(p.id) ?? [], today)}
                       next={summary.next?.title ?? null}
-                      detail={details ? { latest: summary.latest, week: summary.week } : undefined}
+                      detail={details ? { latest: summary.latest, week: summary.week, zone } : undefined}
                     />
                   );
                 })}

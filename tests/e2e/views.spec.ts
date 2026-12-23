@@ -333,3 +333,31 @@ test("at 400px no view scrolls sideways, in light and dark mode (check 27)", asy
     }
   }
 });
+
+// Independent check of slices 32 to 35, findings 1 and 2: at computer widths the "Latest done"
+// title was cut to about one letter, and its date was the UTC date.
+test.describe("Projects details at computer width, in New York", () => {
+  test.use({ timezoneId: "America/New_York", viewport: { width: 1280, height: 800 } });
+
+  test("the latest done title has room and a tooltip, and its date is the person's own", async ({ page }) => {
+    const email = await signInNewAccount(page, "views-details-wide");
+    for (const name of ["Corner Bakery", "Second Shop", "Third Shop"]) await newProject(page, name);
+    const owner = `(select id from auth.users where email = ${sqlText(email)})`;
+    const title = "Test the cinnamon bun recipe with the new oven";
+    // 9:44 pm on June 10 in New York is 01:44 on June 11 in UTC.
+    localSql(`insert into public.items (account_id, project_id, title, done_at)
+      values (${owner}, (select id from public.projects where account_id = ${owner} and name = 'Corner Bakery'), ${sqlText(title)}, '2026-06-11T01:44:00Z')`);
+
+    for (const width of [1024, 1280, 1440]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto("/projects?details=1");
+      const details = page.getByRole("group", { name: "Corner Bakery details" });
+      await expect(details).toContainText("Jun 10, 2026");
+      await expect(details).not.toContainText("Jun 11");
+      const shown = details.getByText(title);
+      await expect(shown).toHaveAttribute("title", title);
+      const room = await shown.evaluate((el) => ({ width: el.getBoundingClientRect().width, cut: el.scrollWidth > el.clientWidth }));
+      expect(room.cut ? room.width : 999, `title width at ${width}`).toBeGreaterThanOrEqual(150);
+    }
+  });
+});

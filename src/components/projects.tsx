@@ -1,4 +1,5 @@
 import { AppLink } from "@/components/app-link";
+import { shortDateIn } from "@/lib/dates";
 import { getProject, type Project } from "@/lib/projects/data";
 import { isProjectId, type ProjectStatus } from "@/lib/projects/input";
 import { AppFrame } from "./app-frame";
@@ -42,6 +43,6 @@ export function ProjectNotFound({ failed }: { failed: boolean }) {
   );
 }
 
-export function shortDate(iso: string): string {
-  return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+export function shortDate(iso: string, timeZone = "UTC"): string {
+  return shortDateIn(iso, timeZone);
 }
