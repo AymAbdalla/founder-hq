@@ -6,6 +6,7 @@ import { FrameMark, FrameMarkProvider, NavLinks, NotificationsLink, RailProjects
 import { Brand } from "./icons";
 import { ThemeSwitch } from "./theme-switch";
 import { TimeZoneSync } from "./time-zone-sync";
+import { ViewportSync } from "./viewport-sync";
 
 function SignOut() {
   return (
@@ -63,6 +64,7 @@ export async function Frame({ children }: { children: React.ReactNode }) {
           <NavLinks place="tabs" />
         </nav>
         <TimeZoneSync />
+        <ViewportSync />
       </div>
     </FrameMarkProvider>
   );

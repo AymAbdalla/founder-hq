@@ -204,6 +204,16 @@ export async function setItemState(id: string, state: ItemState): Promise<ItemRe
   return { ok: true, value: null };
 }
 
+// Moves an item to another day (the calendar). Only the due date changes: the time, the state and
+// everything else stay as they were.
+export async function setItemDueDate(id: string, date: string): Promise<ItemResult<null>> {
+  const db = await createSupabaseServerClient();
+  const { data, error } = await db.from("items").update({ due_date: date }).eq("id", id).select("id");
+  if (error) return failure("due_date", error);
+  if (!data || data.length === 0) return { ok: false, message: MISSING_ITEM };
+  return { ok: true, value: null };
+}
+
 // Sets or clears an item's priority, without touching its other fields (spec P51).
 export async function setItemPriority(id: string, priority: Priority | null): Promise<ItemResult<null>> {
   const db = await createSupabaseServerClient();

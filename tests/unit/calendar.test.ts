@@ -3,26 +3,45 @@ import {
   MAX_DATE,
   MIN_DATE,
   calendarHref,
+  chooseView,
   clampDate,
   dayItems,
+  dueOnLabel,
   fullDateLabel,
-  monthWeeks,
+  moveAnnouncement,
   parseDate,
   parseView,
+  periodDays,
   periodLabel,
   periodRange,
   shiftPeriod,
+  splitCalendar,
+  stepDate,
   weekDays,
   weekStart,
 } from "@/lib/calendar";
 
 describe("parseView and parseDate", () => {
-  it("accepts the two views and falls back to month", () => {
+  it("accepts the two views and gives nothing for anything else, month included", () => {
     expect(parseView("week")).toBe("week");
-    expect(parseView("month")).toBe("month");
-    expect(parseView("year")).toBe("month");
-    expect(parseView(undefined)).toBe("month");
-    expect(parseView(["week", "month"])).toBe("week");
+    expect(parseView("3day")).toBe("3day");
+    expect(parseView("month")).toBeNull();
+    expect(parseView("year")).toBeNull();
+    expect(parseView("")).toBeNull();
+    expect(parseView(undefined)).toBeNull();
+    expect(parseView(["week", "3day"])).toBe("week");
+  });
+  it("picks a view: the address first, then the saved choice, then the screen", () => {
+    expect(chooseView({ param: "week", saved: "3day", narrow: "1" })).toBe("week");
+    expect(chooseView({ param: "3day", saved: "week", narrow: "0" })).toBe("3day");
+    expect(chooseView({ param: "month", saved: "3day", narrow: "0" })).toBe("3day");
+    expect(chooseView({ param: undefined, saved: "week", narrow: "1" })).toBe("week");
+    expect(chooseView({ param: undefined, saved: "junk", narrow: "1" })).toBe("3day");
+    expect(chooseView({ param: undefined, saved: undefined, narrow: "1" })).toBe("3day");
+    expect(chooseView({ param: undefined, saved: undefined, narrow: "0" })).toBe("week");
+    expect(chooseView({ param: undefined, saved: undefined, narrow: undefined })).toBe("week");
+    expect(chooseView({ param: undefined, saved: undefined, narrow: "yes" })).toBe("week");
+    expect(chooseView({ param: undefined, saved: undefined, narrow: "true" })).toBe("week");
   });
   it("accepts a real date and falls back to today otherwise", () => {
     expect(parseDate("2026-12-22", "2026-01-01")).toBe("2026-12-22");
@@ -53,61 +72,45 @@ describe("weeks start on Monday", () => {
   });
 });
 
-describe("monthWeeks", () => {
-  it("covers December 2026 in five whole weeks, Monday first", () => {
-    const weeks = monthWeeks("2026-12-15");
-    expect(weeks).toHaveLength(5);
-    expect(weeks[0][0]).toBe("2026-11-30");
-    expect(weeks[4][6]).toBe("2027-01-03");
-    for (const w of weeks) expect(w).toHaveLength(7);
+describe("periodDays", () => {
+  it("is the date and the two days after it for 3 days", () => {
+    expect(periodDays("3day", "2026-12-30")).toEqual(["2026-12-30", "2026-12-31", "2027-01-01"]);
   });
-  it("needs only four weeks when February starts on a Monday", () => {
-    const weeks = monthWeeks("2027-02-10"); // Feb 2027 starts on Monday, has 28 days
-    expect(weeks).toHaveLength(4);
-    expect(weeks[0][0]).toBe("2027-02-01");
-    expect(weeks[3][6]).toBe("2027-02-28");
-  });
-  it("needs six weeks when a long month starts late in the week", () => {
-    const weeks = monthWeeks("2026-03-01"); // 1 Mar 2026 is a Sunday, 31 days
-    expect(weeks).toHaveLength(6);
-    expect(weeks[0][0]).toBe("2026-02-23");
-    expect(weeks[5][6]).toBe("2026-04-05");
-  });
-  it("handles a leap February", () => {
-    const flat = monthWeeks("2028-02-10").flat();
-    expect(flat).toContain("2028-02-29");
-    expect(flat).not.toContain("2028-02-30");
-    expect(flat[0]).toBe("2028-01-31");
-  });
-  it("has no gaps or repeats", () => {
-    const flat = monthWeeks("2026-07-04").flat();
-    expect(new Set(flat).size).toBe(flat.length);
+  it("is Monday to Sunday for a week", () => {
+    expect(periodDays("week", "2026-12-24")).toEqual(weekDays("2026-12-24"));
+    expect(periodDays("week", "2026-12-24")[0]).toBe("2026-12-21");
   });
 });
 
 describe("shiftPeriod", () => {
-  it("moves a month and keeps the day, or the month's last day", () => {
-    expect(shiftPeriod("month", "2026-12-15", 1)).toBe("2027-01-15");
-    expect(shiftPeriod("month", "2026-01-15", -1)).toBe("2025-12-15");
-    expect(shiftPeriod("month", "2026-03-31", -1)).toBe("2026-02-28");
-    expect(shiftPeriod("month", "2028-03-31", -1)).toBe("2028-02-29");
-    expect(shiftPeriod("month", "2026-12-31", 1)).toBe("2027-01-31");
-    expect(shiftPeriod("month", "2026-10-31", 1)).toBe("2026-11-30");
+  it("moves 3 days for the 3-day view", () => {
+    expect(shiftPeriod("3day", "2026-12-22", 1)).toBe("2026-12-25");
+    expect(shiftPeriod("3day", "2026-01-02", -1)).toBe("2025-12-30");
   });
   it("moves a week by seven days", () => {
     expect(shiftPeriod("week", "2026-12-28", 1)).toBe("2027-01-04");
     expect(shiftPeriod("week", "2026-01-03", -1)).toBe("2025-12-27");
   });
   it("stays inside the supported years", () => {
-    expect(shiftPeriod("month", MAX_DATE, 1)).toBe(MAX_DATE);
+    expect(shiftPeriod("3day", MAX_DATE, 1)).toBe(MAX_DATE);
     expect(shiftPeriod("week", MIN_DATE, -1)).toBe(MIN_DATE);
   });
 });
 
+describe("stepDate", () => {
+  it("moves one day either way and stays inside the supported years", () => {
+    expect(stepDate("2026-12-31", 1)).toBe("2027-01-01");
+    expect(stepDate("2026-03-01", -1)).toBe("2026-02-28");
+    expect(stepDate(MAX_DATE, 1)).toBeNull();
+    expect(stepDate(MIN_DATE, -1)).toBeNull();
+  });
+});
+
 describe("periodLabel", () => {
-  it("names the month", () => {
-    expect(periodLabel("month", "2026-12-22")).toBe("December 2026");
-    expect(periodLabel("month", "2028-02-29")).toBe("February 2028");
+  it("names the 3 days, shortening what repeats", () => {
+    expect(periodLabel("3day", "2026-12-22")).toBe("Dec 22 – 24, 2026");
+    expect(periodLabel("3day", "2026-11-29")).toBe("Nov 29 – Dec 1, 2026");
+    expect(periodLabel("3day", "2026-12-31")).toBe("Dec 31, 2026 – Jan 2, 2027");
   });
   it("names the week, shortening what repeats", () => {
     expect(periodLabel("week", "2026-12-22")).toBe("Dec 21 – 27, 2026");
@@ -121,8 +124,8 @@ describe("periodLabel", () => {
 });
 
 describe("periodRange", () => {
-  it("is the whole grid for a month, outside days included", () => {
-    expect(periodRange("month", "2026-12-15")).toEqual({ from: "2026-11-30", to: "2027-01-03" });
+  it("is the three days", () => {
+    expect(periodRange("3day", "2026-12-22")).toEqual({ from: "2026-12-22", to: "2026-12-24" });
   });
   it("is the seven days of a week", () => {
     expect(periodRange("week", "2026-12-22")).toEqual({ from: "2026-12-21", to: "2026-12-27" });
@@ -132,7 +135,42 @@ describe("periodRange", () => {
 describe("calendarHref", () => {
   it("writes the view and date", () => {
     expect(calendarHref("week", "2026-12-22")).toBe("/calendar?view=week&date=2026-12-22");
-    expect(calendarHref("month")).toBe("/calendar?view=month");
+    expect(calendarHref("3day")).toBe("/calendar?view=3day");
+  });
+});
+
+describe("words for a move", () => {
+  it("announces the title and the day", () => {
+    expect(moveAnnouncement("Ship the menu", "2026-12-24")).toBe("Moved Ship the menu to Thursday, December 24");
+  });
+  it("says when an overdue task was due, with the year only when it is not this year", () => {
+    expect(dueOnLabel("2026-12-18", "2026-12-22")).toBe("Due Dec 18");
+    expect(dueOnLabel("2025-12-18", "2026-12-22")).toBe("Due Dec 18, 2025");
+  });
+});
+
+describe("splitCalendar", () => {
+  const card = (id: string, date: string, done = false) => ({ id, date, time: null as string | null, done });
+  const days = ["2026-12-22", "2026-12-23", "2026-12-24"];
+  const today = "2026-12-22";
+  it("puts every open late card in the overdue group, once, and not under its day", () => {
+    const cards = [card("late", "2026-12-18"), card("lateInPeriod", "2026-12-21"), card("now", "2026-12-22"), card("soon", "2026-12-24")];
+    const out = splitCalendar(cards, [...days], today);
+    expect(out.overdue.map((c) => c.id)).toEqual(["late", "lateInPeriod"]);
+    expect(out.byDay.get("2026-12-22")?.map((c) => c.id)).toEqual(["now"]);
+    expect(out.byDay.get("2026-12-24")?.map((c) => c.id)).toEqual(["soon"]);
+  });
+  it("keeps a done late card under its day, and never lists it as overdue", () => {
+    const week = ["2026-12-21", ...days];
+    const out = splitCalendar([card("doneLate", "2026-12-21", true), card("doneOld", "2026-12-01", true)], week, today);
+    expect(out.overdue).toEqual([]);
+    expect(out.byDay.get("2026-12-21")?.map((c) => c.id)).toEqual(["doneLate"]);
+    expect(out.byDay.has("2026-12-01")).toBe(false);
+  });
+  it("lists the oldest overdue first and ignores cards outside the shown days", () => {
+    const out = splitCalendar([card("b", "2026-12-20"), card("a", "2026-12-10"), card("far", "2027-02-01")], days, today);
+    expect(out.overdue.map((c) => c.id)).toEqual(["a", "b"]);
+    expect([...out.byDay.values()].flat()).toEqual([]);
   });
 });
 

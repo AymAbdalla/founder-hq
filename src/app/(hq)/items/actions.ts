@@ -2,8 +2,9 @@
 
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
-import { isTimeZone, todayIn } from "@/lib/dates";
-import { addWait, createItem, deleteItem, getItem, moveItem, removeWait, setItemDone, setItemPriority, setItemState, updateItem } from "@/lib/items/data";
+import { MAX_DATE, MIN_DATE } from "@/lib/calendar";
+import { isDateString, isTimeZone, todayIn } from "@/lib/dates";
+import { addWait, createItem, deleteItem, getItem, moveItem, removeWait, setItemDone, setItemDueDate, setItemPriority, setItemState, updateItem } from "@/lib/items/data";
 import { isItemId, isItemState, isPriority, parseItemInput } from "@/lib/items/input";
 import { createProject } from "@/lib/projects/data";
 import { isProjectId, parseProjectInput } from "@/lib/projects/input";
@@ -94,6 +95,24 @@ export async function moveItemStateAction(id: string, state: string): Promise<Ro
 // which redraws the board from the server.
 export async function moveItemStateFormAction(id: string, state: string): Promise<void> {
   await moveItemStateAction(id, state);
+}
+
+// Moves an item to another day from the calendar (drag, the Move panel, the keyboard). Only the
+// due date is saved; the time stays.
+export async function moveItemDateAction(id: string, date: string): Promise<RowResult> {
+  if (!isItemId(id)) return { ok: false, message: "That item doesn't exist." };
+  if (!isDateString(date) || date < MIN_DATE || date > MAX_DATE) return { ok: false, message: "Choose a real date between 1970 and 2100." };
+  const saved = await setItemDueDate(id, date);
+  if (!saved.ok) return { ok: false, message: saved.message };
+  refresh();
+  return { ok: true };
+}
+
+// The same move for the Move panel before the browser code has loaded: a plain form post. Bound
+// with a day it is a day button; bound with only the item it reads the date field.
+export async function moveItemDateFormAction(id: string, date: string | FormData): Promise<void> {
+  const day = typeof date === "string" ? date : date.get("date");
+  await moveItemDateAction(id, typeof day === "string" ? day : "");
 }
 
 // The priority control on every open item row (spec P51). An empty choice clears it.
