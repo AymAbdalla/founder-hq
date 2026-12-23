@@ -1,2 +1,110 @@
 /* daily: challenges, must-dos and standing rules at /daily, and the Daily card on Today
-   (plan slice 35). */
+   (plan slice 35). Tokens only; nothing here is inline in markup. */
+
+.dsection { margin-bottom: 8px; }
+.dsub { font-size: 13px; font-weight: 600; color: var(--text-2); margin: 18px 0 6px; }
+.dsection > .hint, .hint { color: var(--text-3); font-size: 13px; margin: 0 0 4px; }
+
+/* A challenge */
+.dch { border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px 12px; margin: 12px 0; background: var(--ground); max-width: 720px; }
+.dch-page { margin-top: 6px; }
+.dch-name { margin: 0 0 4px; font-size: 16px; font-weight: 600; line-height: 24px; overflow-wrap: anywhere; }
+.page .dch-name { height: auto; display: block; border: 0; color: var(--text); }
+.dch-name a { text-decoration: none; color: var(--text); }
+.dch-name a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.dch-status { margin: 0 0 8px; }
+.dch-day { font-size: 15px; font-weight: 650; }
+.dch-count { color: var(--text-2); }
+.dch-bar { display: block; width: 100%; height: 4px; border: 0; border-radius: 2px; background: var(--c0); appearance: none; overflow: hidden; margin: 0 0 8px; }
+.dch-bar::-webkit-progress-bar { background: var(--c0); border-radius: 2px; }
+.dch-bar::-webkit-progress-value { background: var(--green); border-radius: 2px; }
+.dch-bar::-moz-progress-bar { background: var(--green); border-radius: 2px; }
+.dch-note { color: var(--amber); margin: 6px 0; }
+.dch-fix { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--line); }
+.dch-fix summary, .dend summary, .dfinished summary, .drule-edit summary { cursor: pointer; color: var(--text-2); min-height: 32px; display: flex; align-items: center; }
+.dch-pause { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.dch-pause .dch-note { margin: 0; color: var(--text-2); }
+
+/* The checklist: a ticked must-do is green and also says "(done)" to a screen reader */
+.dmd-list { list-style: none; margin: 0; padding: 0; }
+.dmd { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; min-height: 40px; padding: 4px 0; border-bottom: 1px solid var(--line); }
+.dmd:last-child { border-bottom: 0; }
+.dmd-check { display: flex; align-items: center; gap: 10px; flex: 1 1 200px; min-width: 0; cursor: pointer; min-height: 32px; }
+.dmd-check .check { position: relative; flex: none; }
+.dmd-check .check input { inset: -11px; }
+.dmd-check:focus-within .check > span { outline: 2px solid var(--focus); outline-offset: 2px; }
+.dmd-title { overflow-wrap: anywhere; }
+.dmd[data-done] .dmd-title { color: var(--text-2); text-decoration: line-through; text-decoration-color: var(--line-strong); }
+.dmd-area { font-size: 12px; color: var(--text-3); }
+.dmd-link { font-size: 12.5px; color: var(--text-2); text-underline-offset: 3px; overflow-wrap: anywhere; }
+.dmd-link:hover { color: var(--text); }
+.dmd-alert { flex-basis: 100%; }
+
+/* Finished and ended */
+.dfinished { margin-top: 14px; max-width: 720px; }
+.dfin-list { list-style: none; margin: 0; padding: 0; }
+.dfin { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.dfin a { font-weight: 550; overflow-wrap: anywhere; }
+
+/* Rules */
+.drules { margin-top: 8px; max-width: 720px; }
+.drules-lede { margin: 6px 0 4px; }
+.drules-group h3, .drule-add h3 { font-size: 13px; font-weight: 600; color: var(--text-2); margin: 16px 0 4px; }
+.drules-list { list-style: none; margin: 0; padding: 0; }
+.drule { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.drule-body { flex: 1 1 240px; min-width: 0; overflow-wrap: anywhere; }
+.drule-edit { flex: none; }
+.drule-edit[open] { flex-basis: 100%; order: 3; }
+.drule > form { display: contents; }
+.drule-add { max-width: 720px; margin-top: 18px; }
+
+/* Small forms */
+.dform { display: flex; flex-direction: column; gap: 10px; padding: 8px 0; max-width: 720px; }
+.dform-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; align-items: end; }
+.dform-grow { grid-column: span 2; }
+.dform-actions { display: flex; align-items: center; gap: 12px; }
+.dform-saved { color: var(--green); font-size: 13px; }
+.dform-challenge { max-width: 640px; }
+.field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.dform-rows { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.dform-rows legend { font-weight: 550; padding: 0; margin-bottom: 2px; }
+.dform-row { display: grid; grid-template-columns: 2fr 1fr 2fr; gap: 10px; padding: 10px 0 0; border-top: 1px solid var(--line); }
+.dform-rows .btn { align-self: flex-start; }
+.field select, .dform select { min-width: 0; }
+
+/* Managing must-dos and attempts */
+.dmanage { list-style: none; margin: 0; padding: 0; max-width: 720px; }
+.dmanage-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.dmanage-main { flex: 1 1 240px; display: flex; flex-direction: column; min-width: 0; }
+.dmanage-title { overflow-wrap: anywhere; }
+.dmanage-row > form { display: contents; }
+.dattempts { max-width: 720px; }
+.dattempts td { overflow-wrap: anywhere; }
+.dend { margin-top: 8px; }
+.dend form { margin-top: 6px; }
+
+/* The card on Today: one link, quiet, a few lines */
+.dcard { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--ground); color: var(--text); text-decoration: none; min-width: 0; }
+.dcard:hover { border-color: var(--line-strong); background: var(--ground-2); }
+.dcard-title { font-weight: 600; font-size: 13px; color: var(--text-2); }
+.dcard-lines { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.dcard-line { display: flex; flex-wrap: wrap; gap: 0 10px; align-items: baseline; }
+.dcard-name { font-weight: 560; overflow-wrap: anywhere; }
+.dcard-detail { color: var(--text-2); font-size: 13px; }
+.dcard-more { color: var(--text-3); font-size: 13px; }
+.dcard-empty { color: var(--text-3); }
+
+@media (max-width: 760px) {
+  .dch { padding: 12px; }
+  .dmd { min-height: 44px; }
+  .dmd-check { min-height: 44px; }
+  .dmd-check .check input { inset: -13px; width: 44px; height: 44px; }
+  .dch-fix summary, .dend summary, .dfinished summary, .drule-edit summary { min-height: 44px; }
+  .dch .btn.btn-small, .dform .btn.btn-small, .drule .btn.btn-small, .dmanage-row .btn.btn-small, .dend .btn.btn-small, .dcard { min-height: 44px; }
+  .btn.btn-small.daily-new { height: 44px; }
+  .dform-fields { grid-template-columns: 1fr; }
+  .dform-grow { grid-column: auto; }
+  .field-row { grid-template-columns: 1fr; }
+  .dform-row { grid-template-columns: 1fr; }
+  .dform select, .dform input, .field select, .field input { height: 44px; }
+}
