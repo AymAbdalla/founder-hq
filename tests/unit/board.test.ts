@@ -5,9 +5,9 @@ import { parseItemInput } from "@/lib/items/input";
 
 const NOW = new Date("2026-12-22T12:00:00Z");
 const DAY = 86_400_000;
-const active = { id: "00000000-0000-4000-8000-000000000001", name: "Alpha", status: "active" as const };
-const other = { id: "00000000-0000-4000-8000-000000000002", name: "Beta", status: "active" as const };
-const archived = { id: "00000000-0000-4000-8000-000000000003", name: "Old", status: "archived" as const };
+const active = { id: "00000000-0000-4000-8000-000000000001", name: "Alpha", status: "active" as const, color: null };
+const other = { id: "00000000-0000-4000-8000-000000000002", name: "Beta", status: "active" as const, color: null };
+const archived = { id: "00000000-0000-4000-8000-000000000003", name: "Old", status: "archived" as const, color: null };
 
 function item(n: string, over: Partial<Item> = {}): Item {
   return {

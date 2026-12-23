@@ -21,7 +21,7 @@ function SignOut() {
 // (archived ones leave it, spec P7).
 export async function Frame({ children }: { children: React.ReactNode }) {
   const active = await listProjects("active");
-  const projects = active.ok ? active.value.map((p) => ({ id: p.id, name: p.name })) : [];
+  const projects = active.ok ? active.value.map((p) => ({ id: p.id, name: p.name, color: p.color })) : [];
   const demo = await isDemoAccount();
   return (
     <FrameMarkProvider>

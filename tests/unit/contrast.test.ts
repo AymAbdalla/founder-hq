@@ -54,7 +54,9 @@ for (const [mode, t] of Object.entries(modes)) {
       });
     }
 
-    for (const [fg, bg] of [["line-strong", "ground"], ["green", "ground"], ["focus", "ground"]]) {
+    // Project colours are drawn as bars and dots (plan slice 32), on the page and on the rail.
+    const projectColors = ["blue", "violet", "pink", "orange", "teal", "gold", "brown", "slate"].map((c) => [`pc-${c}`, "ground"]);
+    for (const [fg, bg] of [["line-strong", "ground"], ["green", "ground"], ["focus", "ground"], ...projectColors, ...projectColors.map(([fg]) => [fg, "ground-2"])]) {
       it(`${fg} (control border or fill) on ${bg} is at least 3:1`, () => {
         expect(t[fg], `--${fg}`).toBeDefined();
         expect(ratio(t[fg], t[bg])).toBeGreaterThanOrEqual(3);

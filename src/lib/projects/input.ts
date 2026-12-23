@@ -1,5 +1,7 @@
 // Checks what someone typed into the project form, using the same limits as the database.
 // Returns the cleaned values, or one plain-words message per problem.
+import { isProjectColor, type ProjectColor } from "./colors";
+
 export const PROJECT_STATUSES = ["active", "paused", "archived"] as const;
 export type ProjectStatus = (typeof PROJECT_STATUSES)[number];
 
@@ -9,6 +11,8 @@ export type ProjectInput = {
   summary: string | null;
   notes: string | null;
   status: ProjectStatus;
+  // Empty means "pick one for me" when the project is created, and "leave it" on an edit.
+  color: ProjectColor | null;
 };
 
 // The fields the edit form changes. Status changes through its own buttons, so an edit never resets it.
@@ -59,5 +63,11 @@ export function parseProjectInput(raw: Record<string, unknown>): ProjectParse {
     else problems.push("Choose active, paused or archived for the status.");
   }
 
-  return problems.length > 0 ? { ok: false, problems } : { ok: true, value: { name, kind, summary, notes, status } };
+  let color: ProjectColor | null = null;
+  if (raw.color !== undefined && raw.color !== null && raw.color !== "") {
+    if (isProjectColor(raw.color)) color = raw.color;
+    else problems.push("Choose a color from the list.");
+  }
+
+  return problems.length > 0 ? { ok: false, problems } : { ok: true, value: { name, kind, summary, notes, status, color } };
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { addDays, isDateString, isTimeString } from "@/lib/dates";
 import { ITEM_KINDS, TITLE_MAX } from "@/lib/items/input";
+import { isProjectColor } from "@/lib/projects/colors";
 import { NAME_MAX, SUMMARY_MAX, KIND_MAX } from "@/lib/projects/input";
 import { buildDemoSeed } from "@/lib/demo/seed";
 
@@ -96,6 +97,7 @@ describe("demo sample data", () => {
       expect(p.name.length).toBeLessThanOrEqual(NAME_MAX);
       expect(p.kind.length).toBeLessThanOrEqual(KIND_MAX);
       expect(p.summary.length).toBeLessThanOrEqual(SUMMARY_MAX);
+      expect(isProjectColor(p.color), p.name).toBe(true);
       expect(names.has(p.name.toLowerCase())).toBe(false);
       names.add(p.name.toLowerCase());
     }

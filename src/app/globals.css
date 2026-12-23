@@ -27,6 +27,14 @@
   --c3: #2f9e5c;
   --c4: #17723f;
   --focus: #17723f;
+  --pc-blue: #2563c9;
+  --pc-violet: #7a4fd0;
+  --pc-pink: #c2337f;
+  --pc-orange: #b85a00;
+  --pc-teal: #0b7c86;
+  --pc-gold: #8a6d00;
+  --pc-brown: #8a5a44;
+  --pc-slate: #55657a;
   --shadow: 0 8px 24px rgb(15 31 23 / 0.14), 0 1px 3px rgb(15 31 23 / 0.10);
 }
 :root[data-theme="dark"] {
@@ -56,6 +64,14 @@
   --c3: #2fa15a;
   --c4: #5fd38b;
   --focus: #5fd38b;
+  --pc-blue: #6aa5ff;
+  --pc-violet: #a98bf5;
+  --pc-pink: #f27bb5;
+  --pc-orange: #f5964a;
+  --pc-teal: #45c4cf;
+  --pc-gold: #d9b93b;
+  --pc-brown: #c99a82;
+  --pc-slate: #9fb0c4;
   --shadow: 0 8px 24px rgb(0 0 0 / 0.5), 0 1px 3px rgb(0 0 0 / 0.4);
 }
 @media (prefers-color-scheme: dark) {
@@ -86,6 +102,14 @@
     --c3: #2fa15a;
     --c4: #5fd38b;
     --focus: #5fd38b;
+    --pc-blue: #6aa5ff;
+    --pc-violet: #a98bf5;
+    --pc-pink: #f27bb5;
+    --pc-orange: #f5964a;
+    --pc-teal: #45c4cf;
+    --pc-gold: #d9b93b;
+    --pc-brown: #c99a82;
+    --pc-slate: #9fb0c4;
     --shadow: 0 8px 24px rgb(0 0 0 / 0.5), 0 1px 3px rgb(0 0 0 / 0.4);
   }
 }
@@ -517,3 +541,26 @@ a.icon-btn { display: inline-grid; place-items: center; color: inherit; }
   .tabbar a:has([data-pending]) { color: var(--green); }
   .tabbar:has([data-pending]) a[aria-current="page"]:not(:has([data-pending])) { color: var(--text-3); }
 }
+
+/* Project colours (plan slice 32). An element says which with data-pc="<name>"; --pc is then
+   that project's shade for the current theme. With no colour it is a neutral line colour. */
+[data-pc] { --pc: var(--line-strong); }
+[data-pc="blue"] { --pc: var(--pc-blue); }
+[data-pc="violet"] { --pc: var(--pc-violet); }
+[data-pc="pink"] { --pc: var(--pc-pink); }
+[data-pc="orange"] { --pc: var(--pc-orange); }
+[data-pc="teal"] { --pc: var(--pc-teal); }
+[data-pc="gold"] { --pc: var(--pc-gold); }
+[data-pc="brown"] { --pc: var(--pc-brown); }
+[data-pc="slate"] { --pc: var(--pc-slate); }
+.pc-dot { flex: none; display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: var(--pc, var(--line-strong)); }
+.project-head .pc-dot { align-self: center; }
+.rail-projects .nav a { gap: 8px; }
+.color-field { border: 0; margin: 0; padding: 0; min-width: 0; }
+.color-field legend { font-weight: 550; padding: 0; }
+.color-field .hint { margin: 0; color: var(--text-2); font-size: 13px; }
+.color-choices { display: flex; flex-wrap: wrap; gap: 6px 8px; }
+.color-choice { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; font-weight: 400; cursor: pointer; }
+.color-choice:has(input:checked) { border-color: var(--line-strong); background: var(--ground-3); font-weight: 550; }
+.color-choice:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+.color-choice input { width: 16px; height: 16px; margin: 0; padding: 0; accent-color: var(--green); }

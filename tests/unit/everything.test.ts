@@ -25,8 +25,8 @@ describe("parseEverythingFilter", () => {
 });
 
 type Row = Parameters<typeof filterEverything>[0][number] & { n: string };
-const active = { id: P1, name: "A", status: "active" as const };
-const archived = { id: P2, name: "B", status: "archived" as const };
+const active = { id: P1, name: "A", status: "active" as const, color: null };
+const archived = { id: P2, name: "B", status: "archived" as const, color: null };
 function row(n: string, over: Partial<Row> = {}): Row {
   return { n, title: n, notes: null, kind: "todo", done_at: null, project_id: P1, project: active, ...over };
 }

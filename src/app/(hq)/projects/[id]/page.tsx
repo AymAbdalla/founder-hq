@@ -65,6 +65,7 @@ export default async function ProjectPage({
       </nav>
       <div className="page-head project-head">
         <StatusMark status={project.status} />
+        {project.color && <span className="pc-dot" data-pc={project.color} aria-hidden="true" />}
         <h1>{project.name}</h1>
       </div>
       {message && <p role="alert" className="alert">{message}</p>}

@@ -16,7 +16,7 @@ export async function writeDemoSeed(db: Db, seed: DemoSeed): Promise<boolean> {
 
   const projects = await db
     .from("projects")
-    .insert(seed.projects.map((p) => ({ name: p.name, kind: p.kind, summary: p.summary })))
+    .insert(seed.projects.map((p) => ({ name: p.name, kind: p.kind, summary: p.summary, color: p.color })))
     .select("id, name");
   if (projects.error) return fail("projects", projects.error);
   const projectId = new Map(seed.projects.map((p) => [p.key, projects.data.find((row) => row.name === p.name)?.id as string | undefined]));

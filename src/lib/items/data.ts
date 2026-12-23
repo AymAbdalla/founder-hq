@@ -1,6 +1,7 @@
 import "server-only";
 import { logEvent } from "@/lib/log";
 import { getProject } from "@/lib/projects/data";
+import type { ProjectColor } from "@/lib/projects/colors";
 import type { ProjectStatus } from "@/lib/projects/input";
 import { allRows } from "@/lib/supabase/all-rows";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -24,7 +25,7 @@ export type Item = {
   done_at: string | null;
   created_at: string;
   updated_at: string;
-  project: { id: string; name: string; status: ProjectStatus } | null;
+  project: { id: string; name: string; status: ProjectStatus; color: ProjectColor | null } | null;
   waitsOn: WaitRef[]; // every item this one waits on, done or not, ordered by title
 };
 export type ItemResult<T> = { ok: true; value: T } | { ok: false; message: string };
@@ -33,7 +34,7 @@ export { isWaiting };
 
 export type ItemFilter = { project?: string; inbox?: boolean; open?: boolean; doneSince?: string };
 
-const COLUMNS = "id, project_id, kind, priority, state, ref_number, title, notes, due_date, due_time, done_at, created_at, updated_at, project:projects(id,name,status)";
+const COLUMNS = "id, project_id, kind, priority, state, ref_number, title, notes, due_date, due_time, done_at, created_at, updated_at, project:projects(id,name,status,color)";
 const GENERIC_FAILURE = "Couldn't save the item. Try again.";
 const MISSING_ITEM = "That item doesn't exist.";
 const CHUNK = 100;

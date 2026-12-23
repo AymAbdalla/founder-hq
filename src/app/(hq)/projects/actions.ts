@@ -17,7 +17,7 @@ function fields(form: FormData) {
     const value = form.get(name);
     return typeof value === "string" ? value : undefined;
   };
-  return { name: text("name"), kind: text("kind"), summary: text("summary"), notes: text("notes") };
+  return { name: text("name"), kind: text("kind"), summary: text("summary"), notes: text("notes"), color: text("color") };
 }
 
 export async function createProjectAction(form: FormData): Promise<SaveResult> {
@@ -32,8 +32,8 @@ export async function updateProjectAction(id: string, form: FormData): Promise<S
   if (!isProjectId(id)) return { ok: false, problems: ["That project doesn't exist."] };
   const parsed = parseProjectInput(fields(form));
   if (!parsed.ok) return { ok: false, problems: parsed.problems };
-  const { name, kind, summary, notes } = parsed.value;
-  const saved = await updateProject(id, { name, kind, summary, notes });
+  const { name, kind, summary, notes, color } = parsed.value;
+  const saved = await updateProject(id, { name, kind, summary, notes, color });
   if (saved.ok) refresh();
   return saved.ok ? { ok: true, id } : { ok: false, problems: [saved.message] };
 }

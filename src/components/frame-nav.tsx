@@ -12,17 +12,20 @@ import { Icon, type IconName } from "./icons";
 // Board and Calendar are two more ways to look at the same items. A computer lists them in
 // the rail. A phone keeps its five tabs: there they are reached from the List / Board /
 // Calendar switch at the top of Today, and the Today tab stays marked while they are open.
+// Daily (challenges and standing rules, plan slice 35) is in the rail too; a phone reaches it
+// from its card on Today. A card opened from Today (/today/...) belongs to Today.
 export const VIEWS: { href: string; label: string; icon: IconName; railOnly?: boolean }[] = [
   { href: "/", label: "Today", icon: "today" },
   { href: "/board", label: "Board", icon: "board", railOnly: true },
   { href: "/calendar", label: "Calendar", icon: "calendar", railOnly: true },
+  { href: "/daily", label: "Daily", icon: "daily", railOnly: true },
   { href: "/inbox", label: "Inbox", icon: "inbox" },
   { href: "/projects", label: "Projects", icon: "projects" },
   { href: "/plans", label: "Plans", icon: "plans" },
   { href: "/everything", label: "Everything", icon: "all" },
 ];
 
-export type RailProject = { id: string; name: string };
+export type RailProject = { id: string; name: string; color: string | null };
 type Mark = { current: string; project?: string };
 
 const MarkContext = createContext<{ mark: Mark | null; setMark: (mark: Mark | null) => void }>({ mark: null, setMark: () => {} });
@@ -48,6 +51,7 @@ export function markFromPath(path: string): Mark {
   const project = PROJECT_PATH.exec(path)?.[1];
   if (path === "/") return { current: "/" };
   if (path.startsWith("/items/")) return { current: "" };
+  if (path.startsWith("/today/")) return { current: "/" };
   const view = [...VIEWS.slice(1).map((v) => v.href), "/notifications", "/settings", "/import"].find((href) => path === href || path.startsWith(`${href}/`));
   return { current: view ?? "", project };
 }
@@ -61,7 +65,7 @@ function useMark(): Mark {
   return mark && path.startsWith("/items/") ? mark : fromPath;
 }
 
-const TODAY_FAMILY = ["/", "/board", "/calendar"];
+const TODAY_FAMILY = ["/", "/board", "/calendar", "/daily"];
 
 export function NavLinks({ place = "rail" }: { place?: "rail" | "tabs" }) {
   const { current } = useMark();
@@ -102,6 +106,7 @@ export function RailProjects({ projects }: { projects: RailProject[] }) {
       <nav className="nav" aria-label="Your projects">
         {projects.map((p) => (
           <AppLink key={p.id} href={`/projects/${p.id}`} aria-current={p.id === project ? "page" : undefined}>
+            <span className="pc-dot" data-pc={p.color ?? undefined} aria-hidden="true" />
             <span className="pn">{p.name}</span>
           </AppLink>
         ))}

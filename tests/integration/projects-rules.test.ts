@@ -45,6 +45,26 @@ describe("project fields and limits", () => {
   });
 });
 
+describe("project colour (plan slice 32)", () => {
+  it("accepts a colour from the set, and no colour", async () => {
+    const { data, error } = await add(a, { name: "Coloured", color: "teal" });
+    expect(error).toBeNull();
+    expect(data).toMatchObject({ color: "teal" });
+    expect((await add(a, { name: "Colourless" })).data).toMatchObject({ color: null });
+  });
+
+  it("refuses a colour outside the set", async () => {
+    for (const color of ["red", "#ff0000", "TEAL", ""]) expect((await add(a, { name: `Bad colour ${color}`, color })).error, color).not.toBeNull();
+  });
+
+  it("changing only the colour keeps everything else", async () => {
+    const { data: row } = await add(a, { name: "Repaint", summary: "stays" });
+    const { data, error } = await a.db.from("projects").update({ color: "gold" }).eq("id", row!.id).select("*").single();
+    expect(error).toBeNull();
+    expect(data).toMatchObject({ name: "Repaint", summary: "stays", color: "gold" });
+  });
+});
+
 describe("project names", () => {
   it("refuses the same name in one account, ignoring case and surrounding spaces", async () => {
     expect((await add(a, { name: "Orbit" })).error).toBeNull();

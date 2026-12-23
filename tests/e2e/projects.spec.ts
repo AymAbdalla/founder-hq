@@ -200,3 +200,29 @@ test("a longest-allowed project name with no spaces still fits a 400px screen (i
     }
   }
 });
+
+// Plan slice 32: a project has a colour from a fixed set, shown beside its name.
+test("a new project gets a color by itself, and the edit page changes it", async ({ page }) => {
+  await signInNewAccount(page, "proj-color");
+  await page.goto("/projects/new");
+  const colors = page.getByRole("group", { name: "Color" });
+  await expect(colors.getByRole("radio", { name: "Pick for me" })).toBeChecked();
+  await expect(colors.getByRole("radio")).toHaveCount(9);
+  await page.getByLabel("Name").fill("Paper Kites");
+  await page.getByRole("button", { name: "Create project" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Paper Kites" })).toBeVisible();
+
+  // The first project of an account takes the first colour of the set.
+  await page.getByRole("link", { name: "Edit", exact: true }).click();
+  await expect(page.getByRole("group", { name: "Color" }).getByRole("radio", { name: "Blue" })).toBeChecked();
+  await expect(page.getByRole("group", { name: "Color" }).getByRole("radio")).toHaveCount(8);
+  await page.getByRole("group", { name: "Color" }).getByRole("radio", { name: "Pink" }).check();
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Paper Kites" })).toBeVisible();
+  await expect(page.locator('.project-head [data-pc="pink"]')).toHaveCount(1);
+  await expect(page.getByRole("navigation", { name: "Your projects" }).locator('[data-pc="pink"]')).toHaveCount(1);
+
+  // A second project takes the next unused colour.
+  await newProject(page, { name: "Tin Whistle" });
+  await expect(page.locator('.project-head [data-pc="blue"]')).toHaveCount(1);
+});

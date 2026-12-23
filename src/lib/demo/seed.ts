@@ -1,11 +1,12 @@
 import { addDays } from "@/lib/dates";
+import type { ProjectColor } from "@/lib/projects/colors";
 import type { ItemKind, ItemState, Priority } from "@/lib/items/input";
 
 // Plan slice 31: the invented sample a demo visitor starts with. Three small projects of
 // different kinds, so the demo shows that HQ is not only for software. Every name is made up.
 // Pure: give it today's date (in the visitor's time zone) and it returns the rows, with due
 // dates counted from that day, so the calendar and the Today groups always look alive.
-export type DemoProject = { key: string; name: string; kind: string; summary: string };
+export type DemoProject = { key: string; name: string; kind: string; summary: string; color: ProjectColor };
 export type DemoItem = {
   key: string;
   project: string | null; // a project key, or null for the Inbox
@@ -35,9 +36,9 @@ type Spec = {
 };
 
 const PROJECTS: DemoProject[] = [
-  { key: "app", name: "Pocket Pantry", kind: "App", summary: "A small app that tracks what is in the kitchen cupboards." },
-  { key: "bakery", name: "Crumb & Co. pre-orders", kind: "Bakery", summary: "Weekend pre-orders for a neighbourhood bakery." },
-  { key: "letter", name: "The Thursday Letter", kind: "Newsletter", summary: "A weekly newsletter about hiking small-town trails." },
+  { key: "app", name: "Pocket Pantry", kind: "App", color: "blue", summary: "A small app that tracks what is in the kitchen cupboards." },
+  { key: "bakery", name: "Crumb & Co. pre-orders", kind: "Bakery", color: "orange", summary: "Weekend pre-orders for a neighbourhood bakery." },
+  { key: "letter", name: "The Thursday Letter", kind: "Newsletter", color: "teal", summary: "A weekly newsletter about hiking small-town trails." },
 ];
 
 const SPECS: Spec[] = [

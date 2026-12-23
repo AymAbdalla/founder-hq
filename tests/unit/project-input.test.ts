@@ -4,12 +4,12 @@ import { parseProjectInput } from "@/lib/projects/input";
 describe("parseProjectInput", () => {
   it("trims and returns clean values", () => {
     const r = parseProjectInput({ name: "  Orbit ", kind: " Product ", summary: " Tracks stuff ", notes: " hi ", status: "paused" });
-    expect(r).toEqual({ ok: true, value: { name: "Orbit", kind: "Product", summary: "Tracks stuff", notes: "hi", status: "paused" } });
+    expect(r).toEqual({ ok: true, value: { name: "Orbit", kind: "Product", summary: "Tracks stuff", notes: "hi", status: "paused", color: null } });
   });
 
   it("defaults status to active and turns empty optional fields into null", () => {
     const r = parseProjectInput({ name: "Orbit", kind: "  ", summary: "", notes: undefined });
-    expect(r).toEqual({ ok: true, value: { name: "Orbit", kind: null, summary: null, notes: null, status: "active" } });
+    expect(r).toEqual({ ok: true, value: { name: "Orbit", kind: null, summary: null, notes: null, status: "active", color: null } });
   });
 
   it("asks for a name when blank or missing", () => {

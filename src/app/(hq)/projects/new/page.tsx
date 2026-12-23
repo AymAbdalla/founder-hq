@@ -16,7 +16,7 @@ export default async function NewProjectPage() {
       </div>
       <ProjectForm
         save={createProjectAction}
-        initial={{ name: "", kind: "", summary: "", notes: "" }}
+        initial={{ name: "", kind: "", summary: "", notes: "", color: "" }}
         submitLabel="Create project"
         cancelHref="/projects"
       />

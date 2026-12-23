@@ -7,6 +7,8 @@ import "./styles/calendar.css";
 import "./styles/import.css";
 import "./styles/github.css";
 import "./styles/demo.css";
+import "./styles/today.css";
+import "./styles/daily.css";
 
 export const metadata: Metadata = {
   title: "Founder HQ",
