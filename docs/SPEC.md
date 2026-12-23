@@ -85,17 +85,27 @@ People who build, run and grow projects (apps, side projects, businesses) have m
 - *(Nov 2)* **Done-work grid:** one square per day for the last year, shaded by how many items were ticked done that day, with today marked and a count above it. When GitHub is connected, a switch shows commits per day instead. Each project page has its own grid for that project. Ticking an item done updates today's square at once.
 - **P52. Order** *(Dec 21)*: Lists show higher priority first within their groups, then date, then oldest. A switch puts them back in date order. A project's next step is its highest-priority open item that isn't an idea and isn't waiting on another item.
 - **P55. Board** *(Dec 22)*: A board shows items in three columns, To do, Doing and Done, each with its name and a count. A card can be moved to another column by its "Move to" buttons, by the Left and Right arrow keys, or by dragging with a mouse, and each move is announced to screen readers. Moving a card to Done ticks the item; moving it out reopens it. The Done column shows the last 14 days. Cards follow the list order (P52) and cannot be ordered by hand. The board can be filtered by project. At phone width the columns stack as sections.
-- **P56. Calendar** *(Dec 22)*: A calendar shows items on their due date, by month or by week, with previous, next and today controls. Today is marked, and done items are marked in words. On a computer a day in the month shows up to three titles, then "+N more" leading to that week. On a phone the month shows a count per day with the chosen day's list below, and the week is a list with one section per day. This is a view inside HQ; syncing with outside calendars stays out (section 4).
+- **P56. Calendar** *(Dec 22)*: A calendar shows open and done items under their due date, in a 3-day view or a week view, with previous, next and today controls. There is no month view. It opens on 3 days at phone width and on a week on a computer, and remembers the view last chosen on that device. Items are stacked under their day, not placed by time of day. Each item shows its project's color and name, and its priority as a word beside a shape, so color is never the only signal. Today is marked, and done items are marked in words. Open items due before today are in their own Overdue group above the days, oldest first, each with its due date. An item can be moved to another day by dragging, by its Move button, or by the Left and Right arrow keys, and each move is announced to screen readers; the Move button works at phone width and before the script loads. This is a view inside HQ; syncing with outside calendars stays out (section 4). *Changed Dec 22 from a month view and a week list: the month view was removed.*
 - *(Dec 22)* Board and Calendar are reached from a List / Board / Calendar switch at the top of Today, and from the side menu on a computer.
 
 **Proposed, not agreed (carried from the current page):**
-- P14. **Today** shows overdue items, items due today, the next 7 days, later, and open items with no date. Ideas without a date are left out.
+- P14. **Today** shows cards in place of one long list. Two master cards come first, High priority, and Medium and low: each shows how many of its items are overdue or due today and how many more are upcoming or undated, and opens those items across all projects. Then one card per project that has open items that are overdue, due today or have no date, and one card for such items with no project. A project card shows the project's color, its counts in words and its most urgent item, and opens that project's items for today with the undated ones in a closed group. An item with no priority is on its project's card and on neither master card. Ideas without a date are left out. When a challenge is running (P61), a compact Daily card shows its day number and today's ticks. *Changed Dec 22 from groups for overdue, today, the next 7 days, later and no date.*
 - P15. **Inbox** lists items with no project, each with a quick "assign to a project" control.
 - P16. **Projects** shows one card per project, the same card Today uses, with tabs for active, paused and archived and a search box. Each card shows the project's color, its name, its status when it is paused or archived, its open items in words (how many are open, overdue, due today and undated) and its next step, and opens the project. Cards are short by default. A "Show details" link above the cards adds, under every card, plan progress drawn as blocks (when a plan document exists), the latest activity (the last commit when a repo is linked, otherwise the last item ticked done, with its date) and a strip of the last 7 days; "Hide details" removes them. The link is separate from the cards' own links, works by touch and by keyboard, and its choice holds through search and the status tabs. *Changed Nov 2 from cards with a 30-day and 14-day commit overview; the done-work grid replaces that overview. Changed Dec 22 from rows that always showed these details.*
 - P17. **Plans** lists every plan document across the user's repos with open and done checkbox counts, and can be searched, sorted and filtered by project.
 - P18. **Everything** lists all items, with search over titles and notes and filters by kind, status and project.
 - P19. Every view has a written empty state saying what to do next. Every view works at phone width without sideways scrolling, and in light and dark mode.
 - P20. *New:* accessibility to the WCAG 2.2 AA standard: everything usable by keyboard and screen reader, status never shown by colour alone, and charts with a text version.
+
+### 3.4a Daily
+
+**Agreed** *(Dec 22)*:
+- **P60. Project color:** Every project has one of eight named colors, chosen in the project form or picked for it. The color marks the project on cards, in the side menu and on the calendar, always beside the project's name.
+- **P61. Challenges:** A challenge has a name, a length in days, a start date and one or more daily must-dos. Each day the user ticks its must-dos off. HQ shows the day number, today's ticks and past attempts. A day counts once every must-do is ticked. A day that ends with a must-do unticked ends the attempt, and the next morning is day 1 again. A day is not a miss until it is over, and ticks can be changed for today and yesterday only. The day ends at midnight in the time zone the challenge was created in, taken from the browser. A challenge always has at least one must-do.
+- **P62. Pause:** A challenge can be paused for illness, injury or another reason, from today or yesterday. Paused days are not counted and do not reset the day number. Resuming carries on from the next day number.
+- **P63. Rules:** Standing rules are a simple list grouped by area (work, fitness, character, lifestyle). They are not ticked each day.
+- **P64.** A must-do can carry an area and a link, which opens in a new tab and must be an `http` or `https` address. HQ does not log workouts or other activity itself.
+- **P65.** Daily is reached from its card on Today and from the side menu on a computer. One account can never read or change another account's challenges, must-dos, ticks, pauses or rules.
 
 ### 3.5 Installable on phone and Mac
 
@@ -198,7 +208,7 @@ The earlier personal-page ideas of a morning digest and calendar events are not 
 
 ## 4. Scope
 
-**Agreed in version 1:** the agreed parts of sections 2, 3.1 to 3.10, plus each proposal Aym approves.
+**Agreed in version 1:** the agreed parts of sections 2, 3.1 to 3.10 (with 3.4a), plus each proposal Aym approves.
 
 **Agreed out of version 1:**
 - App Store apps
@@ -327,8 +337,8 @@ Checks are done from the outside, in a browser, on a phone, or with an AI tool. 
 69. **(P54)** Add two items in account A. Each item's page shows a different reference of the form `HQ-n`. Account B's first item can have the same number without showing A's item anywhere.
 70. **(P55)** The board shows To do, Doing and Done with counts. Move a card with its "Move to" button: the move is announced, both counts change, and the card is in the new column after a reload. Moving it to Done ticks the item; moving it back reopens it.
 71. **(P55)** Move a card using only the keyboard, and again with VoiceOver. At 400 pixels wide the columns stack and nothing scrolls sideways.
-72. **(P56)** An item due on a given day shows on that day in the month and in the week. Previous, next and today move the calendar. Today is marked, and a done item is marked in words.
-73. **(P56)** At phone width the month shows a count on that day and the item in the chosen day's list, and nothing scrolls sideways. A screen reader can read the month day by day.
+72. **(P56)** An item due on a given day shows under that day in the 3-day view and in the week view. Previous, next and today move the calendar. Today is marked, and a done item is marked in words. An open item due before today shows once, in the Overdue group, with its due date. Asking for a month view opens the default view. *Changed Dec 22.*
+73. **(P56)** At phone width the calendar opens on 3 days and nothing scrolls sideways; on a computer it opens on a week. Move an item to another day with its Move button, and again with the arrow keys: the move is announced and the item is under the new day after a reload. Each item names its project and its priority in words. *Changed Dec 22.*
 74. **(P57)** Paste a plan with 3 ticked and 5 unticked checkboxes and choose a project. The preview shows 5 new and 3 skipped. Confirm: the project has 5 new to-dos.
 75. **(P57)** Import the same text into the same project again: the preview shows 5 already imported and nothing is added. Choosing the same text as a `.md` file gives the same result.
 76. **(P58)** Create a webhook in settings and add its address and secret to the test repo on GitHub. Merge a pull request whose title names an open item's reference: the item is ticked, and the delivery shows in settings with that outcome.
@@ -337,6 +347,15 @@ Checks are done from the outside, in a browser, on a phone, or with an AI tool. 
 79. **(P59)** Press "Try the demo" on the sign-in page. A banner says it is a demo, and sample projects and items show with no sign-up. A second visitor's demo shows none of the first visitor's changes.
 80. **(P59)** Change the sample, then reset the demo: the sample is back as it started.
 81. **(P59)** A demo account cannot create a webhook or a notification sign-up, and it no longer exists 24 hours after it was made.
+
+**Added Dec 22 (Today cards, Daily)**
+82. **(P14)** With open items that are overdue, due today and undated in two projects and in no project, Today shows the two master cards, one card per project and a No project card, and no long list. Each card's counts match its items. Opening a project card shows its overdue and today items, with the undated ones in a closed group.
+83. **(P60)** A new project gets a color without choosing one, and the color can be changed in the project form. The color shows beside the project's name on its card and in the side menu.
+84. **(P61)** Create a challenge with two must-dos starting today: it shows day 1. Tick both: today counts. With every earlier day ticked it shows the matching day number, and after a day with one must-do left unticked the next day shows day 1 and the earlier run is listed as a past attempt.
+85. **(P61)** Fix yesterday's missed tick today: the day number comes back. A tick for three days ago or for tomorrow is refused. The last must-do of a challenge cannot be removed.
+86. **(P62)** Pause a challenge and resume it later: the paused days are not counted and the day number does not go back to 1.
+87. **(P63, P64)** Add a rule under an area: it shows under that area with nothing to tick. A must-do's link that is not an `http` or `https` address is refused in words, and what was typed is kept.
+88. **(P65)** Account B sees none of account A's challenges, must-dos, ticks, pauses or rules, cannot change them, and A's challenge page shows not found to B.
 
 ## 6. Terms
 
@@ -391,6 +410,9 @@ All decisions were made by Aym in chat on Nov 1, 2026 and recorded in docs/PLAN.
 | P51, P52 and checks 64 to 67 added to this spec | Chat Dec 21: "Yes, go" |
 | Board, calendar view, plan import, tick on a merged pull request and a demo are built | Chat Dec 22: "include a calendar view and a kanban board", with the list of five features |
 | P53 to P59 and checks 68 to 81 added to this spec; plan import moves into version 1; the hand-set webhook stands in for the GitHub App for now | Chat Dec 22: "spec is fine", then "Yes, add the seven new features to docs/SPEC.md" |
+| Today as project cards with two master cards; calendar as 3-day and week views with no month view; a Daily section with challenges and rules | Chat Dec 22: "add a project card for each project in the today section", "i don't wanna 30 day view of the cal, i want like a 3 day view or a week view", "add a section like that ... daily habits or rules or daily must dos" |
+| Projects uses the same cards, with latest done and the 7-day strip behind a details link (P16 changed) | Chat Dec 22: "the project cards should be the same way in the project section as well", then "concise and togeled maybe" |
+| P14 and P56 changed, checks 72 and 73 changed, P60 to P65 and checks 82 to 88 added to this spec | Chat Dec 22: "Update docs/SPEC.md to match what's built" |
 
 ## 8. Open items
 

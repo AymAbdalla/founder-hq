@@ -113,10 +113,12 @@ Defaults chosen by the builder. Each is cheap to change.
 
 ## Needs Aym
 
-- Spec P16 was changed on Dec 22, with Aym's yes, to describe the cards and the details link.
-  The spec sections for Today cards, the calendar change and Daily are still to write.
-- The spec (`docs/SPEC.md`) is not edited here. If this is kept, the spec needs sections for
-  Today cards, the calendar change (it removes the month view that slice 28 added) and Daily.
-- Yes to push and open the draft pull request.
+- Done Dec 22, with Aym's yes: the spec (`docs/SPEC.md`) now matches what is built. P16
+  describes the cards and the details link, P14 the Today cards, P56 and checks 72 and 73 the
+  3-day and week calendar with no month view, and P60 to P65 with checks 82 to 88 cover
+  project colors and Daily.
+- Done Dec 22: pushed, draft pull request 17 open.
+- A recheck by the independent checker of the two fixes in f88fe7d (title room and tooltip,
+  date in the person's time zone).
 - After a merge: the two migrations run on the hosted database (both only add things), then a
   deploy. Each needs its own yes.
