@@ -90,8 +90,25 @@ Defaults chosen by the builder. Each is cheap to change.
 - **Real habits stay out of the repo.** Examples in tests, seed data, screenshots and the demo
   are invented.
 
+- **Projects uses the same cards.** Asked for during the build. The Projects list is now a
+  grid of the cards Today uses; a card there opens the whole project and counts all its open
+  tasks. The table's "Latest done" and "Last 7 days" columns and the summary text left the
+  list (they are still on each project's page).
+- **Master cards cover every date.** High priority, and Medium and low, show what needs
+  attention now as the big number and list upcoming tasks in a closed group. A task with no
+  priority is on neither master card; it is on its project's card.
+- **A challenge needs at least one must-do**, and the last one cannot be removed. With none,
+  no day could be finished or missed and the day number would stand still.
+- **Phone menu stays at five tabs.** Daily is reached from its card on Today, and from the
+  side menu on a computer.
+- **Review.** A helper that wrote none of the code read the whole branch. No serious findings;
+  four smaller ones were fixed in ac935fc (must-do required, link check matches the database,
+  the demo-limit message only for the demo limit, no pause before a challenge starts).
+
 ## Needs Aym
 
+- The Projects list no longer shows "latest done" and the 7-day strip that the spec asks for
+  (P16, S8-F2). Keep the cards and change the spec, or put those two back on the cards.
 - The spec (`docs/SPEC.md`) is not edited here. If this is kept, the spec needs sections for
   Today cards, the calendar change (it removes the month view that slice 28 added) and Daily.
 - Yes to push and open the draft pull request.
