@@ -101,10 +101,18 @@ test("a finished item has no priority control on its row", async ({ page }) => {
   await page.goto("/");
   await page.goto("/inbox");
   await addItem(page, { title: "Return the ladder", priority: "High" });
-  await page.goto("/");
+  // Today is cards now: the item is on the "No project" card's page, and ends up in the
+  // folded "Done today" list on Today.
+  await page.goto("/today/none");
+  await page.locator("details.tc-fold", { hasText: "No date" }).locator("summary").click();
   await expect(rowPriority(page, "Return the ladder")).toHaveCount(1);
   await page.getByRole("checkbox", { name: "Done: Return the ladder" }).check();
-  await expect(row(group(page, "Done today"), "Return the ladder")).toBeVisible();
+  // Wait until the save has landed (the row leaves the card page) before moving on.
+  await expect(page.getByRole("checkbox", { name: "Done: Return the ladder" })).toHaveCount(0);
+  await page.goto("/");
+  await page.locator("details.tc-done summary").click();
+  const done = page.locator("details.tc-done");
+  await expect(row(done, "Return the ladder")).toBeVisible();
   await expect(rowPriority(page, "Return the ladder")).toHaveCount(0);
 });
 
@@ -123,6 +131,8 @@ test("on a 400px phone the priority control is visible, big enough to tap, and n
 
 // The titles in a group, top to bottom.
 const titles = (scope: Locator) => scope.getByRole("listitem").locator("a.title").allTextContents();
+// The same for a folded group, whose rows are hidden until it is opened.
+const foldTitles = (page: Page, name: string) => page.locator("details.tc-fold", { hasText: name }).locator("a.title").allTextContents();
 const order = (page: Page) => page.getByRole("group", { name: "Order" });
 
 const daysFromNow = (page: Page, n: number) =>
@@ -142,11 +152,13 @@ test("lists put higher priority first inside each group; the switch goes to date
   await addItem(page, { title: "Undated high", priority: "High" });
   await addItem(page, { title: "Overdue low", priority: "Low", date: await daysFromNow(page, -2) });
 
-  await page.goto("/");
+  await page.goto("/today/none");
   await expect(row(group(page, "Overdue"), "Overdue low")).toBeVisible();
-  await expect.poll(() => titles(group(page, "No date"))).toEqual(["Undated high", "Undated low", "Undated none"]);
-  const headings = await page.getByRole("heading", { level: 2 }).allTextContents();
-  expect(headings.findIndex((h) => h.startsWith("Overdue"))).toBeLessThan(headings.findIndex((h) => h.startsWith("No date")));
+  await expect.poll(() => foldTitles(page, "No date")).toEqual(["Undated high", "Undated low", "Undated none"]);
+  // Overdue comes before the folded No date group.
+  const overdueTop = (await group(page, "Overdue").boundingBox())!.y;
+  const folded = (await page.locator("details.tc-fold", { hasText: "No date" }).boundingBox())!.y;
+  expect(overdueTop).toBeLessThan(folded);
 
   // The other lists follow the same order.
   await page.goto("/inbox");
@@ -162,11 +174,11 @@ test("lists put higher priority first inside each group; the switch goes to date
   await page.reload();
   await expect(order(page).getByRole("button", { name: "Date" })).toHaveAttribute("aria-pressed", "true");
   await expect.poll(() => titles(group(page, "Items"))).toEqual(byDate);
-  await page.goto("/");
-  await expect.poll(() => titles(group(page, "No date"))).toEqual(["Undated none", "Undated low", "Undated high"]);
+  await page.goto("/today/none");
+  await expect.poll(() => foldTitles(page, "No date")).toEqual(["Undated none", "Undated low", "Undated high"]);
 
   await order(page).getByRole("button", { name: "Priority" }).click();
-  await expect.poll(() => titles(group(page, "No date"))).toEqual(["Undated high", "Undated low", "Undated none"]);
+  await expect.poll(() => foldTitles(page, "No date")).toEqual(["Undated high", "Undated low", "Undated none"]);
 });
 
 test("a project's next step is its highest-priority item that isn't waiting (check 67)", async ({ page }) => {
@@ -179,11 +191,12 @@ test("a project's next step is its highest-priority item that isn't waiting (che
   await addItem(page, { title: "Renew the insurance", priority: "High" });
   await expect.poll(() => titles(group(page, "To-dos and reminders"))).toEqual(["Renew the insurance", "Wash the truck"]);
 
-  const next = () => page.getByRole("row").filter({ hasText: "Weekend Hauling" }).locator(".c-next");
+  const next = () => page.getByRole("region", { name: "Projects" }).getByRole("link", { name: /^Weekend Hauling:/ }).locator(".tc-top");
   await page.goto("/projects");
   await expect(next()).toHaveText("Renew the insurance");
 
-  await next().getByRole("link").click();
+  await page.getByRole("region", { name: "Projects" }).getByRole("link", { name: /^Weekend Hauling:/ }).click();
+  await page.getByRole("link", { name: "Renew the insurance", exact: true }).click();
   await page.getByLabel("Item to wait on").selectOption({ label: "Wash the truck" });
   await page.locator(".wait-add").getByRole("button", { name: "Add" }).click();
   await expect(page.getByRole("button", { name: "Stop waiting on Wash the truck" })).toBeVisible();

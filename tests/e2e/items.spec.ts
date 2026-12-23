@@ -23,6 +23,16 @@ async function addItem(page: Page, item: NewItem) {
   await expect(box.getByRole("status")).toContainText(`Added “${item.title}”`);
 }
 
+// Today is cards (plan slice 33): this opens Today, then the card named `name`, with its
+// "No date" group open.
+async function openCard(page: Page, name: string) {
+  await page.goto("/");
+  await page.getByRole("link", { name: new RegExp(`^${name}:`) }).click();
+  await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+  const fold = page.locator("details.tc-fold", { hasText: "No date" });
+  if ((await fold.count()) > 0) await fold.locator("summary").click();
+}
+
 async function newProject(page: Page, name: string) {
   await page.goto("/projects/new");
   await page.getByLabel("Name").fill(name);
@@ -61,10 +71,14 @@ test("a to-do with project, date and time shows under its project and in Today (
   await addItem(page, { title: "Call the dump about rates", project: "Weekend Hauling", date: today, time: "14:00" });
   await addItem(page, { title: "Price a second trailer", project: "Weekend Hauling", date: tomorrow });
 
-  await expect(row(group(page, "Today"), "Call the dump about rates")).toContainText("Weekend Hauling");
+  // Today shows the project's card: one item due today. Tomorrow's item is not on Today at all.
+  const card = page.getByRole("link", { name: "Weekend Hauling: 1 due today" });
+  await expect(card).toContainText("Call the dump about rates");
+  await expect(page.getByRole("region", { name: "Projects" })).not.toContainText("Price a second trailer");
+  await card.click();
+  await expect(page.getByRole("heading", { level: 1, name: "Weekend Hauling" })).toBeVisible();
   await expect(row(group(page, "Today"), "Call the dump about rates")).toContainText("14:00");
   await expect(row(group(page, "Today"), "Price a second trailer")).toHaveCount(0);
-  await expect(row(group(page, "Next 7 days"), "Price a second trailer")).toBeVisible();
 
   await page.goto(projectPage);
   const todos = group(page, "To-dos and reminders");
@@ -182,6 +196,7 @@ test("an item waiting on another stays out of Today until that one is done (chec
   await addItem(page, { title: "Load the truck", project: "Weekend Hauling", date: today });
   await addItem(page, { title: "Pick up the keys", project: "Weekend Hauling", date: today });
 
+  await openCard(page, "Weekend Hauling");
   await openItem(page, group(page, "Today"), "Load the truck");
   const waits = page.getByRole("region", { name: "Waiting on" });
   await expect(waits).toContainText("Not waiting on anything.");
@@ -189,14 +204,14 @@ test("an item waiting on another stays out of Today until that one is done (chec
   await waits.getByRole("button", { name: "Add" }).click();
   await expect(page.getByText("Waiting on: Pick up the keys")).toBeVisible();
 
-  await page.goto("/");
+  await openCard(page, "Weekend Hauling");
   await expect(row(group(page, "Today"), "Load the truck")).toHaveCount(0);
   await expect(row(group(page, "Today"), "Pick up the keys")).toBeVisible();
 
   await page.getByRole("navigation", { name: "Your projects" }).getByRole("link", { name: "Weekend Hauling" }).click();
   await expect(row(group(page, "To-dos and reminders"), "Load the truck")).toContainText("Waiting on: Pick up the keys");
 
-  await page.goto("/");
+  await openCard(page, "Weekend Hauling");
   await tick(page, "Pick up the keys").check();
   await expect(row(group(page, "Today"), "Load the truck")).toBeVisible();
   await page.reload();
@@ -411,12 +426,13 @@ test("an item page marks the Projects tab and its project, or the Inbox", async 
   await addItem(page, { title: "Call the print shop" });
   const tabs = page.getByRole("navigation", { name: "Main" }).first();
 
+  await openCard(page, "Seed Library");
   await page.getByRole("link", { name: "Label the seed jars" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Label the seed jars" })).toBeVisible();
   await expect(tabs.getByRole("link", { name: "Projects" })).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("navigation", { name: "Your projects" }).getByRole("link", { name: "Seed Library" })).toHaveAttribute("aria-current", "page");
 
-  await page.goto("/");
+  await openCard(page, "No project");
   await page.getByRole("link", { name: "Call the print shop" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Call the print shop" })).toBeVisible();
   await expect(tabs.getByRole("link", { name: "Inbox" })).toHaveAttribute("aria-current", "page");

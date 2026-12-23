@@ -1,0 +1,189 @@
+import { AppLink } from "@/components/app-link";
+import { AppFrame } from "@/components/app-frame";
+import { ItemGroup, ItemRow } from "@/components/items";
+import { STATUS_LABEL } from "@/components/projects";
+import { cardHref, openCountsLabel, type CardPageGroups, type CardTarget, type Counts, type OpenCounts, type ProjectCard } from "@/lib/items/today-cards";
+import type { ProjectColor } from "@/lib/projects/colors";
+import type { ProjectStatus } from "@/lib/projects/input";
+import type { Item } from "@/lib/items/data";
+
+// "1 overdue · 2 today · 4 no date", zero counts left out. Overdue is red and also a word.
+function CountWords({ counts }: { counts: Counts }) {
+  return (
+    <span className="tc-counts">
+      {counts.overdue > 0 && <span className="tc-late">{counts.overdue} overdue</span>}
+      {counts.today > 0 && <span>{counts.today} today</span>}
+      {counts.undated > 0 && <span>{counts.undated} no date</span>}
+    </span>
+  );
+}
+
+function countsLabel(counts: Counts): string {
+  return [
+    counts.overdue > 0 ? `${counts.overdue} overdue` : "",
+    counts.today > 0 ? `${counts.today} due today` : "",
+    counts.undated > 0 ? `${counts.undated} with no date` : "",
+  ]
+    .filter(Boolean)
+    .join(", ");
+}
+
+// The one project card, used by Today and by the Projects list so the two always match. One
+// link; `label` is its accessible name. `status` says "Paused" or "Archived" in words.
+export function CardLink({
+  href,
+  name,
+  color,
+  label,
+  status,
+  counts,
+  last,
+}: {
+  href: string;
+  name: string;
+  color: ProjectColor | null;
+  label: string;
+  status?: string;
+  counts: React.ReactNode;
+  last?: string;
+}) {
+  return (
+    <AppLink href={href} className="tc-card" data-pc={color ?? undefined} aria-label={label}>
+      <span className="tc-name">
+        {name}
+        {status && <span className="tc-status">{status}</span>}
+      </span>
+      {counts}
+      {last && <span className="tc-top">{last}</span>}
+    </AppLink>
+  );
+}
+
+// A card on Today: counts of what is overdue, due today or undated, and the most urgent task.
+export function ProjectCardLink({ card }: { card: ProjectCard<Item> }) {
+  const target: CardTarget = card.id === null ? { kind: "none" } : { kind: "project", id: card.id };
+  return (
+    <CardLink
+      href={cardHref(target)}
+      name={card.name}
+      color={card.color}
+      label={`${card.name}: ${countsLabel(card.counts)}`}
+      counts={<CountWords counts={card.counts} />}
+      last={card.top.title}
+    />
+  );
+}
+
+// A card on the Projects list: every open task counted, the next step, and the project's page.
+export function ProjectListCard({ project, counts, next }: { project: { id: string; name: string; color: ProjectColor | null; status: ProjectStatus }; counts: OpenCounts; next: string | null }) {
+  const status = project.status === "active" ? undefined : STATUS_LABEL[project.status];
+  const label = `${project.name}${status ? ` (${status.toLowerCase()})` : ""}: ${openCountsLabel(counts)}`;
+  return (
+    <CardLink
+      href={`/projects/${project.id}`}
+      name={project.name}
+      color={project.color}
+      label={label}
+      status={status}
+      counts={
+        <span className="tc-counts">
+          {counts.open === 0 ? (
+            <span>No open tasks</span>
+          ) : (
+            <>
+              <span>{counts.open} open</span>
+              {counts.overdue > 0 && <span className="tc-late">{counts.overdue} overdue</span>}
+              {counts.today > 0 && <span>{counts.today} today</span>}
+              {counts.undated > 0 && <span>{counts.undated} no date</span>}
+            </>
+          )}
+        </span>
+      }
+      last={next ?? undefined}
+    />
+  );
+}
+
+export function MasterCardLink({ target, label, counts }: { target: CardTarget; label: string; counts: { now: number; more: number } }) {
+  const nothing = counts.now === 0 && counts.more === 0;
+  const now = nothing ? "Nothing at this priority." : counts.now === 0 ? "Nothing needs you now" : `${counts.now === 1 ? "needs" : "need"} you now`;
+  const more = counts.more > 0 ? `${counts.more} more upcoming or undated` : "";
+  const name = `${label}: ${nothing ? "nothing at this priority" : counts.now === 0 ? "nothing needs you now" : `${counts.now} ${now}`}${more ? `, ${more}` : ""}`;
+  return (
+    <AppLink href={cardHref(target)} className="tc-master" data-empty={nothing ? "" : undefined} aria-label={name}>
+      <span className="tc-name">{label}</span>
+      <span className="tc-big" aria-hidden="true">{counts.now}</span>
+      <span className="tc-sub" aria-hidden="true">{now}</span>
+      <span className="tc-more" aria-hidden="true">{more}</span>
+    </AppLink>
+  );
+}
+
+// A group that starts closed: its summary has the title and the count.
+function FoldedGroup({ title, items, today, hideProject }: { title: string; items: Item[]; today: string; hideProject?: boolean }) {
+  if (items.length === 0) return null;
+  return (
+    <details className="tc-fold">
+      <summary>
+        {title} <span className="n">{items.length}</span>
+      </summary>
+      <ul className="rows">
+        {items.map((item) => (
+          <ItemRow key={item.id} item={item} today={today} hideProject={hideProject} />
+        ))}
+      </ul>
+    </details>
+  );
+}
+
+export function DoneToday({ items, today }: { items: Item[]; today: string }) {
+  if (items.length === 0) return null;
+  return (
+    <details className="tc-fold tc-done">
+      <summary>
+        Done today <span className="n">{items.length}</span>
+      </summary>
+      <ul className="rows">
+        {items.map((item) => (
+          <ItemRow key={item.id} item={item} today={today} />
+        ))}
+      </ul>
+    </details>
+  );
+}
+
+// The groups on a card's page: Overdue, Today, then (master cards) Upcoming and No date folded.
+export function CardGroups({ groups, today, target }: { groups: CardPageGroups<Item>; today: string; target: CardTarget }) {
+  const master = target.kind === "high" || target.kind === "rest";
+  const hideProject = target.kind === "project";
+  return (
+    <>
+      <ItemGroup title="Overdue" items={groups.overdue} today={today} tone="overdue" hideProject={hideProject} />
+      <ItemGroup title="Today" items={groups.today} today={today} empty="Nothing left for today." hideProject={hideProject} />
+      {master && <FoldedGroup title="Upcoming" items={groups.upcoming} today={today} />}
+      <FoldedGroup title="No date" items={groups.undated} today={today} hideProject={hideProject} />
+    </>
+  );
+}
+
+export function CardCrumbs({ name }: { name: string }) {
+  return (
+    <nav className="crumbs" aria-label="Breadcrumb">
+      <AppLink href="/">Today</AppLink> / <span>{name}</span>
+    </nav>
+  );
+}
+
+// Bad card names, and ids that are not this account's, both land here, so they look the same.
+export function CardNotFound({ failed }: { failed: boolean }) {
+  return (
+    <AppFrame current="/">
+      <div className="page-head">
+        <h1>{failed ? "Couldn't load the card" : "Card not found"}</h1>
+      </div>
+      <p className="lede">
+        {failed ? "Try again in a moment." : "It may have been deleted, or the address is wrong."} <AppLink href="/">Back to Today</AppLink>
+      </p>
+    </AppFrame>
+  );
+}
