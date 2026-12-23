@@ -6,6 +6,7 @@ import { FrameMark, FrameMarkProvider, NavLinks, NotificationsLink, RailProjects
 import { Brand } from "./icons";
 import { ThemeSwitch } from "./theme-switch";
 import { TimeZoneSync } from "./time-zone-sync";
+import { ViewportSync } from "./viewport-sync";
 
 function SignOut() {
   return (
@@ -21,7 +22,7 @@ function SignOut() {
 // (archived ones leave it, spec P7).
 export async function Frame({ children }: { children: React.ReactNode }) {
   const active = await listProjects("active");
-  const projects = active.ok ? active.value.map((p) => ({ id: p.id, name: p.name })) : [];
+  const projects = active.ok ? active.value.map((p) => ({ id: p.id, name: p.name, color: p.color })) : [];
   const demo = await isDemoAccount();
   return (
     <FrameMarkProvider>
@@ -63,6 +64,7 @@ export async function Frame({ children }: { children: React.ReactNode }) {
           <NavLinks place="tabs" />
         </nav>
         <TimeZoneSync />
+        <ViewportSync />
       </div>
     </FrameMarkProvider>
   );

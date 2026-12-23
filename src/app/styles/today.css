@@ -1,0 +1,74 @@
+/* today: the cards on Today and the page a card opens (plan slice 33). Sharp tool: fine 1px
+   borders, small radii, no shadows, one accent. Tokens only, so light and dark both work. No
+   inline styles: the project colour comes from data-pc (globals.css sets --pc). */
+
+.tc-masters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 18px 0 12px; }
+.tc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; margin: 0 0 22px; }
+
+.tc-master, .tc-card {
+  display: flex; flex-direction: column; min-width: 0; min-height: 44px;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--ground);
+  color: var(--text); text-decoration: none;
+}
+.tc-master:hover, .tc-card:hover { border-color: var(--line-strong); background: var(--ground-2); }
+.tc-master:focus-visible, .tc-card:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 8px; }
+
+.tc-master { padding: 14px 16px; gap: 2px; }
+.tc-master .tc-name { font-size: 13px; font-weight: 600; color: var(--text-2); }
+.tc-big { font-size: 34px; line-height: 40px; font-weight: 650; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.tc-sub { font-size: 13px; color: var(--text-2); }
+.tc-more { font-size: 13px; color: var(--text-3); min-height: 20px; }
+.tc-master[data-empty] .tc-big, .tc-master[data-empty] .tc-sub { color: var(--text-3); }
+
+.tc-card { position: relative; padding: 12px 14px 12px 18px; gap: 4px; overflow: hidden; }
+.tc-card::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--pc, var(--line-strong)); }
+.tc-card .tc-name { font-weight: 600; overflow-wrap: anywhere; }
+.tc-counts { display: flex; flex-wrap: wrap; gap: 2px 6px; font-size: 13px; color: var(--text-2); }
+.tc-counts > span + span::before { content: "·"; margin-right: 6px; color: var(--text-3); }
+.tc-counts .tc-late { color: var(--red); font-weight: 600; }
+.tc-top { font-size: 13px; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.tc-empty { color: var(--text-2); margin: 8px 0 22px; }
+
+/* A group that starts closed. The summary is the title and the count, a full-height tap target. */
+.tc-fold { margin-bottom: 22px; }
+.tc-fold summary {
+  display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0; cursor: pointer;
+  font-size: 13px; font-weight: 600; color: var(--text-2); border-bottom: 1px solid var(--line);
+}
+.tc-fold summary:hover { color: var(--text); }
+.tc-fold summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.tc-fold summary .n { font-weight: 400; color: var(--text-3); }
+.tc-done { margin-top: 6px; }
+
+@media (max-width: 760px) {
+  .tc-masters { gap: 8px; }
+  .tc-grid { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .tc-master { padding: 12px; }
+  .tc-big { font-size: 28px; line-height: 34px; }
+  .tc-card { min-height: 64px; }
+}
+@media (max-width: 380px) {
+  .tc-masters { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* The status word on a Projects-list card, beside the name. */
+.tc-status { margin-left: 8px; font-size: 12px; font-weight: 400; color: var(--text-2); border: 1px solid var(--line-strong); border-radius: 3px; padding: 0 5px; white-space: nowrap; }
+
+/* Projects list: the "Show details" link, and the block it adds under each card (latest done and
+   the last 7 days). The block is outside the card's link. */
+.tc-toggle { display: flex; justify-content: flex-end; margin: 0 0 10px; }
+.tc-wrap { display: flex; flex-direction: column; min-width: 0; }
+.tc-wrap .tc-card { flex: 1; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.tc-extra {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; min-width: 0;
+  padding: 8px 14px 8px 18px; border: 1px solid var(--line); border-top: 0; border-radius: 0 0 8px 8px;
+  font-size: 13px; color: var(--text-2); background: var(--ground);
+}
+/* The latest-done line asks for 22em. Where the card is narrower than that plus the date and the
+   strip, those two drop to a second line and the title gets the whole width. */
+.tc-latest { display: flex; flex: 1 1 22em; gap: 4px; min-width: 0; white-space: nowrap; }
+.tc-latest-date { flex: none; white-space: nowrap; }
+.tc-latest > span { flex: none; }
+.tc-latest .tc-latest-title { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--text); }
+.tc-extra .strip { flex: none; }

@@ -1,11 +1,13 @@
 import { addDays } from "@/lib/dates";
+import type { ProjectColor } from "@/lib/projects/colors";
+import type { Area } from "@/lib/daily/input";
 import type { ItemKind, ItemState, Priority } from "@/lib/items/input";
 
 // Plan slice 31: the invented sample a demo visitor starts with. Three small projects of
 // different kinds, so the demo shows that HQ is not only for software. Every name is made up.
 // Pure: give it today's date (in the visitor's time zone) and it returns the rows, with due
 // dates counted from that day, so the calendar and the Today groups always look alive.
-export type DemoProject = { key: string; name: string; kind: string; summary: string };
+export type DemoProject = { key: string; name: string; kind: string; summary: string; color: ProjectColor };
 export type DemoItem = {
   key: string;
   project: string | null; // a project key, or null for the Inbox
@@ -19,7 +21,19 @@ export type DemoItem = {
   done_at: string | null; // only done items; the database sets their state from it
 };
 export type DemoWait = { item: string; on: string }; // `item` waits on `on`
-export type DemoSeed = { projects: DemoProject[]; items: DemoItem[]; waits: DemoWait[] };
+export type DemoMustDo = { key: string; title: string; area: Area | null; link: string | null; position: number };
+export type DemoTick = { must_do: string; day: string }; // a must-do key and the day it was ticked
+export type DemoChallenge = {
+  name: string;
+  length_days: number;
+  start_date: string;
+  tracked_from: string;
+  time_zone: string;
+  mustDos: DemoMustDo[];
+  ticks: DemoTick[];
+};
+export type DemoRule = { area: Area; body: string; position: number };
+export type DemoSeed = { projects: DemoProject[]; items: DemoItem[]; waits: DemoWait[]; challenge: DemoChallenge; rules: DemoRule[] };
 
 type Spec = {
   key: string;
@@ -35,9 +49,9 @@ type Spec = {
 };
 
 const PROJECTS: DemoProject[] = [
-  { key: "app", name: "Pocket Pantry", kind: "App", summary: "A small app that tracks what is in the kitchen cupboards." },
-  { key: "bakery", name: "Crumb & Co. pre-orders", kind: "Bakery", summary: "Weekend pre-orders for a neighbourhood bakery." },
-  { key: "letter", name: "The Thursday Letter", kind: "Newsletter", summary: "A weekly newsletter about hiking small-town trails." },
+  { key: "app", name: "Pocket Pantry", kind: "App", color: "blue", summary: "A small app that tracks what is in the kitchen cupboards." },
+  { key: "bakery", name: "Crumb & Co. pre-orders", kind: "Bakery", color: "orange", summary: "Weekend pre-orders for a neighbourhood bakery." },
+  { key: "letter", name: "The Thursday Letter", kind: "Newsletter", color: "teal", summary: "A weekly newsletter about hiking small-town trails." },
 ];
 
 const SPECS: Spec[] = [
@@ -78,7 +92,40 @@ function finishedAt(today: string, daysAgo: number): string {
   return `${addDays(today, -daysAgo)}T12:00:00Z`;
 }
 
-export function buildDemoSeed(today: string): DemoSeed {
+// Daily: one made-up challenge, partway through, with one earlier attempt that reset. It began
+// 13 days ago; the first six days were complete, the seventh day missed one must-do (so day 1
+// started again the day after), and the six days since are complete. Today is day 7 and two of
+// four must-dos are ticked.
+const CHALLENGE_MUST_DOS: DemoMustDo[] = [
+  { key: "walk", title: "Walk for 20 minutes", area: "fitness", link: "https://example.com/walks", position: 0 },
+  { key: "read", title: "Read 10 pages", area: "character", link: null, position: 1 },
+  { key: "plan", title: "Plan tomorrow before closing the laptop", area: "work", link: null, position: 2 },
+  { key: "phone", title: "No phone at breakfast", area: "lifestyle", link: null, position: 3 },
+];
+
+const RULES: DemoRule[] = [
+  { area: "work", body: "Ship something small every week", position: 0 },
+  { area: "work", body: "Answer messages in two batches a day", position: 1 },
+  { area: "fitness", body: "Move every day, even if it is only a walk", position: 2 },
+  { area: "character", body: "Keep a promise to yourself like one made to a friend", position: 3 },
+  { area: "character", body: "Say thank you first", position: 4 },
+  { area: "lifestyle", body: "Screens off an hour before bed", position: 5 },
+];
+
+function buildChallenge(today: string, timeZone: string): DemoChallenge {
+  const start = addDays(today, -13);
+  const ticks: DemoTick[] = [];
+  for (let offset = -13; offset <= 0; offset++) {
+    const day = addDays(today, offset);
+    const keys = CHALLENGE_MUST_DOS.map((m) => m.key);
+    // Day -7 missed the phone-free breakfast; today only the first two are ticked so far.
+    const ticked = offset === -7 ? keys.slice(0, 3) : offset === 0 ? keys.slice(0, 2) : keys;
+    for (const key of ticked) ticks.push({ must_do: key, day });
+  }
+  return { name: "30-day reset", length_days: 30, start_date: start, tracked_from: start, time_zone: timeZone, mustDos: CHALLENGE_MUST_DOS, ticks };
+}
+
+export function buildDemoSeed(today: string, timeZone = "UTC"): DemoSeed {
   const items = SPECS.map((s): DemoItem => ({
     key: s.key,
     project: s.project,
@@ -98,5 +145,7 @@ export function buildDemoSeed(today: string): DemoSeed {
       { item: "form", on: "window" },
       { item: "expiry", on: "scan" },
     ],
+    challenge: buildChallenge(today, timeZone),
+    rules: RULES,
   };
 }

@@ -73,18 +73,23 @@ test("Try the demo, by keyboard, lands on Today with sample items and the banner
   await expect(banner(page).getByRole("button", { name: "Sign up" })).toBeVisible();
   // Not the first-run screen: the sample is there, and overdue work is shown as overdue.
   await expect(page.getByText("You have no projects or items yet.")).toHaveCount(0);
-  await expect(page.getByRole("region", { name: "Overdue", exact: true }).getByText(OVERDUE_TITLE)).toBeVisible();
-  await expect(page.getByRole("region", { name: "Today", exact: true }).getByRole("listitem")).not.toHaveCount(0);
+  // Today shows cards now: the project's card says it has something overdue and names it.
+  const pantry = page.getByRole("link", { name: /^Pocket Pantry: \d+ overdue/ });
+  await expect(pantry).toContainText("overdue");
+  await expect(pantry).toContainText(OVERDUE_TITLE);
   // The done-work grid has finished work to show (7 items were finished over the last weeks).
   await expect(page.getByRole("img", { name: /^7 done in the last year/ })).toBeVisible();
+  await pantry.click();
+  await expect(page.getByRole("region", { name: "Overdue", exact: true }).getByText(OVERDUE_TITLE)).toBeVisible();
+  await expect(page.getByRole("region", { name: "Today", exact: true }).getByRole("listitem")).not.toHaveCount(0);
 
   await page.goto("/projects");
-  for (const name of SAMPLE_PROJECTS) await expect(page.getByRole("table", { name: "Projects" }).getByText(name)).toBeVisible();
+  for (const name of SAMPLE_PROJECTS) await expect(page.getByRole("region", { name: "Projects" }).getByText(name)).toBeVisible();
   await page.goto("/inbox");
   await expect(page.getByText("Ask a friend to proofread the sign-up page")).toBeVisible();
   await page.goto("/everything");
   await expect(items(page)).toHaveCount(SAMPLE_COUNT);
-  for (const path of ["/board", "/calendar", "/notifications"]) {
+  for (const path of ["/board", "/calendar", "/daily", "/notifications"]) {
     await page.goto(path);
     await expect(banner(page)).toBeVisible();
   }
@@ -102,6 +107,7 @@ test("Reset demo brings the sample back exactly, and a second visitor has a sepa
 
   // Change things: tick an item, add one of our own.
   await page.goto("/");
+  await page.getByRole("link", { name: /^Pocket Pantry: \d+ overdue/ }).click();
   await page.getByRole("checkbox", { name: `Done: ${OVERDUE_TITLE}` }).check();
   await addItem(page, "My own demo item");
   await page.goto("/everything");
@@ -189,6 +195,47 @@ test("the sign-in page says plainly when the demo can't start", async ({ page })
   await expect(page.locator("main").getByRole("alert")).toHaveText("The demo is busy. Try again in a few minutes.");
   await page.goto("/sign-in?error=<script>");
   await expect(page.locator("main").getByRole("alert")).toHaveCount(0);
+});
+
+test("the demo starts with a made-up challenge partway through, an earlier attempt that reset, and rules; Reset demo brings them back", async ({ page }) => {
+  await watchPolicyViolations(page);
+  await startDemo(page);
+  await page.goto("/daily");
+  const card = page.getByRole("article", { name: "30-day reset" });
+  await expect(card.getByText("Day 7 of 30", { exact: true })).toBeVisible();
+  await expect(card.getByText("2 of 4 done today")).toBeVisible();
+  await expect(card.getByRole("link", { name: /example\.com/ })).toHaveAttribute("href", "https://example.com/walks");
+  for (const [area, rule] of [
+    ["Work", "Ship something small every week"],
+    ["Fitness", "Move every day, even if it is only a walk"],
+    ["Character", "Say thank you first"],
+    ["Lifestyle", "Screens off an hour before bed"],
+  ]) {
+    await expect(page.getByRole("region", { name: area, exact: true }).getByText(rule, { exact: true })).toBeVisible();
+  }
+  // The earlier attempt that reset is listed on the challenge's page, and the challenge uses the visitor's zone.
+  await card.getByRole("link", { name: "30-day reset" }).click();
+  await expect(page.getByRole("table", { name: "Past attempts" })).toContainText("reached day 7 · reset");
+  await expect(page.getByText("Days turn over at midnight, Europe/Berlin time")).toBeVisible();
+
+  // Change things: tick, add a rule, delete a rule. Reset puts the sample back.
+  await page.goto("/daily");
+  await card.getByRole("checkbox", { name: /Plan tomorrow/ }).check();
+  await expect(card.getByText("3 of 4 done today")).toBeVisible();
+  await page.locator("#new-rule-area").selectOption("work");
+  await page.locator("#new-rule-body").fill("My own demo rule");
+  await page.getByRole("button", { name: "Add rule" }).click();
+  await expect(page.getByText("My own demo rule", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Delete rule: Say thank you first" }).click();
+  await expect(page.getByText("Say thank you first", { exact: true })).toHaveCount(0);
+  await banner(page).getByRole("button", { name: "Reset demo" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Today" })).toBeVisible();
+  await page.goto("/daily");
+  await expect(page.getByText("My own demo rule")).toHaveCount(0);
+  await expect(page.getByText("Say thank you first", { exact: true })).toBeVisible();
+  await expect(page.getByRole("article", { name: "30-day reset" }).getByText("Day 7 of 30", { exact: true })).toBeVisible();
+  await expect(page.getByRole("article", { name: "30-day reset" }).getByText("2 of 4 done today")).toBeVisible();
+  expect(await violations(page)).toEqual([]);
 });
 
 function ratio(a: number[], b: number[]): number {

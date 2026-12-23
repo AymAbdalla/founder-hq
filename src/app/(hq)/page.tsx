@@ -2,20 +2,22 @@ import { connection } from "next/server";
 import { AddItem } from "@/components/add-item";
 import { AppFrame } from "@/components/app-frame";
 import { DoneGrid } from "@/components/done-grid";
-import { ItemGroup, pickerProjects } from "@/components/items";
+import { DailyCard } from "@/components/daily-card";
+import { pickerProjects } from "@/components/items";
 import { requireSignedIn } from "@/components/signed-in";
-import { SortSwitch } from "@/components/sort-switch";
+import { DoneToday, MasterCardLink, ProjectCardLink } from "@/components/today-cards";
 import { ViewSwitch } from "@/components/view-switch";
 import { todayIn } from "@/lib/dates";
 import { listDone, listItems } from "@/lib/items/data";
-import { currentSort } from "@/lib/items/sort";
-import { orderItems, todayGroups } from "@/lib/items/views";
+import { masterCounts, projectCards } from "@/lib/items/today-cards";
+import { listProjects } from "@/lib/projects/data";
 import { currentTimeZone, hoursAgo } from "@/lib/time-zone";
 
-// Spec P14 and the Nov 2 rule: overdue, today, the next 7 days, later, and open items with no
-// date. Items waiting on other items, items in archived projects and ideas with no date stay
-// out. A brand-new account sees the first-run screen instead (spec P3).
-// Above them, the done-work grid for the last year (spec 3.4).
+// Today (plan slice 33): two master cards (high priority; medium and low), one card per project
+// with something overdue, due today or undated, and a card for items with no project. Each
+// card opens its own short page. There is no long list here. Done today sits folded under the
+// cards, then the done-work grid for the last year (spec 3.4). A brand-new account sees the
+// first-run screen instead (spec P3).
 export default async function Home() {
   // Render per request so each page gets its own CSP nonce (security rule S1).
   await connection();
@@ -37,8 +39,10 @@ export default async function Home() {
     if (anything.ok && anything.value.length === 0) return <FirstRun />;
   }
 
-  const sort = await currentSort();
-  const groups = todayGroups(orderItems(open.ok ? open.value : [], sort), today);
+  const allOpen = open.ok ? open.value : [];
+  const order = await listProjects();
+  const { cards, noProject } = projectCards(allOpen, today, order.ok ? order.value.map((p) => p.id) : []);
+  const master = masterCounts(allOpen, today);
   const date = new Date(`${today}T00:00:00Z`).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" });
 
   return (
@@ -48,20 +52,28 @@ export default async function Home() {
         <span className="when">{date}</span>
         <ViewSwitch current="list" />
       </div>
-      <DoneGrid doneAts={year.ok ? year.value.map((d) => d.done_at) : []} timeZone={zone} today={today} weeks={53} span="the last year" />
+      <DailyCard />
       <AddItem projects={projects} />
       {!open.ok && (
         <p role="alert" className="alert">
           Couldn&apos;t load your items. Try again in a moment.
         </p>
       )}
-      {open.ok && open.value.length > 1 && <SortSwitch sort={sort} />}
-      <ItemGroup title="Overdue" items={groups.overdue} today={today} tone="overdue" />
-      <ItemGroup title="Today" items={groups.today} today={today} empty="Nothing left for today." />
-      <ItemGroup title="Next 7 days" items={groups.week} today={today} />
-      <ItemGroup title="Later" items={groups.later} today={today} />
-      <ItemGroup title="No date" items={groups.undated} today={today} />
-      <ItemGroup title="Done today" items={doneToday} today={today} />
+      <section className="tc-masters" aria-label="By priority">
+        <MasterCardLink target={{ kind: "high" }} label="High priority" counts={master.high} />
+        <MasterCardLink target={{ kind: "rest" }} label="Medium and low" counts={master.rest} />
+      </section>
+      {open.ok && cards.length === 0 && !noProject && <p className="tc-empty">Nothing overdue, nothing due today and nothing undated.</p>}
+      {(cards.length > 0 || noProject) && (
+        <section className="tc-grid" aria-label="Projects">
+          {cards.map((card) => (
+            <ProjectCardLink key={card.id} card={card} />
+          ))}
+          {noProject && <ProjectCardLink card={noProject} />}
+        </section>
+      )}
+      <DoneToday items={doneToday} today={today} />
+      <DoneGrid doneAts={year.ok ? year.value.map((d) => d.done_at) : []} timeZone={zone} today={today} weeks={53} span="the last year" />
     </AppFrame>
   );
 }

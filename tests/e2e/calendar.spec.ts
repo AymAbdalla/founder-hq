@@ -1,52 +1,60 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { localSql, sqlText } from "../support/db";
+import { localSql, sqlRows, sqlText } from "../support/db";
 import { signInNewAccount } from "../support/session";
 
-// Plan slice 28: the calendar at /calendar. Items on their due date in a month and a week
-// view, on a computer and a phone. The address decides what shows.
+// Plan slice 34: the calendar at /calendar. Three days or a week, each day a column of stacked
+// blocks (not placed by time), an Overdue group, and a task moves to another day by drag, by its
+// Move panel and by the keyboard. The address decides what shows. A real touch screen and
+// VoiceOver are manual runs; here the phone is a 390px-wide browser.
 
 // A zone far from UTC, so "today" must come from the browser's time zone, not the server's.
 test.use({ timezoneId: "Pacific/Auckland" });
 
-// March 2031 starts on a Saturday, so its grid runs Mon 24 Feb to Sun 6 Apr (six weeks), and
-// the week of Wed 12 March is Mon 10 to Sun 16.
-const MARCH = "/calendar?view=month&date=2031-03-15";
-const WEEK = "/calendar?view=week&date=2031-03-12";
+// 12 March 2031 is a Wednesday; its week runs Mon 10 to Sun 16.
+const WED = "2031-03-12";
+const THREE = `/calendar?view=3day&date=${WED}`;
+const WEEK = `/calendar?view=week&date=${WED}`;
 
-type Seed = { title: string; date?: string; time?: string; kind?: string; done?: boolean };
+type Seed = { title: string; date?: string; time?: string; kind?: string; done?: boolean; project?: string; priority?: string };
 
-function seed(email: string, rows: Seed[]) {
-  const owner = `(select id from auth.users where email = ${sqlText(email)})`;
-  const values = rows
-    .map(
-      (r) =>
-        `(${owner}, ${sqlText(r.title)}, ${r.date ? sqlText(r.date) : "null"}, ${r.time ? sqlText(r.time) : "null"}, ${sqlText(r.kind ?? "todo")}, ${r.done ? "now()" : "null"})`,
-    )
-    .join(",");
-  localSql(`insert into public.items (account_id, title, due_date, due_time, kind, done_at) values ${values}`);
+const owner = (email: string) => `(select id from auth.users where email = ${sqlText(email)})`;
+
+function seedProjects(email: string, projects: { name: string; color?: string; archived?: boolean }[]) {
+  for (const p of projects) {
+    localSql(`insert into public.projects (account_id, name, status, color) values (${owner(email)}, ${sqlText(p.name)}, ${p.archived ? "'archived'" : "'active'"}, ${p.color ? sqlText(p.color) : "null"})`);
+  }
 }
 
-const SAMPLE: Seed[] = [
-  { title: "Send the invoices", date: "2031-03-12", time: "09:30" },
-  { title: "Plan the offsite", date: "2031-03-12" },
-  { title: "Call the printer", date: "2031-03-12", time: "14:00", kind: "reminder" },
-  { title: "Finished brochure", date: "2031-03-13", done: true },
-  { title: "Renew the old licence", date: "2020-06-10" },
-  { title: "Someday idea", kind: "idea" },
-  { title: "Outside item", date: "2031-02-26" },
-  ...[1, 2, 3, 4, 5].map((n) => ({ title: `Crowd ${n}`, date: "2031-03-20" })),
-];
+function seed(email: string, rows: Seed[]) {
+  for (const r of rows) {
+    const project = r.project ? `(select id from public.projects where account_id = ${owner(email)} and name = ${sqlText(r.project)})` : "null";
+    localSql(`insert into public.items (account_id, project_id, title, due_date, due_time, kind, priority, done_at)
+      values (${owner(email)}, ${project}, ${sqlText(r.title)}, ${r.date ? sqlText(r.date) : "null"}, ${r.time ? sqlText(r.time) : "null"}, ${sqlText(r.kind ?? "todo")}, ${r.priority ? sqlText(r.priority) : "null"}, ${r.done ? "now()" : "null"})`);
+  }
+}
+
+const dueOf = (email: string, title: string) =>
+  sqlRows(`select due_date::text as due_date, due_time::text as due_time from public.items where account_id = ${owner(email)} and title = ${sqlText(title)}`)[0];
 
 const main = (page: Page) => page.getByRole("main");
-const cell = (page: Page, date: string) => page.locator(`td[data-date="${date}"]`);
 const heading = (page: Page, name: string | RegExp) => page.getByRole("heading", { level: 2, name });
+const day = (page: Page, date: string) => page.locator(`section.cal-day[data-date="${date}"]`);
+const days = (page: Page) => page.locator("section.cal-day");
+const blockIn = (page: Page, title: string) => page.locator(".cal-block").filter({ hasText: title });
+const moveSummary = (page: Page, title: string) => page.locator(`summary[aria-label="Move ${title}"]`);
+const status = (page: Page) => page.getByRole("main").getByRole("status");
+const settle = (page: Page) => page.waitForLoadState("networkidle");
 
+// What the browser says today is, in the test's zone (Auckland).
 const browserDate = (page: Page) => page.evaluate(() => new Date().toLocaleDateString("en-CA"));
+const shift = (date: string, n: number) => new Date(Date.parse(`${date}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+const label = (date: string) => new Date(`${date}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 
-async function withSample(page: Page, label: string) {
-  const email = await signInNewAccount(page, label);
-  seed(email, SAMPLE);
-  return email;
+// Visit a page once so the zone cookie is set and the server's "today" matches the browser's.
+async function settledToday(page: Page) {
+  await page.goto("/");
+  await settle(page);
+  return browserDate(page);
 }
 
 async function noSideways(page: Page, width: number, where: string) {
@@ -54,249 +62,532 @@ async function noSideways(page: Page, width: number, where: string) {
   expect(scroll, where).toBeLessThanOrEqual(width);
 }
 
-test("the month shows items on their due date, by time, with marks in words", async ({ page }) => {
-  await withSample(page, "cal-month");
-  await page.goto(MARCH);
-  await expect(page.getByRole("heading", { level: 1, name: "Calendar" })).toBeVisible();
-  await expect(heading(page, "March 2031")).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "View", exact: true }).getByRole("link", { name: "Calendar" })).toHaveAttribute("aria-current", "page");
+const SAMPLE: Seed[] = [
+  { title: "Send the invoices", date: WED, time: "09:30", project: "Pocket Pantry", priority: "high" },
+  { title: "Plan the offsite", date: WED, project: "Crumb & Co.", priority: "low" },
+  { title: "Call the printer", date: WED, time: "14:00", kind: "reminder" },
+  { title: "Finished brochure", date: "2031-03-13", done: true, project: "Pocket Pantry", priority: "medium" },
+  { title: "Someday idea", kind: "idea" },
+  { title: "Next week task", date: "2031-03-17", project: "Crumb & Co." },
+];
 
-  const day = cell(page, "2031-03-12");
-  await expect(day.getByRole("link")).toHaveText(["12", "Send the invoices", "Call the printer", "Plan the offsite"]);
-  await expect(day).toContainText("09:30");
-  await expect(day).toContainText("Reminder");
-  await expect(cell(page, "2031-03-11")).not.toContainText("Send the invoices");
-  await expect(day.getByRole("link", { name: "Send the invoices" })).toHaveAttribute("href", /^\/items\/[0-9a-f-]{36}$/);
+async function withSample(page: Page, label: string) {
+  const email = await signInNewAccount(page, label);
+  seedProjects(email, [
+    { name: "Pocket Pantry", color: "blue" },
+    { name: "Crumb & Co.", color: "orange" },
+  ]);
+  seed(email, SAMPLE);
+  return email;
+}
 
-  const done = cell(page, "2031-03-13");
-  await expect(done).toContainText("Finished brochure");
-  await expect(done).toContainText("Done");
-  await expect(day).not.toContainText("Done");
-
-  // An item with no date is nowhere on the calendar.
-  await expect(main(page)).not.toContainText("Someday idea");
-  // The days of the next and the last month that fill the grid are muted, and still show their items.
-  await expect(cell(page, "2031-02-26")).toContainText("Outside item");
-  await expect(cell(page, "2031-02-26")).toHaveAttribute("data-outside", "true");
-  await expect(day).not.toHaveAttribute("data-outside", "true");
-});
-
-test("an open item that is late is marked Overdue in words", async ({ page }) => {
-  await withSample(page, "cal-overdue");
-  await page.goto("/calendar?view=month&date=2020-06-15");
-  await expect(heading(page, "June 2020")).toBeVisible();
-  await expect(cell(page, "2020-06-10")).toContainText("Renew the old licence");
-  await expect(cell(page, "2020-06-10")).toContainText("Overdue");
-  await page.goto("/calendar?view=week&date=2020-06-10");
-  await expect(heading(page, "Jun 8 – 14, 2020")).toBeVisible();
-  await expect(page.getByRole("region", { name: "Wednesday, June 10, 2020" })).toContainText("Overdue");
-  // Not overdue while it is in the future, and not when done.
+test("there is no month view: the address, the buttons and the page have none", async ({ page }) => {
+  await withSample(page, "cal-nomonth");
   await page.goto(WEEK);
-  await expect(main(page)).not.toContainText("Overdue");
+  await expect(page.locator("table")).toHaveCount(0);
+  await expect(main(page).getByRole("link", { name: /^month$/i })).toHaveCount(0);
+  const toggle = page.getByRole("navigation", { name: "3 days or week" });
+  await expect(toggle.getByRole("link")).toHaveText(["3 days", "Week"]);
+  // The old address falls back to a view that exists, and keeps the date.
+  await page.goto(`/calendar?view=month&date=${WED}`);
+  await expect(page.locator("section.cal-day")).not.toHaveCount(0);
+  await expect(page.locator(`section.cal-day[data-date="${WED}"]`)).toBeVisible();
+  await expect(main(page)).not.toContainText(/month/i);
 });
 
-test("the week lists every item of each day, with no truncation", async ({ page }) => {
+test("3 days shows the date and the two after it; Previous and Next move by 3 days", async ({ page }) => {
+  await withSample(page, "cal-3day");
+  await page.goto(THREE);
+  await expect(page.getByRole("heading", { level: 1, name: "Calendar" })).toBeVisible();
+  await expect(heading(page, "Mar 12 – 14, 2031")).toBeVisible();
+  await expect(days(page)).toHaveCount(3);
+  await expect(days(page).nth(0)).toHaveAttribute("data-date", "2031-03-12");
+  await expect(days(page).nth(2)).toHaveAttribute("data-date", "2031-03-14");
+  await expect(page.getByRole("navigation", { name: "3 days or week" }).getByRole("link", { name: "3 days" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("navigation", { name: "View", exact: true }).getByRole("link", { name: "Calendar" })).toHaveAttribute("aria-current", "page");
+  // Each day is a labelled section with its whole date for a screen reader.
+  await expect(page.getByRole("region", { name: "Wednesday, March 12, 2031" })).toBeVisible();
+
+  const nav = page.getByRole("navigation", { name: "Period" });
+  await nav.getByRole("link", { name: "Next" }).click();
+  await expect(page).toHaveURL(/view=3day&date=2031-03-15/);
+  await expect(heading(page, "Mar 15 – 17, 2031")).toBeVisible();
+  await nav.getByRole("link", { name: "Previous" }).click();
+  await nav.getByRole("link", { name: "Previous" }).click();
+  await expect(heading(page, "Mar 9 – 11, 2031")).toBeVisible();
+  await nav.getByRole("link", { name: "Today" }).click();
+  const today = await browserDate(page);
+  await expect(days(page).first()).toHaveAttribute("data-date", today);
+  await expect(days(page)).toHaveCount(3);
+});
+
+test("the week is Monday to Sunday around the date; Previous and Next move by 7 days", async ({ page }) => {
   await withSample(page, "cal-week");
   await page.goto(WEEK);
   await expect(heading(page, "Mar 10 – 16, 2031")).toBeVisible();
-  const view = page.getByRole("navigation", { name: "Month or week" });
-  await expect(view.getByRole("link", { name: "Week" })).toHaveAttribute("aria-current", "page");
-  await expect(view.getByRole("link", { name: "Month" })).not.toHaveAttribute("aria-current", /.*/);
-
-  const wed = page.getByRole("region", { name: "Wednesday, March 12, 2031" });
-  await expect(wed.getByRole("listitem")).toHaveCount(3);
-  await expect(wed.getByRole("listitem").nth(0)).toContainText("09:30");
-  await expect(wed.getByRole("listitem").nth(0)).toContainText("Send the invoices");
-  await expect(wed.getByRole("listitem").nth(1)).toContainText("Reminder");
-  await expect(wed.getByRole("listitem").nth(2)).toContainText("Plan the offsite");
-  await expect(page.getByRole("region", { name: "Thursday, March 13, 2031" })).toContainText("Done");
-  await expect(page.getByRole("region", { name: "Monday, March 10, 2031" })).toContainText("Nothing due");
-  await expect(main(page)).not.toContainText("Someday idea");
-  await expect(main(page)).not.toContainText("Crowd");
-});
-
-test("Previous, Next and Today are links that move the period and change the heading", async ({ page }) => {
-  await withSample(page, "cal-nav");
-  await page.goto(MARCH);
+  await expect(days(page)).toHaveCount(7);
+  await expect(days(page).first()).toHaveAttribute("data-date", "2031-03-10");
+  await expect(days(page).last()).toHaveAttribute("data-date", "2031-03-16");
   const nav = page.getByRole("navigation", { name: "Period" });
-  await nav.getByRole("link", { name: "Previous" }).click();
-  await expect(page).toHaveURL(/view=month&date=2031-02-15/);
-  await expect(heading(page, "February 2031")).toBeVisible();
-  await nav.getByRole("link", { name: "Next" }).click();
-  await nav.getByRole("link", { name: "Next" }).click();
-  await expect(heading(page, "April 2031")).toBeVisible();
-
-  await page.goto(WEEK);
   await nav.getByRole("link", { name: "Next" }).click();
   await expect(heading(page, "Mar 17 – 23, 2031")).toBeVisible();
+  await expect(day(page, "2031-03-17")).toContainText("Next week task");
   await nav.getByRole("link", { name: "Previous" }).click();
   await nav.getByRole("link", { name: "Previous" }).click();
   await expect(heading(page, "Mar 3 – 9, 2031")).toBeVisible();
-
-  // Switching between Month and Week keeps the date.
-  const view = page.getByRole("navigation", { name: "Month or week" });
-  await view.getByRole("link", { name: "Month" }).click();
-  await expect(heading(page, "March 2031")).toBeVisible();
-
+  // A Sunday belongs to the week that ends on it.
+  await page.goto("/calendar?view=week&date=2031-03-16");
+  await expect(days(page).first()).toHaveAttribute("data-date", "2031-03-10");
+  // Switching keeps the date.
+  await page.getByRole("navigation", { name: "3 days or week" }).getByRole("link", { name: "3 days" }).click();
+  await expect(days(page).first()).toHaveAttribute("data-date", "2031-03-16");
   // Today goes back to the browser's own today, in the browser's own zone.
-  await nav.getByRole("link", { name: "Today" }).click();
-  const today = await browserDate(page);
-  const month = new Date(`${today}T12:00:00Z`).toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
-  await expect(heading(page, month)).toBeVisible();
+  await page.getByRole("navigation", { name: "Period" }).getByRole("link", { name: "Today" }).click();
+  await expect(days(page).first()).toHaveAttribute("data-date", await browserDate(page));
 });
 
-test("a day with more than three items shows +N more, which opens that week", async ({ page }) => {
-  await withSample(page, "cal-more");
-  await page.goto(MARCH);
-  const day = cell(page, "2031-03-20");
-  await expect(day.getByRole("link", { name: /^Crowd/ })).toHaveCount(3);
-  await day.getByRole("link", { name: "+2 more" }).click();
-  await expect(page).toHaveURL(/view=week&date=2031-03-20/);
-  await expect(heading(page, "Mar 17 – 23, 2031")).toBeVisible();
-  await expect(page.getByRole("region", { name: "Thursday, March 20, 2031" }).getByRole("listitem")).toHaveCount(5);
+test("a bad view or date in the address falls back to a real view and today", async ({ page }) => {
+  await signInNewAccount(page, "cal-fallback");
+  const today = await settledToday(page);
+  for (const bad of ["?view=year&date=2031-02-30", "?view=&date=soon", "?date=2031-13-01&view=%3Cscript%3E", "?view=month", "?view=month&date=garbage"]) {
+    await page.goto(`/calendar${bad}`);
+    await expect(days(page).first(), bad).toBeVisible();
+    // The week of today (a computer-size window with nothing remembered), with today inside it.
+    await expect(page.locator('section.cal-day[aria-current="date"]'), bad).toHaveAttribute("data-date", today);
+  }
+  // A good date with a bad view keeps the date; a good view with a bad date keeps the view.
+  await page.goto("/calendar?view=nope&date=2031-03-15");
+  await expect(days(page).filter({ has: page.locator(`[id="cal-day-2031-03-15"]`) })).toHaveCount(1);
+  await page.goto("/calendar?view=3day&date=2031-02-30");
+  await expect(days(page)).toHaveCount(3);
+  await expect(days(page).first()).toHaveAttribute("data-date", today);
+  // Dates far outside the supported years are held inside them.
+  await page.goto("/calendar?view=3day&date=9999-12-31");
+  await expect(days(page).first()).toHaveAttribute("data-date", "2100-12-31");
 });
 
-test("today is decided by the browser's time zone and its cell is marked", async ({ page }) => {
-  await signInNewAccount(page, "cal-today");
-  await page.goto("/");
-  await page.waitForLoadState("networkidle");
-  const today = await browserDate(page);
+test("a phone opens on 3 days and a computer on a week, with nothing remembered", async ({ browser }) => {
+  for (const [size, expected] of [[{ width: 390, height: 844 }, 3], [{ width: 1440, height: 900 }, 7]] as const) {
+    const context = await browser.newContext({ viewport: size, timezoneId: "Pacific/Auckland" });
+    const page = await context.newPage();
+    await signInNewAccount(page, `cal-default-${size.width}`);
+    // A fresh device: the screen-size cookie is the only thing set, by the page itself.
+    await page.goto("/calendar");
+    await expect(days(page)).toHaveCount(expected);
+    const cookies = await context.cookies();
+    expect(cookies.find((c) => c.name === "hq-narrow")?.value).toBe(expected === 3 ? "1" : "0");
+    expect(cookies.find((c) => c.name === "hq-cal-view")).toBeUndefined();
+    await context.close();
+  }
+});
+
+test("the chosen view is remembered after a reload and on a later visit", async ({ page }) => {
+  await withSample(page, "cal-remember");
+  await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/calendar");
-  const marked = page.locator('[aria-current="date"]');
-  await expect(marked).toHaveCount(1);
-  await expect(marked).toHaveAttribute("data-date", today);
-  await expect(marked).toHaveAttribute("data-today", "true");
-  await expect(marked).toContainText("Today");
+  await expect(days(page)).toHaveCount(7);
+  const toggle = page.getByRole("navigation", { name: "3 days or week" });
+  await toggle.getByRole("link", { name: "3 days" }).click();
+  await expect(days(page)).toHaveCount(3);
+  expect((await page.context().cookies()).find((c) => c.name === "hq-cal-view")?.value).toBe("3day");
+  // No view in the address: the remembered one wins over the screen size.
+  await page.goto("/calendar");
+  await expect(days(page)).toHaveCount(3);
+  await page.reload();
+  await expect(days(page)).toHaveCount(3);
+  await page.goto("/board");
+  await page.goto("/calendar?date=2031-03-12");
+  await expect(days(page)).toHaveCount(3);
+  // An explicit view in the address wins over the cookie.
   await page.goto("/calendar?view=week");
-  await expect(page.locator('[aria-current="date"]')).toHaveCount(1);
-  await expect(page.locator('[aria-current="date"]')).toHaveAttribute("data-date", today);
+  await expect(days(page)).toHaveCount(7);
+  await toggle.getByRole("link", { name: "Week" }).click();
+  await page.goto("/calendar");
+  await expect(days(page)).toHaveCount(7);
+  // Only the exact cookie values count: junk is ignored and the screen decides again.
+  await page.context().addCookies([{ name: "hq-cal-view", value: "month", url: "http://localhost:3102" }]);
+  await page.goto("/calendar");
+  await expect(days(page)).toHaveCount(7);
+  await page.setViewportSize({ width: 390, height: 844 });
+  // The page notes the new width in its cookie; the next visit then opens on 3 days.
+  await expect.poll(async () => (await page.context().cookies()).find((c) => c.name === "hq-narrow")?.value).toBe("1");
+  await page.goto("/calendar");
+  await expect(days(page)).toHaveCount(3);
+});
+
+test("a block shows its project, priority in words, time, Done and Reminder; empty days say so", async ({ page }) => {
+  await withSample(page, "cal-blocks");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(WEEK);
+  const wed = day(page, WED);
+  await expect(wed.locator(".cal-block")).toHaveCount(3);
+  // Timed blocks first, by time; then the rest in list order.
+  await expect(wed.locator(".cal-title")).toHaveText(["Send the invoices", "Call the printer", "Plan the offsite"]);
+  const invoices = blockIn(page, "Send the invoices");
+  await expect(invoices).toContainText("Pocket Pantry");
+  await expect(invoices).toContainText("High");
+  await expect(invoices).toContainText("09:30");
+  await expect(invoices).toHaveAttribute("data-pc", "blue");
+  await expect(invoices.locator(".cal-shape")).toHaveAttribute("aria-hidden", "true");
+  await expect(blockIn(page, "Plan the offsite")).toContainText("Low");
+  await expect(blockIn(page, "Plan the offsite")).toHaveAttribute("data-pc", "orange");
+  // No project: said in words, no colour bar colour; no priority: no mark at all.
+  const printer = blockIn(page, "Call the printer");
+  await expect(printer).toContainText("No project");
+  await expect(printer).toContainText("Reminder");
+  await expect(printer).toContainText("14:00");
+  await expect(printer.locator(".cal-prio")).toHaveCount(0);
+  await expect(printer).not.toHaveAttribute("data-pc", /.+/);
+  // The project's colour is on the bar, and two projects differ.
+  const bar = (title: string) => blockIn(page, title).locator(".cal-stripe").evaluate((el) => getComputedStyle(el).backgroundColor);
+  expect(await bar("Send the invoices")).not.toBe(await bar("Plan the offsite"));
+  // The three priorities are three different shapes.
+  const shapes = new Set<string>();
+  for (const title of ["Send the invoices", "Plan the offsite", "Finished brochure"]) {
+    shapes.add(await blockIn(page, title).locator(".cal-shape").evaluate((el) => getComputedStyle(el).clipPath + getComputedStyle(el).borderTopStyle));
+  }
+  expect(shapes.size).toBe(3);
+  // Done is a word; a done item is never called Overdue.
+  const done = blockIn(page, "Finished brochure");
+  await expect(done).toContainText("Done");
+  await expect(done).toContainText("Medium");
+  await expect(main(page)).not.toContainText("Overdue");
+  await expect(invoices).not.toContainText("Done");
+  await expect(day(page, "2031-03-11")).toContainText("Nothing due");
+  await expect(main(page)).not.toContainText("Someday idea");
+  await expect(main(page)).not.toContainText("Next week task");
+});
+
+test("tapping a block's title opens the task", async ({ page }) => {
+  await withSample(page, "cal-open");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(THREE);
+  const link = page.getByRole("link", { name: "Plan the offsite", exact: true });
+  await expect(link).toHaveAttribute("href", /^\/items\/[0-9a-f-]{36}$/);
+  await link.click();
+  await expect(page).toHaveURL(/\/items\/[0-9a-f-]{36}$/);
+  await expect(page.getByRole("heading", { name: "Plan the offsite" })).toBeVisible();
 });
 
 test("an empty period says so in words", async ({ page }) => {
   await signInNewAccount(page, "cal-empty");
-  await page.goto("/calendar?view=month&date=2031-03-15");
-  await expect(main(page)).toContainText("Nothing due this month. Items show here on their due date.");
-  await page.goto("/calendar?view=week&date=2031-03-15");
-  await expect(main(page)).toContainText("Nothing due this week. Items show here on their due date.");
+  await page.goto(THREE);
+  await expect(main(page)).toContainText("Nothing due in these 3 days.");
+  await expect(day(page, WED)).toContainText("Nothing due");
+  await page.goto(WEEK);
+  await expect(main(page)).toContainText("Nothing due in this week.");
 });
 
 test("items of an archived project stay off the calendar", async ({ page }) => {
   const email = await signInNewAccount(page, "cal-archived");
-  const owner = `(select id from auth.users where email = ${sqlText(email)})`;
-  localSql(`with p as (insert into public.projects (account_id, name, status) values (${owner}, 'Shelved', 'archived') returning id)
-    insert into public.items (account_id, project_id, title, due_date) select ${owner}, id, 'Hidden away', '2031-03-12' from p`);
-  localSql(`insert into public.items (account_id, title, due_date) values (${owner}, 'Visible one', '2031-03-12')`);
-  await page.goto(MARCH);
-  await expect(cell(page, "2031-03-12")).toContainText("Visible one");
-  await expect(main(page)).not.toContainText("Hidden away");
-});
-
-test("a bad view or date in the address falls back to the month of today", async ({ page }) => {
-  await signInNewAccount(page, "cal-fallback");
-  await page.goto("/");
-  await page.waitForLoadState("networkidle");
-  const today = await browserDate(page);
-  const month = new Date(`${today}T12:00:00Z`).toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
-  for (const bad of ["?view=year&date=2031-02-30", "?view=&date=soon", "?date=2031-13-01&view=%3Cscript%3E", "?view=week&view=month&date="]) {
-    await page.goto(`/calendar${bad}`);
-    if (bad.startsWith("?view=week")) {
-      await expect(page.getByRole("navigation", { name: "Month or week" }).getByRole("link", { name: "Week" })).toHaveAttribute("aria-current", "page");
-      continue;
-    }
-    await expect(heading(page, month), bad).toBeVisible();
-    await expect(page.getByRole("table", { name: month })).toBeVisible();
-  }
-  // A good date with a bad view keeps the date; a bad date with a good view keeps the view.
-  await page.goto("/calendar?view=nope&date=2031-03-15");
-  await expect(heading(page, "March 2031")).toBeVisible();
-  await page.goto("/calendar?view=week&date=2031-02-30");
-  await expect(page.getByRole("navigation", { name: "Month or week" }).getByRole("link", { name: "Week" })).toHaveAttribute("aria-current", "page");
-  // Dates far outside the supported years are held inside them.
-  await page.goto("/calendar?view=month&date=9999-12-31");
-  await expect(heading(page, "December 2100")).toBeVisible();
-});
-
-test("the month is a table a screen reader can navigate", async ({ page }) => {
-  await withSample(page, "cal-table");
-  await page.goto(MARCH);
-  const table = page.getByRole("table", { name: "March 2031" });
-  await expect(table.getByRole("columnheader")).toHaveText(["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]);
-  await expect(table.getByRole("columnheader").first()).toHaveAttribute("abbr", "Monday");
-  await expect(table.getByRole("row")).toHaveCount(7); // header + six weeks
-  await expect(table.getByRole("cell")).toHaveCount(42);
-  // Every day cell is named with its whole date.
-  await expect(table.getByRole("cell", { name: /^Wednesday, March 12, 2031/ })).toBeVisible();
-  await expect(table.getByRole("cell", { name: /^Sunday, April 6, 2031/ })).toBeVisible();
-  await expect(table.getByRole("cell", { name: /^Wednesday, March 12, 2031/ })).toContainText("Send the invoices");
-});
-
-test("phone: the month is a compact grid with counts, and a chosen day lists its items below", async ({ page }) => {
-  await withSample(page, "cal-phone-month");
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto(MARCH);
-  const table = page.getByRole("table", { name: "March 2031" });
-  await expect(table).toBeVisible();
-  // Titles are not in the grid on a phone: each day is a link that says how many items it holds.
-  await expect(table.getByText("Send the invoices")).toBeHidden();
-  const wed = table.getByRole("link", { name: "Wednesday, March 12, 2031, 3 items" });
-  await expect(wed).toBeVisible();
-  await expect(table.getByRole("link", { name: "Friday, March 14, 2031, no items" })).toBeVisible();
-  await expect(table.getByRole("link", { name: "Thursday, March 13, 2031, 1 item" })).toBeVisible();
-  await noSideways(page, 390, "month grid at 390");
-
-  // Before a choice the day in the address is selected.
-  const list = page.getByRole("region", { name: "Saturday, March 15, 2031" });
-  await expect(list).toContainText("Nothing due");
-  await wed.click();
-  await expect(page).toHaveURL(/view=month&date=2031-03-12/);
-  const chosen = page.getByRole("region", { name: "Wednesday, March 12, 2031" });
-  await expect(chosen.getByRole("heading", { level: 3, name: "Wednesday, March 12, 2031" })).toBeVisible();
-  await expect(chosen.getByRole("link")).toHaveText(["Send the invoices", "Call the printer", "Plan the offsite"]);
-  await expect(chosen.getByRole("link", { name: "Send the invoices" })).toBeVisible();
-  await expect(table.getByRole("link", { name: /Wednesday, March 12, 2031/ })).toHaveAttribute("aria-current", "true");
-  await noSideways(page, 390, "month list at 390");
-});
-
-test("phone: the week is a list with a section for each day", async ({ page }) => {
-  await withSample(page, "cal-phone-week");
-  await page.setViewportSize({ width: 390, height: 844 });
+  seedProjects(email, [{ name: "Shelved", color: "slate", archived: true }]);
+  seed(email, [{ title: "Hidden away", date: WED, project: "Shelved" }, { title: "Hidden and late", date: "2020-01-01", project: "Shelved" }, { title: "Visible one", date: WED }]);
   await page.goto(WEEK);
-  await expect(main(page).getByRole("heading", { level: 3 })).toHaveCount(7);
-  await expect(page.getByRole("region", { name: "Wednesday, March 12, 2031" }).getByRole("listitem")).toHaveCount(3);
-  await expect(page.getByRole("region", { name: "Tuesday, March 11, 2031" })).toContainText("Nothing due");
-  await expect(page.getByRole("link", { name: "Send the invoices" })).toBeVisible();
-  await noSideways(page, 390, "week at 390");
+  await expect(day(page, WED)).toContainText("Visible one");
+  await expect(main(page)).not.toContainText("Hidden");
 });
 
-test("no sideways scrolling at 390 and 320, in either view, light and dark", async ({ page }) => {
-  await withSample(page, "cal-width");
-  for (const width of [390, 320]) {
-    await page.setViewportSize({ width, height: 800 });
+test("the day that is today is marked, decided by the browser's time zone", async ({ page }) => {
+  await signInNewAccount(page, "cal-today");
+  const today = await settledToday(page);
+  for (const view of ["week", "3day"]) {
+    await page.goto(`/calendar?view=${view}`);
+    const marked = page.locator('[aria-current="date"]');
+    await expect(marked).toHaveCount(1);
+    await expect(marked).toHaveAttribute("data-date", today);
+    await expect(marked).toContainText("Today");
+  }
+});
+
+test("Overdue: each open late task sits once in the group, not under its old day; done late tasks stay under their day", async ({ page }) => {
+  const email = await signInNewAccount(page, "cal-overdue");
+  const today = await settledToday(page);
+  seedProjects(email, [{ name: "Pocket Pantry", color: "teal" }]);
+  const yesterday = shift(today, -1);
+  const old = shift(today, -20);
+  seed(email, [
+    { title: "Late and open", date: yesterday, project: "Pocket Pantry" },
+    { title: "Late and done", date: yesterday, done: true },
+    { title: "Long overdue", date: old },
+    { title: "Due today", date: today },
+  ]);
+  await page.goto(`/calendar?view=3day&date=${shift(today, -2)}`);
+  const group = page.getByRole("region", { name: "Overdue", exact: true });
+  await expect(group).toBeVisible();
+  await expect(group.locator("> details > summary")).toContainText("Overdue");
+  await expect(group.locator("> details > summary .cal-count")).toContainText("2");
+  await expect(group.locator(".cal-block")).toHaveCount(2);
+  await expect(group.locator(".cal-title")).toHaveText(["Long overdue", "Late and open"]);
+  await expect(group).toContainText(`Due ${label(old)}`);
+  await expect(group).toContainText(`Due ${label(yesterday)}`);
+  await expect(group).not.toContainText("Late and done");
+  // Once: nowhere else on the page.
+  await expect(page.locator(".cal-block").filter({ hasText: "Late and open" })).toHaveCount(1);
+  await expect(day(page, yesterday)).not.toContainText("Late and open");
+  // A done late task stays under the day it was due, with no Overdue word.
+  const done = day(page, yesterday).locator(".cal-block").filter({ hasText: "Late and done" });
+  await expect(done).toContainText("Done");
+  await expect(done).not.toContainText("Overdue");
+  await expect(done).not.toContainText("Due ");
+  await expect(day(page, today)).toContainText("Due today");
+  // Whatever period is shown, the group is there, and in either view.
+  for (const path of [`/calendar?view=week&date=2031-03-12`, `/calendar?view=3day&date=2031-03-12`]) {
+    await page.goto(path);
+    await expect(page.getByRole("region", { name: "Overdue", exact: true }).locator(".cal-block")).toHaveCount(2);
+  }
+});
+
+test("Overdue is open with 5 or fewer and closed, with its count, with more", async ({ page }) => {
+  const email = await signInNewAccount(page, "cal-overdue-many");
+  const today = await settledToday(page);
+  seed(email, Array.from({ length: 5 }, (_, i) => ({ title: `Late ${i + 1}`, date: shift(today, -(i + 1)) })));
+  await page.goto(THREE);
+  const group = page.getByRole("region", { name: "Overdue", exact: true });
+  await expect(group.locator("> details")).toHaveAttribute("open", "");
+  await expect(group.locator(".cal-block").first()).toBeVisible();
+  seed(email, [{ title: "Late 6", date: shift(today, -6) }]);
+  await page.goto(THREE);
+  await expect(group.locator("> details")).not.toHaveAttribute("open", /.*/);
+  await expect(group.locator("> details > summary")).toContainText("Overdue");
+  await expect(group.locator("> details > summary .cal-count")).toContainText("6");
+  await expect(group.locator(".cal-block").first()).toBeHidden();
+  await group.locator("> details > summary").click();
+  await expect(group.locator(".cal-block")).toHaveCount(6);
+});
+
+test("drag: a block dropped on another day moves it, announced, saved, with its time kept", async ({ page }) => {
+  const email = await withSample(page, "cal-drag");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(WEEK);
+  await settle(page);
+  const source = blockIn(page, "Send the invoices");
+  const target = day(page, "2031-03-14");
+  await source.hover();
+  await page.mouse.down();
+  await target.hover();
+  await target.hover({ position: { x: 40, y: 120 } });
+  await expect(target).toHaveAttribute("data-over", "true");
+  await page.mouse.up();
+  await expect(target.locator(".cal-block").filter({ hasText: "Send the invoices" })).toBeVisible();
+  await expect(day(page, WED).locator(".cal-block").filter({ hasText: "Send the invoices" })).toHaveCount(0);
+  await expect(status(page)).toHaveText("Moved Send the invoices to Friday, March 14");
+  await expect.poll(() => dueOf(email, "Send the invoices")).toEqual({ due_date: "2031-03-14", due_time: "09:30:00" });
+  await page.reload();
+  await expect(day(page, "2031-03-14").locator(".cal-block").filter({ hasText: "Send the invoices" })).toBeVisible();
+  await expect(blockIn(page, "Send the invoices")).toContainText("09:30");
+});
+
+test("drag: an overdue block dropped on a day leaves the Overdue group", async ({ page }) => {
+  const email = await signInNewAccount(page, "cal-drag-late");
+  const today = await settledToday(page);
+  seed(email, [{ title: "Slipped task", date: shift(today, -3) }]);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/calendar?view=week");
+  await settle(page);
+  const group = page.getByRole("region", { name: "Overdue", exact: true });
+  const source = group.locator(".cal-block").filter({ hasText: "Slipped task" });
+  const target = day(page, today);
+  await source.hover();
+  await page.mouse.down();
+  await target.hover();
+  await target.hover({ position: { x: 40, y: 120 } });
+  await page.mouse.up();
+  await expect(target.locator(".cal-block").filter({ hasText: "Slipped task" })).toBeVisible();
+  await expect(group).toHaveCount(0);
+  await expect.poll(() => dueOf(email, "Slipped task")?.due_date).toBe(today);
+});
+
+test("phone: the Move panel has Day before, Day after, a button per day and a date field, with touch-sized targets", async ({ page }) => {
+  const email = await withSample(page, "cal-panel");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(THREE);
+  await settle(page);
+  const summary = moveSummary(page, "Send the invoices");
+  const box = await summary.boundingBox();
+  expect(box!.height).toBeGreaterThanOrEqual(40);
+  expect(box!.width).toBeGreaterThanOrEqual(40);
+  await summary.click();
+  const panel = page.getByRole("group", { name: "Move Send the invoices to" });
+  await expect(panel).toBeVisible();
+  await expect(panel.getByRole("button")).toHaveText(["Day before", "Day after", "Thu, Mar 13", "Fri, Mar 14", "Move"]);
+  await expect(panel.getByLabel("Another day")).toBeVisible();
+  for (const button of await panel.getByRole("button").all()) {
+    const b = await button.boundingBox();
+    expect(b!.height, (await button.textContent()) ?? "").toBeGreaterThanOrEqual(40);
+    expect(b!.width).toBeGreaterThanOrEqual(40);
+  }
+  const field = await panel.getByLabel("Another day").boundingBox();
+  expect(field!.height).toBeGreaterThanOrEqual(40);
+  await noSideways(page, 390, "open panel at 390");
+
+  await panel.getByRole("button", { name: "Day after" }).click();
+  await expect(status(page)).toHaveText("Moved Send the invoices to Thursday, March 13");
+  await expect(day(page, "2031-03-13").locator(".cal-block").filter({ hasText: "Send the invoices" })).toBeVisible();
+  await expect.poll(() => dueOf(email, "Send the invoices")).toEqual({ due_date: "2031-03-13", due_time: "09:30:00" });
+
+  // A day button, then the date field for a day that is not on screen.
+  await moveSummary(page, "Send the invoices").click();
+  await page.getByRole("group", { name: "Move Send the invoices to" }).getByRole("button", { name: "Fri, Mar 14" }).click();
+  await expect(status(page)).toHaveText("Moved Send the invoices to Friday, March 14");
+  await moveSummary(page, "Send the invoices").click();
+  const again = page.getByRole("group", { name: "Move Send the invoices to" });
+  await again.getByLabel("Another day").fill("2031-04-02");
+  await again.getByRole("button", { name: "Move", exact: true }).click();
+  await expect(status(page)).toHaveText("Moved Send the invoices to Wednesday, April 2. It is outside the days shown.");
+  await expect(blockIn(page, "Send the invoices")).toHaveCount(0);
+  await expect.poll(() => dueOf(email, "Send the invoices")).toEqual({ due_date: "2031-04-02", due_time: "09:30:00" });
+  await page.reload();
+  await expect(main(page)).not.toContainText("Send the invoices");
+  await page.goto("/calendar?view=3day&date=2031-04-02");
+  await expect(day(page, "2031-04-02").locator(".cal-block").filter({ hasText: "Send the invoices" })).toContainText("09:30");
+});
+
+test("the Move panel works before the page's own code has loaded", async ({ page }) => {
+  const email = await withSample(page, "cal-prehydrate");
+  // Keep the page's scripts from loading, so the panel stays plain forms the server sent.
+  await page.route("**/_next/static/chunks/**", (route) => route.abort());
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(THREE);
+  await moveSummary(page, "Send the invoices").click();
+  await page.getByRole("group", { name: "Move Send the invoices to" }).getByRole("button", { name: "Day after" }).click();
+  await expect(day(page, "2031-03-13").locator(".cal-block").filter({ hasText: "Send the invoices" })).toBeVisible();
+  await expect.poll(() => dueOf(email, "Send the invoices")).toEqual({ due_date: "2031-03-13", due_time: "09:30:00" });
+  // The date field is a plain form too.
+  await moveSummary(page, "Send the invoices").click();
+  const panel = page.getByRole("group", { name: "Move Send the invoices to" });
+  await panel.getByLabel("Another day").fill("2031-03-14");
+  await panel.getByRole("button", { name: "Move", exact: true }).click();
+  await expect(day(page, "2031-03-14").locator(".cal-block").filter({ hasText: "Send the invoices" })).toBeVisible();
+  await expect.poll(() => dueOf(email, "Send the invoices")).toEqual({ due_date: "2031-03-14", due_time: "09:30:00" });
+});
+
+test("keyboard: arrow keys move a task a day, focus stays on it, and the panel works with Tab, Enter and Escape", async ({ page }) => {
+  const email = await withSample(page, "cal-keys");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(WEEK);
+  await settle(page);
+  await expect(page.locator(".cal-help")).toContainText("arrow key");
+
+  const inDay = (date: string) => day(page, date).locator(".cal-block").filter({ hasText: "Plan the offsite" });
+  await page.getByRole("link", { name: "Plan the offsite", exact: true }).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(inDay("2031-03-13")).toBeFocused();
+  await expect(status(page)).toHaveText("Moved Plan the offsite to Thursday, March 13");
+  await page.keyboard.press("ArrowRight");
+  await expect(inDay("2031-03-14")).toBeFocused();
+  await page.keyboard.press("ArrowLeft");
+  await expect(inDay("2031-03-13")).toBeFocused();
+  await page.keyboard.press("ArrowLeft");
+  await expect(inDay(WED)).toBeFocused();
+  await expect(status(page)).toHaveText("Moved Plan the offsite to Wednesday, March 12");
+  await expect.poll(() => dueOf(email, "Plan the offsite")?.due_date).toBe(WED);
+  await page.keyboard.press("ArrowRight");
+  await expect(inDay("2031-03-13")).toBeFocused();
+  await expect.poll(() => dueOf(email, "Plan the offsite")?.due_date).toBe("2031-03-13");
+  await page.reload();
+  await expect(inDay("2031-03-13")).toBeVisible();
+
+  // The Move panel: Enter opens it, Tab walks its buttons, Escape closes it and returns to Move.
+  const summary = moveSummary(page, "Plan the offsite");
+  await summary.focus();
+  await page.keyboard.press("Enter");
+  const panel = page.getByRole("group", { name: "Move Plan the offsite to" });
+  await expect(panel).toBeVisible();
+  await page.keyboard.press("Tab");
+  await expect(panel.getByRole("button", { name: "Day before" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(panel).toBeHidden();
+  await expect(summary).toBeFocused();
+  // Enter on a panel button moves the task; arrows inside the date field do not.
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  await expect(panel.getByRole("button", { name: "Day after" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(day(page, "2031-03-14").locator(".cal-block").filter({ hasText: "Plan the offsite" })).toBeFocused();
+  await moveSummary(page, "Plan the offsite").focus();
+  await page.keyboard.press("Enter");
+  await panel.getByLabel("Another day").focus();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowLeft");
+  await expect.poll(() => dueOf(email, "Plan the offsite")?.due_date).toBe("2031-03-14");
+});
+
+test("a move that can't be saved goes back, with an alert in words", async ({ page, context }) => {
+  await withSample(page, "cal-offline");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(THREE);
+  await settle(page);
+  await moveSummary(page, "Send the invoices").click();
+  await context.setOffline(true);
+  await page.getByRole("group", { name: "Move Send the invoices to" }).getByRole("button", { name: "Day after" }).click();
+  const alert = page.getByRole("alert").filter({ hasText: "Not saved" });
+  await expect(alert).toContainText("Send the invoices");
+  await expect(alert).toContainText("Wednesday, March 12, 2031");
+  await expect(day(page, WED).locator(".cal-block").filter({ hasText: "Send the invoices" })).toBeVisible();
+  await context.setOffline(false);
+});
+
+test("a second account never sees or moves the first one's tasks", async ({ page, browser }) => {
+  const email = await withSample(page, "cal-iso-a");
+  await page.goto(THREE);
+  await expect(blockIn(page, "Send the invoices")).toBeVisible();
+  const id = sqlRows(`select id from public.items where account_id = ${owner(email)} and title = 'Send the invoices'`)[0].id as string;
+
+  const ctx = await browser.newContext({ timezoneId: "Pacific/Auckland" });
+  const other = await ctx.newPage();
+  await signInNewAccount(other, "cal-iso-b");
+  await other.goto(THREE);
+  await expect(days(other)).toHaveCount(3);
+  await expect(main(other)).not.toContainText("Send the invoices");
+  await expect(main(other)).toContainText("Nothing due in these 3 days.");
+  // B cannot open A's task page either, so there is no block of A's to move.
+  await other.goto(`/items/${id}`);
+  await expect(other.locator("body")).not.toContainText("Send the invoices");
+  await ctx.close();
+  expect(dueOf(email, "Send the invoices")).toEqual({ due_date: WED, due_time: "09:30:00" });
+});
+
+test("no sideways scrolling at 390, 320 and 1440, in either view, light and dark, with long text", async ({ page }) => {
+  const email = await signInNewAccount(page, "cal-width");
+  seedProjects(email, [{ name: "A project with a very long name that must wrap inside its block", color: "violet" }]);
+  seed(email, [
+    { title: "W".repeat(150), date: WED, project: "A project with a very long name that must wrap inside its block", priority: "high", time: "08:00", kind: "reminder" },
+    { title: "A long title with several ordinary words that should wrap inside the narrow day column nicely", date: WED, priority: "medium", done: true },
+    { title: "Late with a long long title that goes on and on and on", date: "2020-02-02" },
+    ...Array.from({ length: 6 }, (_, i) => ({ title: `Crowd ${i + 1}`, date: "2031-03-13" })),
+  ]);
+  for (const width of [390, 320, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
     for (const theme of ["light", "dark"]) {
-      await page.context().addCookies([{ name: "hq-theme", value: theme, url: "http://localhost:3100" }]);
-      for (const path of [MARCH, WEEK, "/calendar?view=month&date=2031-03-20", "/calendar?view=month&date=2031-03-12"]) {
+      await page.context().addCookies([{ name: "hq-theme", value: theme, url: "http://localhost:3102" }]);
+      for (const path of [THREE, WEEK]) {
         await page.goto(path);
+        await settle(page);
         await noSideways(page, width, `${theme} ${width} ${path}`);
+        await moveSummary(page, "W".repeat(150)).click();
+        await noSideways(page, width, `${theme} ${width} ${path} with the panel open`);
       }
     }
   }
 });
 
-test("computer: nothing scrolls sideways at 1440 and the grid fills the width", async ({ page }) => {
-  await withSample(page, "cal-wide");
+test("computer: the days sit side by side in equal columns, and on a phone they stack", async ({ page }) => {
+  await withSample(page, "cal-layout");
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto(MARCH);
-  await noSideways(page, 1440, "month at 1440");
-  const table = page.getByRole("table", { name: "March 2031" });
-  await expect(table.getByText("Send the invoices")).toBeVisible();
-  // Seven equal columns.
-  const widths = await table.getByRole("columnheader").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().width)));
-  expect(Math.max(...widths) - Math.min(...widths)).toBeLessThanOrEqual(2);
+  for (const [path, count] of [[THREE, 3], [WEEK, 7]] as const) {
+    await page.goto(path);
+    await expect(days(page)).toHaveCount(count);
+    await expect(days(page).last()).toBeVisible();
+    const boxes = await days(page).evaluateAll((els) => els.map((e) => e.getBoundingClientRect()));
+    expect(new Set(boxes.map((b) => Math.round(b.y))).size, "one row").toBe(1);
+    expect(Math.max(...boxes.map((b) => b.width)) - Math.min(...boxes.map((b) => b.width))).toBeLessThanOrEqual(2);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(WEEK);
-  await noSideways(page, 1440, "week at 1440");
-  const left = await page.getByRole("region", { name: "Monday, March 10, 2031" }).boundingBox();
-  const right = await page.getByRole("region", { name: "Sunday, March 16, 2031" }).boundingBox();
-  expect(right!.y, "the seven days sit side by side").toBeCloseTo(left!.y, 0);
+  await expect(days(page).last()).toBeVisible();
+  const boxes = await days(page).evaluateAll((els) => els.map((e) => e.getBoundingClientRect().y));
+  for (let i = 1; i < boxes.length; i++) expect(boxes[i]).toBeGreaterThan(boxes[i - 1]);
 });
 
 // Contrast between a text colour and the colour behind it, as WCAG measures it.
@@ -322,43 +613,53 @@ async function contrast(el: Locator): Promise<number> {
 }
 
 test("light and dark are both readable, and the screen follows the chosen theme", async ({ page }) => {
-  await withSample(page, "cal-theme");
+  const email = await withSample(page, "cal-theme");
+  seed(email, [{ title: "Old business", date: "2020-06-10" }]);
   await page.setViewportSize({ width: 1440, height: 900 });
   const grounds: string[] = [];
   for (const theme of ["light", "dark"]) {
-    await page.context().addCookies([{ name: "hq-theme", value: theme, url: "http://localhost:3100" }]);
-    await page.goto(MARCH);
+    await page.context().addCookies([{ name: "hq-theme", value: theme, url: "http://localhost:3102" }]);
+    await page.goto(WEEK);
     grounds.push(await page.evaluate(() => getComputedStyle(document.body).backgroundColor));
-    const day = cell(page, "2031-03-12");
+    const invoices = blockIn(page, "Send the invoices");
+    const done = blockIn(page, "Finished brochure");
+    const late = blockIn(page, "Old business");
     for (const target of [
-      day.getByRole("link", { name: "Send the invoices" }),
-      day.locator("[data-mark], .cal-time").first(),
-      cell(page, "2031-02-26").getByRole("link", { name: "Outside item" }),
-      cell(page, "2031-03-13").locator("[data-mark]").first(),
-      page.locator('td[data-date="2031-02-27"] .cal-num').first(),
-      heading(page, "March 2031"),
+      invoices.locator(".cal-title"),
+      invoices.locator(".cal-project"),
+      invoices.locator(".cal-prio"),
+      invoices.locator(".cal-time"),
+      blockIn(page, "Call the printer").locator(".cal-tag"),
+      done.locator(".cal-done"),
+      done.locator(".cal-title"),
+      late.locator(".cal-due"),
+      invoices.locator("summary"),
+      page.locator(".cal-overdue-word"),
+      page.locator(".cal-count"),
+      day(page, WED).locator("h3 span").first(),
+      heading(page, "Mar 10 – 16, 2031"),
     ]) {
       expect(await contrast(target), `${theme}: ${await target.textContent()}`).toBeGreaterThanOrEqual(4.5);
     }
-    await page.goto(WEEK);
-    await expect(page.getByRole("region", { name: "Thursday, March 13, 2031" }).locator("[data-mark]").first()).toBeVisible();
-    expect(await contrast(page.getByRole("region", { name: "Thursday, March 13, 2031" }).locator("[data-mark]").first())).toBeGreaterThanOrEqual(4.5);
   }
   expect(grounds[0]).not.toBe(grounds[1]);
 });
 
 test("keyboard: every control is reached with Tab and shows a focus outline", async ({ page }) => {
-  await withSample(page, "cal-keys");
+  await withSample(page, "cal-focus");
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto(MARCH);
+  await page.goto(WEEK);
+  await settle(page);
+  const modes = page.getByRole("navigation", { name: "3 days or week" });
+  const period = page.getByRole("navigation", { name: "Period" });
   const controls = [
-    page.getByRole("navigation", { name: "Month or week" }).getByRole("link", { name: "Month" }),
-    page.getByRole("navigation", { name: "Month or week" }).getByRole("link", { name: "Week" }),
-    page.getByRole("navigation", { name: "Period" }).getByRole("link", { name: "Previous" }),
-    page.getByRole("navigation", { name: "Period" }).getByRole("link", { name: "Today" }),
-    page.getByRole("navigation", { name: "Period" }).getByRole("link", { name: "Next" }),
-    cell(page, "2031-03-12").getByRole("link", { name: "Send the invoices" }),
-    cell(page, "2031-03-20").getByRole("link", { name: "+2 more" }),
+    modes.getByRole("link", { name: "3 days" }),
+    modes.getByRole("link", { name: "Week" }),
+    period.getByRole("link", { name: "Previous" }),
+    period.getByRole("link", { name: "Today" }),
+    period.getByRole("link", { name: "Next" }),
+    day(page, WED).getByRole("link", { name: "Send the invoices" }),
+    moveSummary(page, "Send the invoices"),
   ];
   for (const control of controls) {
     let found = false;
@@ -378,22 +679,16 @@ test("keyboard: every control is reached with Tab and shows a focus outline", as
   // Enter on a focused link follows it.
   await controls[2].focus();
   await page.keyboard.press("Enter");
-  await expect(heading(page, "February 2031")).toBeVisible();
+  await expect(heading(page, "Mar 3 – 9, 2031")).toBeVisible();
 });
 
-test("phone: targets are comfortable to touch", async ({ page }) => {
+test("phone: the bar's targets are comfortable to touch", async ({ page }) => {
   await withSample(page, "cal-targets");
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto(MARCH);
-  const table = page.getByRole("table", { name: "March 2031" });
-  for (const name of [/Wednesday, March 12, 2031/, /Friday, March 14, 2031/]) {
-    const box = await table.getByRole("link", { name }).boundingBox();
-    expect(box!.height).toBeGreaterThanOrEqual(40);
-    expect(box!.width).toBeGreaterThanOrEqual(40);
-  }
-  for (const name of ["Previous", "Next", "Today", "Month", "Week"]) {
+  await page.goto(THREE);
+  for (const name of ["Previous", "Next", "Today", "3 days", "Week"]) {
     const box = await page.getByRole("link", { name }).first().boundingBox();
-    expect(box!.height, name).toBeGreaterThanOrEqual(36);
+    expect(box!.height, name).toBeGreaterThanOrEqual(40);
   }
 });
 
@@ -406,9 +701,10 @@ test("the calendar runs under the content policy without violations", async ({ p
   });
   for (const size of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
     await page.setViewportSize(size);
-    for (const path of [MARCH, WEEK, "/calendar"]) {
+    for (const path of [THREE, WEEK, "/calendar"]) {
       await page.goto(path);
       await page.waitForLoadState("networkidle");
+      if (path !== "/calendar") await moveSummary(page, "Send the invoices").click();
       expect(await page.evaluate(() => (window as unknown as { __csp: string[] }).__csp), `${path} ${size.width}`).toEqual([]);
       // No inline styles in the calendar itself (Next sets its own on its route announcer, from script).
       expect(await page.locator("#main [style], #main[style]").count(), `${path} inline styles`).toBe(0);
@@ -417,6 +713,6 @@ test("the calendar runs under the content policy without violations", async ({ p
 });
 
 test("signed-out visits go to sign-in", async ({ page }) => {
-  await page.goto(MARCH);
+  await page.goto(THREE);
   await expect(page).toHaveURL(/\/sign-in$/);
 });

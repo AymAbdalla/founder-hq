@@ -3,7 +3,7 @@ import { isWaiting, orderItems, todayGroups } from "@/lib/items/views";
 
 type T = Parameters<typeof todayGroups>[0][number] & { n: string };
 const TODAY = "2026-11-02";
-const active = { id: "p", name: "P", status: "active" as const };
+const active = { id: "p", name: "P", status: "active" as const, color: null };
 
 function item(n: string, over: Partial<T> = {}): T {
   return { n, kind: "todo", due_date: null, done_at: null, waitsOn: [], project: active, ...over };
@@ -54,8 +54,8 @@ describe("todayGroups", () => {
   it("leaves out items in an archived project but keeps paused and Inbox items", () => {
     const g = todayGroups(
       [
-        item("arch", { due_date: TODAY, project: { id: "a", name: "A", status: "archived" } }),
-        item("paused", { due_date: TODAY, project: { id: "b", name: "B", status: "paused" } }),
+        item("arch", { due_date: TODAY, project: { id: "a", name: "A", status: "archived", color: null } }),
+        item("paused", { due_date: TODAY, project: { id: "b", name: "B", status: "paused", color: null } }),
         item("inbox", { due_date: TODAY, project: null }),
       ],
       TODAY,

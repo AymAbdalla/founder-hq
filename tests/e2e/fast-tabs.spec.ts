@@ -45,6 +45,16 @@ async function open(page: Page, name: string) {
   await expect(loading(page)).toHaveCount(0);
 }
 
+// Today is cards now (plan slice 33). Items with no project are on the "No project" card: this
+// opens the Today tab, then that card's page, with its "No date" group open.
+async function openNoProjectCard(page: Page) {
+  await open(page, "Today");
+  await page.getByRole("link", { name: /^No project:/ }).click();
+  await expect(title(page, "No project")).toBeVisible();
+  const fold = page.locator("details.tc-fold", { hasText: "No date" });
+  if ((await fold.count()) > 0) await fold.locator("summary").click();
+}
+
 async function visitEveryTab(page: Page) {
   for (const t of TABS) await open(page, t.name);
 }
@@ -97,9 +107,9 @@ test("only the main menu is loaded ahead, not every link on the page", async ({ 
   await page.goto("/everything");
   await page.getByRole("link", { name: "Two" }).hover();
   await page.waitForLoadState("networkidle");
-  // The main menu is loaded ahead: the five tabs, plus Board and Calendar, which sit in the
-  // menu on a computer and in the switch at the top of Today (plan slice 26).
-  const menu = [...TABS.map((t) => t.path), "/board", "/calendar"];
+  // The main menu is loaded ahead: the five tabs, plus Board, Calendar and Daily, which sit in
+  // the menu on a computer and are reached on a phone from the switch and a card on Today.
+  const menu = [...TABS.map((t) => t.path), "/board", "/calendar", "/daily"];
   expect([...ahead].filter((p) => !menu.includes(p))).toEqual([]);
   expect(ahead.size, "some tabs are loaded ahead").toBeGreaterThan(0);
 });
@@ -117,14 +127,14 @@ test("saves on an item's own page show on every remembered tab", async ({ page }
   await page.getByLabel("Item to wait on").selectOption({ label: "Buy boxes" });
   await page.locator(".wait-add").getByRole("button", { name: "Add" }).click();
   await expect(page.getByRole("button", { name: "Stop waiting on Buy boxes" })).toBeVisible();
-  await open(page, "Today");
+  await openNoProjectCard(page);
   await expect(page.getByRole("link", { name: "Buy boxes" })).toBeVisible();
   await expect(van).toHaveCount(0);
   await open(page, "Inbox");
   await van.click();
   await page.getByRole("button", { name: "Stop waiting on Buy boxes" }).click();
   await expect(page.getByText("Not waiting on anything.")).toBeVisible();
-  await open(page, "Today");
+  await openNoProjectCard(page);
   await expect(van).toBeVisible();
 
   // Mark done.
@@ -133,7 +143,8 @@ test("saves on an item's own page show on every remembered tab", async ({ page }
   await page.getByRole("button", { name: "Mark done" }).click();
   await expect(page.getByRole("button", { name: "Reopen" })).toBeVisible();
   await open(page, "Today");
-  await expect(page.getByRole("region", { name: "Done today" }).getByRole("link", { name: "Book the van" })).toBeVisible();
+  await page.locator("details.tc-done summary").click();
+  await expect(page.locator("details.tc-done").getByRole("link", { name: "Book the van" })).toBeVisible();
   await open(page, "Inbox");
   await expect(van).toHaveCount(0);
 
@@ -146,6 +157,8 @@ test("saves on an item's own page show on every remembered tab", async ({ page }
   for (const name of ["Inbox", "Today", "Everything"]) {
     await open(page, name);
     await expect(page.getByRole("link", { name: "Buy boxes" }), name).toHaveCount(0);
+    // On Today the cards must not mention it either.
+    if (name === "Today") await expect(page.getByRole("main")).not.toContainText("Buy boxes");
   }
 });
 
@@ -153,7 +166,7 @@ test("project saves show on every remembered tab and in the side menu", async ({
   await signInNewAccount(page, "tabs-project-saves");
   await page.goto("/inbox");
   await addItem(page, { title: "Sort the receipts" });
-  const list = page.getByRole("table", { name: "Projects" });
+  const list = page.getByRole("region", { name: "Projects" });
   const side = page.getByRole("navigation", { name: "Your projects" });
 
   // Create, reached and left without a full page load.
@@ -204,19 +217,19 @@ test("saves made from a list show on every remembered tab", async ({ page }) => 
   await addItem(page, { title: "Rising one" });
   await visitEveryTab(page);
 
-  const titles = (region: string) => page.getByRole("region", { name: region }).locator("a.title").allTextContents();
+  const titles = () => page.locator("details.tc-fold", { hasText: "No date" }).locator("a.title").allTextContents();
   const saved = page.waitForResponse((r) => r.request().method() === "POST" && r.ok());
   await page.getByRole("combobox", { name: "Priority: Rising one" }).selectOption({ label: "High" });
   await saved;
-  await open(page, "Today");
-  expect(await titles("No date")).toEqual(["Rising one", "Old one"]);
+  await openNoProjectCard(page);
+  expect(await titles()).toEqual(["Rising one", "Old one"]);
 
   await open(page, "Inbox");
   await page.getByRole("combobox", { name: "Move “Old one” to" }).selectOption({ label: "Weekend Hauling" });
   await page.getByRole("button", { name: "Move “Old one”" }).click();
   await expect(page.getByRole("link", { name: "Old one" })).toHaveCount(0);
   await open(page, "Today");
-  await expect(page.getByRole("listitem").filter({ hasText: "Old one" })).toContainText("Weekend Hauling");
+  await expect(page.getByRole("link", { name: /^Weekend Hauling:/ })).toContainText("Old one");
 });
 
 // One case for each remaining kind of save (plan, Verification: "one browser test per kind of
@@ -232,7 +245,8 @@ test("adding an item shows on every remembered tab", async ({ page }) => {
   await open(page, "Inbox");
   await addItem(page, { title: "Just added" });
   for (const name of ["Today", "Everything", "Inbox"]) {
-    await open(page, name);
+    if (name === "Today") await openNoProjectCard(page);
+    else await open(page, name);
     await expect(link(page, "Just added"), name).toBeVisible();
   }
 });
@@ -246,7 +260,8 @@ test("ticking an item in a list shows on every remembered tab", async ({ page })
   await page.getByRole("checkbox", { name: "Done: Tick me" }).click();
   await expect(link(page, "Tick me")).toHaveCount(0);
   await open(page, "Today");
-  await expect(page.getByRole("region", { name: "Done today" }).getByRole("link", { name: "Tick me" })).toBeVisible();
+  await page.locator("details.tc-done summary").click();
+  await expect(page.locator("details.tc-done").getByRole("link", { name: "Tick me" })).toBeVisible();
   await open(page, "Everything");
   await expect(page.getByRole("checkbox", { name: "Done: Tick me" })).toBeChecked();
 });
@@ -262,7 +277,8 @@ test("saving an item's edit form shows on every remembered tab", async ({ page }
   await form.getByRole("button", { name: "Save changes" }).click();
   await expect(form.getByRole("status")).toHaveText("Saved.");
   for (const name of ["Inbox", "Today", "Everything"]) {
-    await open(page, name);
+    if (name === "Today") await openNoProjectCard(page);
+    else await open(page, name);
     await expect(link(page, "New name"), name).toBeVisible();
     await expect(link(page, "Old name"), name).toHaveCount(0);
   }
@@ -280,8 +296,8 @@ test("reopening an item shows on every remembered tab", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Mark done" })).toBeVisible();
   await open(page, "Inbox");
   await expect(link(page, "Not finished after all")).toBeVisible();
-  await open(page, "Today");
-  await expect(page.getByRole("region", { name: "No date" }).getByRole("link", { name: "Not finished after all" })).toBeVisible();
+  await openNoProjectCard(page);
+  await expect(link(page, "Not finished after all")).toBeVisible();
 });
 
 test("a project made in the add box shows on the remembered Projects tab and in the side menu", async ({ page }) => {
@@ -298,8 +314,9 @@ test("a project made in the add box shows on the remembered Projects tab and in 
   await expect(box.getByRole("status")).toContainText("to Weekend Hauling");
   await expect(page.getByRole("navigation", { name: "Your projects" }).getByRole("link", { name: "Weekend Hauling" })).toBeVisible();
   await open(page, "Projects");
-  await expect(link(page, "Weekend Hauling")).toBeVisible();
-  await expect(link(page, "Buy a second trailer")).toBeVisible();
+  const card = page.getByRole("region", { name: "Projects" }).getByRole("link", { name: /^Weekend Hauling:/ });
+  await expect(card).toBeVisible();
+  await expect(card).toContainText("Buy a second trailer");
 });
 
 test("deleting a project shows on every remembered tab and in the side menu", async ({ page }) => {
@@ -316,7 +333,7 @@ test("deleting a project shows on every remembered tab and in the side menu", as
   await expect(side).toHaveCount(0);
   await open(page, "Inbox");
   await expect(link(page, "Orphaned to-do")).toBeVisible();
-  await open(page, "Today");
+  await openNoProjectCard(page);
   await expect(link(page, "Orphaned to-do")).toBeVisible();
   await expect(link(page, "Weekend Hauling")).toHaveCount(0);
 });

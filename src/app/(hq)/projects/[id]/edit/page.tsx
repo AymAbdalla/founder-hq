@@ -20,7 +20,7 @@ export default async function EditProjectPage({ params }: { params: Promise<{ id
       </div>
       <ProjectForm
         save={updateProjectAction.bind(null, project.id)}
-        initial={{ name: project.name, kind: project.kind ?? "", summary: project.summary ?? "", notes: project.notes ?? "" }}
+        initial={{ name: project.name, kind: project.kind ?? "", summary: project.summary ?? "", notes: project.notes ?? "", color: project.color ?? "" }}
         submitLabel="Save changes"
         cancelHref={`/projects/${project.id}`}
       />

@@ -1,28 +1,40 @@
 import { AppLink } from "@/components/app-link";
 import { connection } from "next/server";
 import { AppFrame } from "@/components/app-frame";
-import { WeekStrip } from "@/components/done-grid";
 import { Icon } from "@/components/icons";
-import { STATUS_LABEL, StatusMark, shortDate } from "@/components/projects";
+import { STATUS_LABEL } from "@/components/projects";
+import { ProjectListCard } from "@/components/today-cards";
 import { requireSignedIn } from "@/components/signed-in";
 import { projectSummary, type ProjectSummary } from "@/lib/activity";
 import { todayIn } from "@/lib/dates";
 import { listItems, type Item } from "@/lib/items/data";
+import { openCounts } from "@/lib/items/today-cards";
 import { listProjects } from "@/lib/projects/data";
 import { currentTimeZone } from "@/lib/time-zone";
 import { PROJECT_STATUSES, isProjectStatus, type ProjectStatus } from "@/lib/projects/input";
 
 export const metadata = { title: "Projects · Founder HQ" };
 
-// Spec P16: one row per project, tabs for active, paused and archived, and a search box.
-// Each row: status, next step, open items, the last item ticked done and the last 7 days.
+// Spec P16: tabs for active, paused and archived, and a search box. Each project is a card, the
+// same card as Today's (plan slice 33): its open tasks in words and its next step. The card opens
+// the project's own page. "Show details" (a plain link, ?details=1) adds the last item ticked done
+// and the last 7 days under every card; they are hidden by default to keep the cards short.
 // Plan progress and the last commit appear only for projects with a linked repo (slices 11, 12).
-export default async function ProjectsPage({ searchParams }: { searchParams: Promise<{ status?: string; q?: string }> }) {
+export default async function ProjectsPage({ searchParams }: { searchParams: Promise<{ status?: string; q?: string; details?: string }> }) {
   await connection();
   await requireSignedIn();
   const params = await searchParams;
   const status: ProjectStatus = isProjectStatus(params.status) ? params.status : "active";
   const query = (params.q ?? "").trim().slice(0, 100);
+  const details = params.details === "1";
+  const listHref = (s: ProjectStatus, d: boolean, q: string) => {
+    const search = new URLSearchParams();
+    if (s !== "active") search.set("status", s);
+    if (q) search.set("q", q);
+    if (d) search.set("details", "1");
+    const text = search.toString();
+    return text ? `/projects?${text}` : "/projects";
+  };
 
   const zone = await currentTimeZone();
   const today = todayIn(zone);
@@ -61,7 +73,7 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
           <div className="toolbar">
             <nav className="tabs" aria-label="Status">
               {PROJECT_STATUSES.map((s) => (
-                <AppLink key={s} href={s === "active" ? "/projects" : `/projects?status=${s}`} aria-current={s === status ? "page" : undefined}>
+                <AppLink key={s} href={listHref(s, details, "")} aria-current={s === status ? "page" : undefined}>
                   {STATUS_LABEL[s]} <span className="n">{count(s)}</span>
                 </AppLink>
               ))}
@@ -69,6 +81,7 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
             <form className="search" method="get" action="/projects" role="search">
               <Icon name="all" />
               {status !== "active" && <input type="hidden" name="status" value={status} />}
+              {details && <input type="hidden" name="details" value="1" />}
               <input type="search" name="q" defaultValue={query} placeholder="Find a project" aria-label="Find a project" maxLength={100} />
             </form>
           </div>
@@ -78,55 +91,30 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
               {query ? `No ${status} project matches “${query}”.` : `No ${status} projects.`}
             </p>
           ) : (
-            <table className="ptable" aria-label="Projects">
-              <thead>
-                <tr>
-                  <th scope="col">Project</th>
-                  <th scope="col" className="c-next">Next step</th>
-                  <th scope="col" className="num">Open</th>
-                  <th scope="col" className="c-latest">Latest done</th>
-                  <th scope="col" className="c-week">Last 7 days</th>
-                </tr>
-              </thead>
-              <tbody>
-                {shown.map((p) => (
-                  <tr key={p.id}>
-                    <td>
-                      <span className="pname">
-                        <StatusMark status={p.status} />
-                        <span>
-                          <AppLink href={`/projects/${p.id}`}>{p.name}</AppLink>
-                          {(p.kind || p.summary) && <span className="sum">{[p.kind, p.summary].filter(Boolean).join(" · ")}</span>}
-                        </span>
-                      </span>
-                    </td>
-                    <SummaryCells summary={summaries.get(p.id)!} />
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <>
+              <p className="tc-toggle">
+                <AppLink href={listHref(status, !details, query)} className="btn btn-small">
+                  {details ? "Hide details" : "Show details"}
+                </AppLink>
+              </p>
+              <section className="tc-grid" aria-label="Projects">
+                {shown.map((p) => {
+                  const summary = summaries.get(p.id)!;
+                  return (
+                    <ProjectListCard
+                      key={p.id}
+                      project={p}
+                      counts={openCounts(byProject.get(p.id) ?? [], today)}
+                      next={summary.next?.title ?? null}
+                      detail={details ? { latest: summary.latest, week: summary.week, zone } : undefined}
+                    />
+                  );
+                })}
+              </section>
+            </>
           )}
         </>
       )}
     </AppFrame>
-  );
-}
-
-function SummaryCells({ summary }: { summary: ProjectSummary }) {
-  return (
-    <>
-      <td className="c-next">{summary.next ? <AppLink href={`/items/${summary.next.id}`}>{summary.next.title}</AppLink> : <span className="muted">No next step</span>}</td>
-      <td className="num">{summary.open}</td>
-      <td className="c-latest">
-        {summary.latest && (
-          <>
-            <span className="latest-title">{summary.latest.title}</span> <span className="muted">{shortDate(summary.latest.done_at)}</span>
-          </>
-        )}
-      </td>
-      <td className="c-week">
-        <WeekStrip week={summary.week} />
-      </td>
-    </>
   );
 }

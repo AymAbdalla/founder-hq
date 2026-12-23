@@ -3,6 +3,7 @@ import { cache } from "react";
 import { logEvent } from "@/lib/log";
 import { allRows } from "@/lib/supabase/all-rows";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { nextProjectColor, type ProjectColor } from "./colors";
 import type { ProjectFields, ProjectInput, ProjectStatus } from "./input";
 
 // Thin database calls for projects. They run as the signed-in user, so row-level security
@@ -14,13 +15,14 @@ export type Project = {
   summary: string | null;
   notes: string | null;
   status: ProjectStatus;
+  color: ProjectColor | null;
   created_at: string;
   updated_at: string;
 };
 
 export type ProjectResult<T> = { ok: true; value: T } | { ok: false; message: string };
 
-const COLUMNS = "id, name, kind, summary, notes, status, created_at, updated_at";
+const COLUMNS = "id, name, kind, summary, notes, status, color, created_at, updated_at";
 const DUPLICATE_NAME = "You already have a project with that name.";
 const GENERIC_FAILURE = "Couldn't save the project. Try again.";
 
@@ -55,14 +57,22 @@ export async function getProject(id: string): Promise<ProjectResult<Project | nu
 
 export async function createProject(input: ProjectInput): Promise<ProjectResult<Project>> {
   const db = await createSupabaseServerClient();
-  const { data, error } = await db.from("projects").insert(input).select(COLUMNS).single();
+  let color = input.color;
+  if (color === null) {
+    // No colour chosen: take the one the account uses least, so projects start out different.
+    const used = await db.from("projects").select("color");
+    color = nextProjectColor(used.error ? [] : used.data.map((row) => row.color as string | null));
+  }
+  const { data, error } = await db.from("projects").insert({ ...input, color }).select(COLUMNS).single();
   if (error) return failure("create", error);
   return { ok: true, value: data as Project };
 }
 
 export async function updateProject(id: string, input: ProjectFields): Promise<ProjectResult<Project>> {
   const db = await createSupabaseServerClient();
-  const { data, error } = await db.from("projects").update(input).eq("id", id).select(COLUMNS).single();
+  // An edit with no colour leaves the colour as it is.
+  const { color, ...rest } = input;
+  const { data, error } = await db.from("projects").update(color === null ? rest : input).eq("id", id).select(COLUMNS).single();
   if (error) return failure("update", error);
   return { ok: true, value: data as Project };
 }

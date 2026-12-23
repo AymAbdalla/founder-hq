@@ -19,6 +19,12 @@ export function todayIn(timeZone: string, now: Date = new Date()): string {
   return `${get("year")}-${get("month")}-${get("day")}`;
 }
 
+// A moment as "Dec 22, 2026" on the calendar of the given zone. An invalid zone means UTC.
+export function shortDateIn(iso: string, timeZone: string): string {
+  const zone = isTimeZone(timeZone) ? timeZone : "UTC";
+  return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: zone });
+}
+
 const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 export function isDateString(value: unknown): value is string {

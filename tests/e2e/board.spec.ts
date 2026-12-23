@@ -108,14 +108,15 @@ test("moving to Done ticks the item, and moving out reopens it", async ({ page }
   await page.getByRole("link", { name: "Send the invoices", exact: true }).click();
   await expect(page.getByRole("button", { name: "Reopen" })).toBeVisible();
   await page.goto("/");
-  await expect(page.getByRole("region", { name: "Done today" }).getByText("Send the invoices")).toBeVisible();
+  await page.locator("details.tc-done summary").click();
+  await expect(page.locator("details.tc-done").getByText("Send the invoices")).toBeVisible();
 
   await openBoard(page);
   await moveButton(page, "Send the invoices", "Doing").click();
   await expect(card(column(page, "Doing"), "Send the invoices")).toBeVisible();
   await expect.poll(() => sqlRows(`select state, done_at is not null as done from public.items where title = 'Send the invoices' and account_id = ${owner(email)}`)[0]).toEqual({ state: "doing", done: false });
   await page.goto("/");
-  await expect(page.getByRole("region", { name: "Done today" }).getByText("Send the invoices")).toHaveCount(0);
+  await expect(page.locator("details.tc-done").getByText("Send the invoices")).toHaveCount(0);
 });
 
 test("the State field on the item page moves it too, and saving a note keeps a tick made meanwhile", async ({ page }) => {

@@ -74,9 +74,14 @@ test("an item due yesterday is overdue in Today; a dateless idea is only in Ever
   await page.goto("/");
   await addItem(page, { title: "Send the Friday invoices", project: "Weekend Hauling", date: await browserDate(page, -1) });
   await addItem(page, { title: "Offer gift cards", kind: "Idea", project: "Weekend Hauling" });
-  await expect(row(group(page, "Overdue"), "Send the Friday invoices")).toBeVisible();
+  // Today is cards: the project's card counts one overdue item (not the idea) and names it.
+  const card = page.getByRole("link", { name: "Weekend Hauling: 1 overdue" });
+  await expect(card).toContainText("Send the Friday invoices");
   await page.reload();
   await expect(page.getByRole("main").getByRole("listitem").filter({ hasText: "Offer gift cards" })).toHaveCount(0);
+  await card.click();
+  await expect(row(group(page, "Overdue"), "Send the Friday invoices")).toBeVisible();
+  await expect(page.getByRole("main")).not.toContainText("Offer gift cards");
   await page.goto("/everything");
   await expect(row(everything(page), "Offer gift cards")).toBeVisible();
 });
@@ -127,7 +132,7 @@ test("an archived project's items are hidden from Today and found in Everything 
   await addItem(page, { title: "Return the shop keys", date: await browserDate(page) });
   await newProject(page, "New Shop");
   await page.goto("/");
-  await expect(row(group(page, "Today"), "Return the shop keys")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Old Shop: 1 due today" })).toContainText("Return the shop keys");
 
   await page.getByRole("navigation", { name: "Your projects" }).getByRole("link", { name: "Old Shop" }).click();
   await page.getByRole("button", { name: "Archive" }).click();
@@ -148,6 +153,16 @@ test("ticking items done fills today's square, the year count and the numbers (c
   for (const title of ["Record the intro", "Edit episode one", "Upload the trailer"]) {
     await addItem(page, { title, project: "Little Radio", date: today });
   }
+  // The items are ticked on the project's card page; the grid is on Today.
+  const tickOnCard = async (...titles: string[]) => {
+    await page.getByRole("link", { name: /^Little Radio:/ }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Little Radio" })).toBeVisible();
+    for (const title of titles) {
+      await page.getByRole("checkbox", { name: `Done: ${title}` }).check();
+      await expect(page.getByRole("checkbox", { name: `Done: ${title}` })).toHaveCount(0);
+    }
+    await page.goto("/");
+  };
   const grid = page.getByRole("region", { name: "Done work" });
   const square = grid.locator("[data-today]");
   const month = new Date(`${today}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
@@ -156,7 +171,7 @@ test("ticking items done fills today's square, the year count and the numbers (c
   await expect(grid).toContainText("0 done in the last year");
   await expect(square).toHaveAttribute("data-l", "0");
 
-  await page.getByRole("checkbox", { name: "Done: Record the intro" }).check();
+  await tickOnCard("Record the intro");
   await expect(grid).toContainText("1 done in the last year");
   await expect(square).toHaveAttribute("data-l", "1");
   const numbers = grid.locator("details");
@@ -166,8 +181,7 @@ test("ticking items done fills today's square, the year count and the numbers (c
   await openNumbers();
   await expect(monthRow.getByRole("cell").nth(1)).toHaveText("1");
 
-  await page.getByRole("checkbox", { name: "Done: Edit episode one" }).check();
-  await page.getByRole("checkbox", { name: "Done: Upload the trailer" }).check();
+  await tickOnCard("Edit episode one", "Upload the trailer");
   await expect(grid).toContainText("3 done in the last year");
   await expect(square).toHaveAttribute("data-l", "2");
   await expect(grid.getByRole("img")).toHaveAttribute("aria-label", /3 done in the last year\. Today: 3\./);
@@ -193,15 +207,16 @@ test("a project's grid covers the whole year, and its 7-day strip names each day
   await page.goto(projectPage);
   await expect(page.getByRole("region", { name: "Done work" })).toContainText("2 done in the last year");
 
+  // The 7-day strip is under the card once details are shown, and names each day (check S8-F2).
   const today = await browserDate(page);
   const dayLabel = new Date(`${today}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
-  await page.goto("/projects");
-  const strip = page.getByRole("table", { name: "Projects" }).getByRole("img", { name: /Last 7 days/ });
+  await page.goto("/projects?details=1");
+  const strip = page.getByRole("region", { name: "Projects" }).getByRole("img", { name: /Last 7 days/ });
   await expect(strip).toHaveAttribute("aria-label", new RegExp(`${dayLabel}: 1`));
   await expect(strip).toHaveAttribute("aria-label", /(\w{3} \d{1,2}: \d+[,.] ?){7}/);
 });
 
-test("project rows show the next step, open items, latest done and the last 7 days", async ({ page }) => {
+test("project cards show the open count and next step; details show latest done and the last 7 days", async ({ page }) => {
   await signInNewAccount(page, "views-rows");
   await newProject(page, "Weekend Hauling");
   await addItem(page, { title: "Have an idea", kind: "Idea" });
@@ -211,11 +226,35 @@ test("project rows show the next step, open items, latest done and the last 7 da
   await expect(row(group(page, "Recently done"), "Wash the truck")).toBeVisible();
 
   await page.goto("/projects");
-  const projectRow = page.getByRole("table", { name: "Projects" }).getByRole("row").filter({ hasText: "Weekend Hauling" });
-  await expect(projectRow.getByRole("cell").nth(1)).toHaveText("Book the dump run");
-  await expect(projectRow.getByRole("cell").nth(2)).toHaveText("2");
-  await expect(projectRow.getByRole("cell").nth(3)).toContainText("Wash the truck");
-  await expect(projectRow.getByRole("img", { name: /Last 7 days: done items on 1 of 7 days/ })).toBeVisible();
+  const projectCard = page.getByRole("region", { name: "Projects" }).getByRole("link", { name: /^Weekend Hauling:/ });
+  await expect(projectCard).toHaveAttribute("aria-label", "Weekend Hauling: 2 open, 1 with no date");
+  await expect(projectCard.locator(".tc-top")).toHaveText("Book the dump run");
+
+  // Latest done and the last 7 days are hidden until asked for, then hidden again.
+  const list = page.getByRole("region", { name: "Projects" });
+  await expect(list.getByRole("img", { name: /Last 7 days/ })).toHaveCount(0);
+  await expect(list).not.toContainText("Wash the truck");
+  // The control is a plain link, so the keyboard reaches and opens it.
+  const show = page.getByRole("link", { name: "Show details" });
+  await show.focus();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/details=1/);
+  const details = page.getByRole("group", { name: "Weekend Hauling details" });
+  await expect(details).toContainText("Latest done: Wash the truck");
+  await expect(details.getByRole("img", { name: /Last 7 days: done items on 1 of 7 days/ })).toBeVisible();
+  // The details are not part of the card's link, and there is still one link per project.
+  await expect(projectCard).not.toContainText("Wash the truck");
+  await expect(list.getByRole("link")).toHaveCount(1);
+  // Details stay on through a search and a status tab.
+  await page.getByRole("searchbox", { name: "Find a project" }).fill("Weekend");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/details=1/);
+  await expect(details).toContainText("Latest done: Wash the truck");
+  await page.getByRole("link", { name: "Hide details" }).click();
+  await expect(list.getByRole("img", { name: /Last 7 days/ })).toHaveCount(0);
+
+  await projectCard.click();
+  await expect(page.getByRole("heading", { level: 1, name: "Weekend Hauling" })).toBeVisible();
 });
 
 test("account B's searches never return account A's projects or items (check 5)", async ({ browser }) => {
@@ -252,14 +291,30 @@ test("adding and ticking an item works with the keyboard alone (check 28, keyboa
   await expect(addBox(page).getByRole("status")).toContainText("Added “Plan the launch week”");
   await expect(addBox(page).getByLabel("New item")).toBeFocused();
 
+  // Today is cards: Tab to the "No project" card, open it, open its "No date" group, tick the item.
+  const nextFocused = async (target: Locator, tries: number) => {
+    for (let i = 0; i < tries; i++) {
+      if (await target.evaluate((el) => el === document.activeElement)) return;
+      await page.keyboard.press("Tab");
+    }
+  };
+  const card = page.getByRole("link", { name: /^No project:/ });
+  await nextFocused(card, 60);
+  await expect(card).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { level: 1, name: "No project" })).toBeVisible();
+  const summary = page.locator("details.tc-fold summary", { hasText: "No date" });
+  await nextFocused(summary, 60);
+  await expect(summary).toBeFocused();
+  await page.keyboard.press("Enter");
   const box = page.getByRole("checkbox", { name: "Done: Plan the launch week" });
-  for (let i = 0; i < 25; i++) {
-    if (await box.evaluate((el) => el === document.activeElement)) break;
-    await page.keyboard.press("Tab");
-  }
+  await nextFocused(box, 10);
   await expect(box).toBeFocused();
   await page.keyboard.press("Space");
-  await expect(row(group(page, "Done today"), "Plan the launch week")).toBeVisible();
+  await expect(box).toHaveCount(0);
+  await page.goto("/");
+  await page.locator("details.tc-done summary").click();
+  await expect(row(page.locator("details.tc-done"), "Plan the launch week")).toBeVisible();
 });
 
 test("at 400px no view scrolls sideways, in light and dark mode (check 27)", async ({ page }) => {
@@ -277,4 +332,45 @@ test("at 400px no view scrolls sideways, in light and dark mode (check 27)", asy
       expect(width, `${theme} ${path}`).toBeLessThanOrEqual(400);
     }
   }
+});
+
+// Independent check of slices 32 to 35, findings 1 and 2: at computer widths the "Latest done"
+// title was cut to about one letter, and its date was the UTC date.
+test.describe("Projects details at computer width, in New York", () => {
+  test.use({ timezoneId: "America/New_York", viewport: { width: 1280, height: 800 } });
+
+  test("the latest done title has room and a tooltip, and its date is the person's own", async ({ page }) => {
+    const email = await signInNewAccount(page, "views-details-wide");
+    for (const name of ["Corner Bakery", "Second Shop", "Third Shop"]) await newProject(page, name);
+    const owner = `(select id from auth.users where email = ${sqlText(email)})`;
+    const title = "Test the cinnamon bun recipe with the new oven";
+    // 9:44 pm on June 10 in New York is 01:44 on June 11 in UTC.
+    localSql(`insert into public.items (account_id, project_id, title, done_at)
+      values (${owner}, (select id from public.projects where account_id = ${owner} and name = 'Corner Bakery'), ${sqlText(title)}, '2026-06-11T01:44:00Z')`);
+
+    for (const width of [1024, 1280, 1440]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto("/projects?details=1");
+      const details = page.getByRole("group", { name: "Corner Bakery details" });
+      await expect(details).toContainText("Jun 10, 2026");
+      await expect(details).not.toContainText("Jun 11");
+      const shown = details.getByText(title);
+      await expect(shown).toHaveAttribute("title", title);
+      const room = await shown.evaluate((el) => ({ width: el.getBoundingClientRect().width, cut: el.scrollWidth > el.clientWidth }));
+      expect(room.cut ? room.width : 999, `title width at ${width}`).toBeGreaterThanOrEqual(150);
+    }
+  });
+
+  // Recheck of slices 32 to 35: the "Updated" date on a project's page used the UTC day.
+  test("a project's Updated date is the person's own day", async ({ page }) => {
+    const email = await signInNewAccount(page, "views-updated-zone");
+    const owner = `(select id from auth.users where email = ${sqlText(email)})`;
+    // 9:44 pm on June 10 in New York is 01:44 on June 11 in UTC. Added straight to the database,
+    // because the app always stamps a change with the current time.
+    localSql(`insert into public.projects (account_id, name, updated_at) values (${owner}, 'Night Owl Press', '2026-06-11T01:44:00Z')`);
+    await page.goto("/projects");
+    await page.getByRole("region", { name: "Projects" }).getByRole("link", { name: /^Night Owl Press:/ }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Night Owl Press" })).toBeVisible();
+    await expect(page.getByText("Updated Jun 10, 2026")).toBeVisible();
+  });
 });

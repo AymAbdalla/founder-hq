@@ -65,13 +65,14 @@ export default async function ProjectPage({
       </nav>
       <div className="page-head project-head">
         <StatusMark status={project.status} />
+        {project.color && <span className="pc-dot" data-pc={project.color} aria-hidden="true" />}
         <h1>{project.name}</h1>
       </div>
       {message && <p role="alert" className="alert">{message}</p>}
       <p className="facts">
         <span>{STATUS_LABEL[project.status]}</span>
         {project.kind && <span>{project.kind}</span>}
-        <span>Updated {shortDate(project.updated_at)}</span>
+        <span>Updated {shortDate(project.updated_at, zone)}</span>
       </p>
       {project.summary && <p className="lede">{project.summary}</p>}
 
