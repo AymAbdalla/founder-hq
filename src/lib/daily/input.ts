@@ -27,7 +27,8 @@ export function isPauseReason(value: unknown): value is PauseReason {
   return typeof value === "string" && (PAUSE_REASONS as readonly string[]).includes(value);
 }
 
-const LINK = /^https?:\/\//i;
+// Lower case only, the same as the database's check, so the two never disagree.
+const LINK = /^https?:\/\//;
 export function isWebLink(value: string): boolean {
   if (!LINK.test(value)) return false;
   try {
@@ -114,6 +115,9 @@ export function parseChallengeInput(
     if (parsed.ok) mustDos.push(parsed.value);
     else problems.push(...parsed.problems.map((p) => (typeof row.title === "string" && row.title.trim() !== "" ? `“${row.title.trim().slice(0, 40)}”: ${p}` : p)));
   }
+
+  // With nothing to tick, no day could ever count, so the day number would never move.
+  if (mustDos.length === 0 && problems.length === 0) problems.push("Add at least one must-do.");
 
   const time_zone = isTimeZone(raw.tz) ? raw.tz : fallbackZone;
   return problems.length > 0 ? { ok: false, problems } : { ok: true, value: { name, length_days: length, start_date: start, time_zone, mustDos } };

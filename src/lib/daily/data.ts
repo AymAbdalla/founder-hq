@@ -35,6 +35,8 @@ export type DailyResult<T> = { ok: true; value: T } | { ok: false; message: stri
 
 const GENERIC = "Couldn't save that. Try again.";
 const MISSING = "That doesn't exist.";
+export const LAST_MUST_DO = "A challenge needs at least one must-do. Add another first, or end the challenge.";
+export const NOT_STARTED = "This challenge hasn't started yet, so there is nothing to pause.";
 type Failed = { ok: false; message: string };
 function failure(action: string, error: { code?: string }, message = GENERIC): Failed {
   logEvent("daily_failed", { action, code: error.code ?? "unknown" });
@@ -101,7 +103,7 @@ function laterOf(a: string, b: string): string {
   return a > b ? a : b;
 }
 
-async function insertMustDos(db: Db, challengeId: string, mustDos: MustDoInput[], addedOn: string, firstPosition = 0): Promise<{ code?: string } | null> {
+async function insertMustDos(db: Db, challengeId: string, mustDos: MustDoInput[], addedOn: string, firstPosition = 0): Promise<{ code?: string; message?: string } | null> {
   if (mustDos.length === 0) return null;
   const { error } = await db.from("daily_must_dos").insert(mustDos.map((m, n) => ({ challenge_id: challengeId, title: m.title, area: m.area, link: m.link, position: firstPosition + n, added_on: addedOn })));
   return error ?? null;
@@ -201,7 +203,7 @@ export async function addMustDo(challengeId: string, input: MustDoInput, now: Da
   const addedOn = laterOf(challenge.tracked_from, todayIn(challenge.time_zone, now));
   const position = mustDos.reduce((max, m) => Math.max(max, m.position), -1) + 1;
   const bad = await insertMustDos(db, challengeId, [input], addedOn, position);
-  if (bad) return failure("add_must_do", bad, "A demo account can hold up to 100 must-dos.");
+  if (bad) return failure("add_must_do", bad, bad.message?.includes("a demo account holds") ? "A demo account can hold up to 100 must-dos." : GENERIC);
   return { ok: true, value: null };
 }
 
@@ -217,13 +219,19 @@ export async function updateMustDo(id: string, input: MustDoInput): Promise<Dail
 // removed_on = today, so past days are still judged by what was required then.
 export async function removeMustDo(id: string, now: Date = new Date()): Promise<DailyResult<null>> {
   const db = await createSupabaseServerClient();
-  const found = await db.from("daily_must_dos").select(`id, added_on, removed_on, challenge:daily_challenges(time_zone)`).eq("id", id).maybeSingle();
+  const found = await db.from("daily_must_dos").select(`id, challenge_id, added_on, removed_on, challenge:daily_challenges(time_zone)`).eq("id", id).maybeSingle();
   if (found.error) return failure("remove_lookup", found.error);
   if (!found.data) return { ok: false, message: MISSING };
-  const row = found.data as unknown as { added_on: string; removed_on: string | null; challenge: { time_zone: string } | { time_zone: string }[] | null };
+  const row = found.data as unknown as { challenge_id: string; added_on: string; removed_on: string | null; challenge: { time_zone: string } | { time_zone: string }[] | null };
   const zone = (Array.isArray(row.challenge) ? row.challenge[0] : row.challenge)?.time_zone ?? "UTC";
   const today = todayIn(zone, now);
   if (row.removed_on !== null && row.removed_on <= today) return { ok: true, value: null };
+  // The last must-do stays: with nothing to tick, no day counts and the day number stops moving.
+  const others = await db.from("daily_must_dos").select("id, removed_on").eq("challenge_id", row.challenge_id).neq("id", id);
+  if (others.error) return failure("remove_lookup", others.error);
+  if (!others.data.some((m) => m.removed_on === null || (m.removed_on as string) > today)) {
+    return { ok: false, message: LAST_MUST_DO };
+  }
   if (row.added_on >= today) {
     const { error } = await db.from("daily_must_dos").delete().eq("id", id);
     if (error) return failure("remove_must_do", error);
@@ -244,6 +252,7 @@ export async function startPause(challengeId: string, from: "today" | "yesterday
   if (challenge.ended_on !== null) return { ok: false, message: "This challenge has ended." };
   if (openPause) return { ok: false, message: "This challenge is already paused." };
   const start = from === "yesterday" ? addDays(today, -1) : today;
+  if (today < challenge.start_date) return { ok: false, message: NOT_STARTED };
   if (start < challenge.tracked_from) return { ok: false, message: "There is no yesterday to pause yet: this challenge was added today." };
   const db = await createSupabaseServerClient();
   const { error } = await db.from("daily_pauses").insert({ challenge_id: challengeId, start_day: start, reason });
@@ -275,7 +284,7 @@ export async function addRule(input: RuleInput): Promise<DailyResult<null>> {
   if (last.error) return failure("add_rule", last.error);
   const position = ((last.data?.[0]?.position as number | undefined) ?? -1) + 1;
   const { error } = await db.from("daily_rules").insert({ area: input.area, body: input.body, position });
-  if (error) return failure("add_rule", error, "A demo account can hold up to 100 rules.");
+  if (error) return failure("add_rule", error, error.message.includes("a demo account holds") ? "A demo account can hold up to 100 rules." : GENERIC);
   return { ok: true, value: null };
 }
 

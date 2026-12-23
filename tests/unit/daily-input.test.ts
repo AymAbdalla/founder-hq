@@ -60,6 +60,18 @@ describe("challenge input", () => {
     const bad = parseChallengeInput({ ...good, mustDos: [{ title: "Ok", area: "", link: "javascript:alert(1)" }] }, TODAY, "UTC");
     expect(bad.ok).toBe(false);
   });
+
+  it("needs at least one must-do: with nothing to tick, no day could ever count", () => {
+    for (const mustDos of [[], [{ title: " ", area: "", link: "" }], undefined]) {
+      expect(parseChallengeInput({ ...good, mustDos }, TODAY, "UTC")).toEqual({ ok: false, problems: ["Add at least one must-do."] });
+    }
+  });
+
+  it("refuses a link whose scheme is not lower case, as the database does", () => {
+    for (const link of ["HTTPS://example.com/walk", "Http://example.com"]) {
+      expect(parseMustDoInput({ title: "Walk", link })).toEqual({ ok: false, problems: ["A link has to start with https:// or http://."] });
+    }
+  });
 });
 
 describe("rule input and ids", () => {

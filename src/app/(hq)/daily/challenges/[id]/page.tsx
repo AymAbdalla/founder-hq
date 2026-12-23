@@ -14,6 +14,8 @@ export const metadata = { title: "Challenge · Founder HQ" };
 
 const PROBLEMS: Record<string, string> = {
   remove: "Couldn't remove that must-do. Try again.",
+  "remove-last": "A challenge needs at least one must-do. Add another first, or end the challenge.",
+  "pause-early": "This challenge hasn't started yet, so there is nothing to pause.",
   pause: "Couldn't pause. It may already be paused, or yesterday is before this challenge began.",
   "pause-reason": "Choose a reason for the pause.",
   resume: "Couldn't resume. Try again.",

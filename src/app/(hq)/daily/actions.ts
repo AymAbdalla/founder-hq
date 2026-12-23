@@ -9,6 +9,8 @@ import {
   createChallenge,
   deleteChallenge,
   deleteRule,
+  LAST_MUST_DO,
+  NOT_STARTED,
   endChallenge,
   removeMustDo,
   restartChallenge,
@@ -88,7 +90,7 @@ export async function removeMustDoAction(challengeId: string, mustDoId: string):
   if (!isDailyId(challengeId) || !isDailyId(mustDoId)) redirect("/daily");
   const saved = await removeMustDo(mustDoId);
   if (saved.ok) refresh();
-  back("page", challengeId, saved.ok ? undefined : "remove");
+  back("page", challengeId, saved.ok ? undefined : saved.message === LAST_MUST_DO ? "remove-last" : "remove");
 }
 
 export async function pauseAction(challengeId: string, form: FormData): Promise<void> {
@@ -98,7 +100,7 @@ export async function pauseAction(challengeId: string, form: FormData): Promise<
   if (!isPauseReason(reason)) back("page", challengeId, "pause-reason");
   const saved = await startPause(challengeId, from, reason);
   if (saved.ok) refresh();
-  back("page", challengeId, saved.ok ? undefined : "pause");
+  back("page", challengeId, saved.ok ? undefined : saved.message === NOT_STARTED ? "pause-early" : "pause");
 }
 
 export async function resumeAction(challengeId: string, where: string): Promise<void> {

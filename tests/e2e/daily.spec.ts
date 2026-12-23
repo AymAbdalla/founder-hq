@@ -283,6 +283,11 @@ test("must-dos can be added, edited and removed; removing an old one keeps past 
   await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
   await page.reload();
   await expect(box(page, /Read 15 pages/)).toBeVisible();
+
+  // The last must-do stays: a challenge with nothing to tick could never move.
+  await page.getByRole("button", { name: "Remove must-do: Read 15 pages" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "A challenge needs at least one must-do. Add another first, or end the challenge." })).toBeVisible();
+  expect(sqlRows(`select count(*)::int as n from public.daily_must_dos where challenge_id = '${id}' and removed_on is null`)[0].n).toBe(1);
 });
 
 test("a finished challenge can be started again, and a challenge can be ended and deleted behind a confirm page", async ({ page }) => {
