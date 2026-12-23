@@ -97,9 +97,9 @@ test("only the main menu is loaded ahead, not every link on the page", async ({ 
   await page.goto("/everything");
   await page.getByRole("link", { name: "Two" }).hover();
   await page.waitForLoadState("networkidle");
-  // The main menu is loaded ahead: the five tabs, plus Board and Calendar, which sit in the
-  // menu on a computer and in the switch at the top of Today (plan slice 26).
-  const menu = [...TABS.map((t) => t.path), "/board", "/calendar"];
+  // The main menu is loaded ahead: the five tabs, plus Board, Calendar and Daily, which sit in
+  // the menu on a computer and are reached on a phone from the switch and a card on Today.
+  const menu = [...TABS.map((t) => t.path), "/board", "/calendar", "/daily"];
   expect([...ahead].filter((p) => !menu.includes(p))).toEqual([]);
   expect(ahead.size, "some tabs are loaded ahead").toBeGreaterThan(0);
 });
