@@ -54,3 +54,22 @@
 
 /* The status word on a Projects-list card, beside the name. */
 .tc-status { margin-left: 8px; font-size: 12px; font-weight: 400; color: var(--text-2); border: 1px solid var(--line-strong); border-radius: 3px; padding: 0 5px; white-space: nowrap; }
+
+/* Projects list: the "Show details" link, and the block it adds under each card (latest done and
+   the last 7 days). The block is outside the card's link. */
+.tc-toggle { display: flex; justify-content: flex-end; margin: 0 0 10px; }
+.tc-wrap { display: flex; flex-direction: column; min-width: 0; }
+.tc-wrap .tc-card { flex: 1; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.tc-extra {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0;
+  padding: 8px 14px 8px 18px; border: 1px solid var(--line); border-top: 0; border-radius: 0 0 8px 8px;
+  font-size: 13px; color: var(--text-2); background: var(--ground);
+}
+.tc-latest { display: flex; gap: 4px; min-width: 0; white-space: nowrap; }
+.tc-latest > span { flex: none; }
+.tc-latest .tc-latest-title { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--text); }
+.tc-extra .strip { flex: none; }
+@media (max-width: 760px) {
+  .tc-extra { flex-wrap: wrap; gap: 6px 10px; }
+  .tc-latest { flex: 1 1 100%; }
+}

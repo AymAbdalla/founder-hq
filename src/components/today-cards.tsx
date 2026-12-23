@@ -1,11 +1,13 @@
 import { AppLink } from "@/components/app-link";
 import { AppFrame } from "@/components/app-frame";
+import { WeekStrip } from "@/components/done-grid";
 import { ItemGroup, ItemRow } from "@/components/items";
-import { STATUS_LABEL } from "@/components/projects";
+import { STATUS_LABEL, shortDate } from "@/components/projects";
 import { cardHref, openCountsLabel, type CardPageGroups, type CardTarget, type Counts, type OpenCounts, type ProjectCard } from "@/lib/items/today-cards";
 import type { ProjectColor } from "@/lib/projects/colors";
 import type { ProjectStatus } from "@/lib/projects/input";
 import type { Item } from "@/lib/items/data";
+import type { ProjectSummary } from "@/lib/activity";
 
 // "1 overdue · 2 today · 4 no date", zero counts left out. Overdue is red and also a word.
 function CountWords({ counts }: { counts: Counts }) {
@@ -75,10 +77,22 @@ export function ProjectCardLink({ card }: { card: ProjectCard<Item> }) {
 }
 
 // A card on the Projects list: every open task counted, the next step, and the project's page.
-export function ProjectListCard({ project, counts, next }: { project: { id: string; name: string; color: ProjectColor | null; status: ProjectStatus }; counts: OpenCounts; next: string | null }) {
+// With `detail`, the last item ticked done and the last 7 days sit under the card, outside its
+// link, so the card stays one tap target and the details are read out on their own.
+export function ProjectListCard({
+  project,
+  counts,
+  next,
+  detail,
+}: {
+  project: { id: string; name: string; color: ProjectColor | null; status: ProjectStatus };
+  counts: OpenCounts;
+  next: string | null;
+  detail?: Pick<ProjectSummary, "latest" | "week">;
+}) {
   const status = project.status === "active" ? undefined : STATUS_LABEL[project.status];
   const label = `${project.name}${status ? ` (${status.toLowerCase()})` : ""}: ${openCountsLabel(counts)}`;
-  return (
+  const card = (
     <CardLink
       href={`/projects/${project.id}`}
       name={project.name}
@@ -101,6 +115,25 @@ export function ProjectListCard({ project, counts, next }: { project: { id: stri
       }
       last={next ?? undefined}
     />
+  );
+  if (!detail) return card;
+  return (
+    <div className="tc-wrap" role="group" aria-label={`${project.name} details`}>
+      {card}
+      <div className="tc-extra">
+        <span className="tc-latest">
+          {detail.latest ? (
+            <>
+              <span>Latest done:</span> <span className="tc-latest-title">{detail.latest.title}</span>{" "}
+              <span className="tc-latest-date">· {shortDate(detail.latest.done_at)}</span>
+            </>
+          ) : (
+            "Nothing done yet"
+          )}
+        </span>
+        <WeekStrip week={detail.week} />
+      </div>
+    </div>
   );
 }
 

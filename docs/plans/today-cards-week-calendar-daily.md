@@ -105,10 +105,17 @@ Defaults chosen by the builder. Each is cheap to change.
   four smaller ones were fixed in ac935fc (must-do required, link check matches the database,
   the demo-limit message only for the demo limit, no pause before a challenge starts).
 
+- **Projects details are behind a link.** Decided Dec 22: cards stay short, and a "Show
+  details" link above them adds the last item ticked done and the last 7 days under every
+  card ("Hide details" removes them). It is a plain link (`?details=1`), so it works by touch,
+  by keyboard and before the script loads, and it is outside the card's own link. The choice
+  holds through search and the status tabs; it is not remembered between visits.
+
 ## Needs Aym
 
-- The Projects list no longer shows "latest done" and the 7-day strip that the spec asks for
-  (P16, S8-F2). Keep the cards and change the spec, or put those two back on the cards.
+- Spec wording for P16: the Projects list is cards again, and "latest done" and the 7-day strip
+  show only after "Show details". The spec still says rows that always show them. The spec is
+  not edited here; it needs Aym's yes.
 - The spec (`docs/SPEC.md`) is not edited here. If this is kept, the spec needs sections for
   Today cards, the calendar change (it removes the month view that slice 28 added) and Daily.
 - Yes to push and open the draft pull request.

@@ -194,7 +194,7 @@ test("ticking items done fills today's square, the year count and the numbers (c
   await expect(grid.getByText("Days not listed had nothing done.")).toBeVisible();
 });
 
-test("a project's grid covers the whole year (check S8-F1)", async ({ page }) => {
+test("a project's grid covers the whole year, and its 7-day strip names each day (check S8-F1, S8-F2)", async ({ page }) => {
   const email = await signInNewAccount(page, "views-project-year");
   const projectPage = await newProject(page, "Little Radio");
   const owner = `(select id from auth.users where email = ${sqlText(email)})`;
@@ -206,9 +206,17 @@ test("a project's grid covers the whole year (check S8-F1)", async ({ page }) =>
   await expect(row(group(page, "Recently done"), "Record the intro")).toBeVisible();
   await page.goto(projectPage);
   await expect(page.getByRole("region", { name: "Done work" })).toContainText("2 done in the last year");
+
+  // The 7-day strip is under the card once details are shown, and names each day (check S8-F2).
+  const today = await browserDate(page);
+  const dayLabel = new Date(`${today}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+  await page.goto("/projects?details=1");
+  const strip = page.getByRole("region", { name: "Projects" }).getByRole("img", { name: /Last 7 days/ });
+  await expect(strip).toHaveAttribute("aria-label", new RegExp(`${dayLabel}: 1`));
+  await expect(strip).toHaveAttribute("aria-label", /(\w{3} \d{1,2}: \d+[,.] ?){7}/);
 });
 
-test("project cards show the open count in words and the next step, and open the project", async ({ page }) => {
+test("project cards show the open count and next step; details show latest done and the last 7 days", async ({ page }) => {
   await signInNewAccount(page, "views-rows");
   await newProject(page, "Weekend Hauling");
   await addItem(page, { title: "Have an idea", kind: "Idea" });
@@ -221,6 +229,30 @@ test("project cards show the open count in words and the next step, and open the
   const projectCard = page.getByRole("region", { name: "Projects" }).getByRole("link", { name: /^Weekend Hauling:/ });
   await expect(projectCard).toHaveAttribute("aria-label", "Weekend Hauling: 2 open, 1 with no date");
   await expect(projectCard.locator(".tc-top")).toHaveText("Book the dump run");
+
+  // Latest done and the last 7 days are hidden until asked for, then hidden again.
+  const list = page.getByRole("region", { name: "Projects" });
+  await expect(list.getByRole("img", { name: /Last 7 days/ })).toHaveCount(0);
+  await expect(list).not.toContainText("Wash the truck");
+  // The control is a plain link, so the keyboard reaches and opens it.
+  const show = page.getByRole("link", { name: "Show details" });
+  await show.focus();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/details=1/);
+  const details = page.getByRole("group", { name: "Weekend Hauling details" });
+  await expect(details).toContainText("Latest done: Wash the truck");
+  await expect(details.getByRole("img", { name: /Last 7 days: done items on 1 of 7 days/ })).toBeVisible();
+  // The details are not part of the card's link, and there is still one link per project.
+  await expect(projectCard).not.toContainText("Wash the truck");
+  await expect(list.getByRole("link")).toHaveCount(1);
+  // Details stay on through a search and a status tab.
+  await page.getByRole("searchbox", { name: "Find a project" }).fill("Weekend");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/details=1/);
+  await expect(details).toContainText("Latest done: Wash the truck");
+  await page.getByRole("link", { name: "Hide details" }).click();
+  await expect(list.getByRole("img", { name: /Last 7 days/ })).toHaveCount(0);
+
   await projectCard.click();
   await expect(page.getByRole("heading", { level: 1, name: "Weekend Hauling" })).toBeVisible();
 });
