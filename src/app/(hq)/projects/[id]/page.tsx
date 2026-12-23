@@ -72,7 +72,7 @@ export default async function ProjectPage({
       <p className="facts">
         <span>{STATUS_LABEL[project.status]}</span>
         {project.kind && <span>{project.kind}</span>}
-        <span>Updated {shortDate(project.updated_at)}</span>
+        <span>Updated {shortDate(project.updated_at, zone)}</span>
       </p>
       {project.summary && <p className="lede">{project.summary}</p>}
 

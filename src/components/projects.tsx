@@ -43,6 +43,7 @@ export function ProjectNotFound({ failed }: { failed: boolean }) {
   );
 }
 
-export function shortDate(iso: string, timeZone = "UTC"): string {
+// The day in the person's own time zone. The zone is required, so no caller can fall back to UTC by leaving it out.
+export function shortDate(iso: string, timeZone: string): string {
   return shortDateIn(iso, timeZone);
 }

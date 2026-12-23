@@ -360,4 +360,17 @@ test.describe("Projects details at computer width, in New York", () => {
       expect(room.cut ? room.width : 999, `title width at ${width}`).toBeGreaterThanOrEqual(150);
     }
   });
+
+  // Recheck of slices 32 to 35: the "Updated" date on a project's page used the UTC day.
+  test("a project's Updated date is the person's own day", async ({ page }) => {
+    const email = await signInNewAccount(page, "views-updated-zone");
+    const owner = `(select id from auth.users where email = ${sqlText(email)})`;
+    // 9:44 pm on June 10 in New York is 01:44 on June 11 in UTC. Added straight to the database,
+    // because the app always stamps a change with the current time.
+    localSql(`insert into public.projects (account_id, name, updated_at) values (${owner}, 'Night Owl Press', '2026-06-11T01:44:00Z')`);
+    await page.goto("/projects");
+    await page.getByRole("region", { name: "Projects" }).getByRole("link", { name: /^Night Owl Press:/ }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Night Owl Press" })).toBeVisible();
+    await expect(page.getByText("Updated Jun 10, 2026")).toBeVisible();
+  });
 });

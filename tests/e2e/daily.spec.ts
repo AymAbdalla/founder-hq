@@ -424,7 +424,10 @@ test("no sideways scrolling at 390 and 320, tap targets of 44px, in light and da
         expect(await page.evaluate(() => document.documentElement.scrollWidth), `${scheme} ${width}px ${path}: scrolls sideways`).toBeLessThanOrEqual(width);
       }
       await page.goto("/daily");
-      const heights = await page.getByRole("list", { name: /Today's must-dos/ }).locator(".dmd-check").evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height));
+      // Wait for the list to load before measuring: counting straight away sometimes found none.
+      const checks = page.getByRole("list", { name: /Today's must-dos/ }).locator(".dmd-check");
+      await expect(checks).toHaveCount(4);
+      const heights = await checks.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height));
       expect(heights.length).toBe(4);
       for (const h of heights) expect(h, `${scheme} ${width}px tap target`).toBeGreaterThanOrEqual(44);
       for (const name of ["New challenge", "Add rule"]) {
