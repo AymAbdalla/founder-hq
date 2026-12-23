@@ -55,6 +55,21 @@ describe("a demo account is a separate account", () => {
   });
 });
 
+describe("Daily rows of a demo account and a real account", () => {
+  const challenge = { name: "30-day reset", length_days: 30, start_date: "2026-12-01", tracked_from: "2026-12-01", time_zone: "America/New_York" };
+
+  it("stay apart, in both directions, and cannot be written into the other account", async () => {
+    const mine = await demo.db.from("daily_challenges").insert(challenge).select("id").single();
+    const theirs = await real.db.from("daily_challenges").insert({ ...challenge, name: "Real-only challenge" }).select("id").single();
+    expect(mine.error).toBeNull();
+    expect(theirs.error).toBeNull();
+    expect((await demo.db.from("daily_challenges").select("id").eq("id", theirs.data!.id)).data).toEqual([]);
+    expect((await real.db.from("daily_challenges").select("id").eq("id", mine.data!.id)).data).toEqual([]);
+    expect((await demo.db.from("daily_must_dos").insert({ challenge_id: theirs.data!.id, title: "Planted", position: 0, added_on: "2026-12-01" })).error).not.toBeNull();
+    expect((await demo.db.from("daily_rules").insert({ account_id: real.id, area: "work", body: "Planted", position: 0 })).error).not.toBeNull();
+  });
+});
+
 describe("notification sign-ups", () => {
   const sign = (n: string) => ({ p_endpoint: `https://push.example.test/${n}-${Date.now()}`, p_p256dh: "p256dh-test", p_auth: "auth-test" });
 
@@ -88,6 +103,9 @@ describe("clean-up of old demo accounts", () => {
     const project = await oldDemo.db.from("projects").insert({ name: "Old demo project" }).select("id").single();
     await oldDemo.db.from("items").insert({ title: "Old demo item", project_id: project.data!.id });
     await freshDemo.db.from("items").insert({ title: "Fresh demo item" });
+    const oldChallenge = await oldDemo.db.from("daily_challenges").insert({ name: "Old demo challenge", length_days: 7, start_date: "2026-12-01", tracked_from: "2026-12-01", time_zone: "UTC" }).select("id").single();
+    await oldDemo.db.from("daily_must_dos").insert({ challenge_id: oldChallenge.data!.id, title: "Old demo must-do", position: 0, added_on: "2026-12-01" });
+    await oldDemo.db.from("daily_rules").insert({ area: "work", body: "Old demo rule", position: 0 });
     await oldReal.db.from("items").insert({ title: "Old real item" });
 
     localSql(`update auth.users set created_at = now() - interval '25 hours' where id in ('${oldDemo.id}', '${oldReal.id}')`);
@@ -98,6 +116,9 @@ describe("clean-up of old demo accounts", () => {
     expect(left.sort()).toEqual([freshDemo.id, oldReal.id].sort());
     expect(sqlRows(`select id from public.items where account_id = '${oldDemo.id}'`)).toEqual([]);
     expect(sqlRows(`select id from public.projects where account_id = '${oldDemo.id}'`)).toEqual([]);
+    for (const table of ["daily_challenges", "daily_must_dos", "daily_rules"]) {
+      expect(sqlRows(`select 1 as n from public.${table} where account_id = '${oldDemo.id}'`), table).toEqual([]);
+    }
     expect(sqlRows(`select id from public.items where account_id = '${oldReal.id}'`)).toHaveLength(1);
     expect(sqlRows(`select id from public.items where account_id = '${freshDemo.id}'`)).toHaveLength(1);
   });

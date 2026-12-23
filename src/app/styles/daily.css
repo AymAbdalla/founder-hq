@@ -21,7 +21,20 @@
 .dch-bar::-moz-progress-bar { background: var(--green); border-radius: 2px; }
 .dch-note { color: var(--amber); margin: 6px 0; }
 .dch-fix { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--line); }
-.dch-fix summary, .dend summary, .dfinished summary, .drule-edit summary { cursor: pointer; color: var(--text-2); min-height: 32px; display: flex; align-items: center; }
+.dch-fix summary, .dend summary, .dfinished summary { cursor: pointer; color: var(--text-2); min-height: 32px; display: flex; align-items: center; gap: 6px; }
+.dch-fix summary::before, .dend summary::before, .dfinished summary::before {
+  content: ""; width: 6px; height: 6px; margin: 0 4px 0 2px; border-right: 1.5px solid var(--text-3); border-bottom: 1.5px solid var(--text-3); transform: rotate(-45deg); flex: none;
+}
+.dch-fix details[open] > summary::before, .dend[open] > summary::before, .dfinished[open] > summary::before { transform: rotate(45deg); }
+.dch-fix summary:hover, .dend summary:hover, .dfinished summary:hover { color: var(--text); }
+/* "Edit" is a small button that opens a form */
+.drule-edit > summary {
+  cursor: pointer; list-style: none; display: inline-flex; align-items: center; justify-content: center; height: 32px; padding: 0 12px;
+  border: 1px solid var(--line-strong); border-radius: 8px; font-size: 13px; font-weight: 550; color: var(--text); background: var(--ground);
+}
+.drule-edit > summary::-webkit-details-marker { display: none; }
+.drule-edit > summary:hover { background: var(--ground-2); }
+.dsection > h2, .drules > h2 { max-width: 720px; }
 .dch-pause { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .dch-pause .dch-note { margin: 0; color: var(--text-2); }
 
@@ -80,6 +93,7 @@
 .dmanage-row > form { display: contents; }
 .dattempts { max-width: 720px; }
 .dattempts td { overflow-wrap: anywhere; }
+.dattempts thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .dend { margin-top: 8px; }
 .dend form { margin-top: 6px; }
 
@@ -99,9 +113,11 @@
   .dmd { min-height: 44px; }
   .dmd-check { min-height: 44px; }
   .dmd-check .check input { inset: -13px; width: 44px; height: 44px; }
-  .dch-fix summary, .dend summary, .dfinished summary, .drule-edit summary { min-height: 44px; }
+  .dch-fix summary, .dend summary, .dfinished summary { min-height: 44px; }
+  .drule-edit > summary { height: 44px; }
   .dch .btn.btn-small, .dform .btn.btn-small, .drule .btn.btn-small, .dmanage-row .btn.btn-small, .dend .btn.btn-small, .dcard { min-height: 44px; }
   .btn.btn-small.daily-new { height: 44px; }
+  .dmanage-main { flex-basis: 100%; }
   .dform-fields { grid-template-columns: 1fr; }
   .dform-grow { grid-column: auto; }
   .field-row { grid-template-columns: 1fr; }
