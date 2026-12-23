@@ -209,6 +209,8 @@ test("the chosen view is remembered after a reload and on a later visit", async 
   await page.goto("/calendar");
   await expect(days(page)).toHaveCount(7);
   await page.setViewportSize({ width: 390, height: 844 });
+  // The page notes the new width in its cookie; the next visit then opens on 3 days.
+  await expect.poll(async () => (await page.context().cookies()).find((c) => c.name === "hq-narrow")?.value).toBe("1");
   await page.goto("/calendar");
   await expect(days(page)).toHaveCount(3);
 });
@@ -576,14 +578,16 @@ test("computer: the days sit side by side in equal columns, and on a phone they 
   for (const [path, count] of [[THREE, 3], [WEEK, 7]] as const) {
     await page.goto(path);
     await expect(days(page)).toHaveCount(count);
+    await expect(days(page).last()).toBeVisible();
     const boxes = await days(page).evaluateAll((els) => els.map((e) => e.getBoundingClientRect()));
     expect(new Set(boxes.map((b) => Math.round(b.y))).size, "one row").toBe(1);
     expect(Math.max(...boxes.map((b) => b.width)) - Math.min(...boxes.map((b) => b.width))).toBeLessThanOrEqual(2);
   }
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(WEEK);
-  const boxes = await days(page).evaluateAll((els) => els.map((e) => e.getBoundingClientRect()));
-  for (let i = 1; i < boxes.length; i++) expect(boxes[i].y).toBeGreaterThan(boxes[i - 1].y);
+  await expect(days(page).last()).toBeVisible();
+  const boxes = await days(page).evaluateAll((els) => els.map((e) => e.getBoundingClientRect().y));
+  for (let i = 1; i < boxes.length; i++) expect(boxes[i]).toBeGreaterThan(boxes[i - 1]);
 });
 
 // Contrast between a text colour and the colour behind it, as WCAG measures it.
