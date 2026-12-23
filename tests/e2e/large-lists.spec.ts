@@ -38,8 +38,15 @@ test("1,001 items, waiting links and projects all show; none are silently left o
   await expect(todos.getByRole("listitem")).toHaveCount(1001);
   await expect(todos.getByRole("link", { name: "Record 1001" })).toBeVisible();
 
+  // Today shows one card with the count; the card's page holds all 1,001 rows.
   await page.goto("/");
-  await expect(page.getByRole("region", { name: "No date" }).getByRole("listitem")).toHaveCount(1001);
+  const card = page.getByRole("link", { name: "Big Project: 1001 with no date" });
+  await expect(card).toContainText("1001 no date");
+  await card.click();
+  const undated = page.locator("details.tc-fold", { hasText: "No date" });
+  await expect(undated.locator("summary")).toContainText("1001");
+  await undated.locator("summary").click();
+  await expect(undated.getByRole("listitem")).toHaveCount(1001);
 
   await page.goto("/inbox");
   await page.getByRole("link", { name: "Waits on everything" }).click();

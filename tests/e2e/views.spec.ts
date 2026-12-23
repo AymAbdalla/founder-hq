@@ -74,9 +74,14 @@ test("an item due yesterday is overdue in Today; a dateless idea is only in Ever
   await page.goto("/");
   await addItem(page, { title: "Send the Friday invoices", project: "Weekend Hauling", date: await browserDate(page, -1) });
   await addItem(page, { title: "Offer gift cards", kind: "Idea", project: "Weekend Hauling" });
-  await expect(row(group(page, "Overdue"), "Send the Friday invoices")).toBeVisible();
+  // Today is cards: the project's card counts one overdue item (not the idea) and names it.
+  const card = page.getByRole("link", { name: "Weekend Hauling: 1 overdue" });
+  await expect(card).toContainText("Send the Friday invoices");
   await page.reload();
   await expect(page.getByRole("main").getByRole("listitem").filter({ hasText: "Offer gift cards" })).toHaveCount(0);
+  await card.click();
+  await expect(row(group(page, "Overdue"), "Send the Friday invoices")).toBeVisible();
+  await expect(page.getByRole("main")).not.toContainText("Offer gift cards");
   await page.goto("/everything");
   await expect(row(everything(page), "Offer gift cards")).toBeVisible();
 });
@@ -127,7 +132,7 @@ test("an archived project's items are hidden from Today and found in Everything 
   await addItem(page, { title: "Return the shop keys", date: await browserDate(page) });
   await newProject(page, "New Shop");
   await page.goto("/");
-  await expect(row(group(page, "Today"), "Return the shop keys")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Old Shop: 1 due today" })).toContainText("Return the shop keys");
 
   await page.getByRole("navigation", { name: "Your projects" }).getByRole("link", { name: "Old Shop" }).click();
   await page.getByRole("button", { name: "Archive" }).click();
@@ -148,6 +153,16 @@ test("ticking items done fills today's square, the year count and the numbers (c
   for (const title of ["Record the intro", "Edit episode one", "Upload the trailer"]) {
     await addItem(page, { title, project: "Little Radio", date: today });
   }
+  // The items are ticked on the project's card page; the grid is on Today.
+  const tickOnCard = async (...titles: string[]) => {
+    await page.getByRole("link", { name: /^Little Radio:/ }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Little Radio" })).toBeVisible();
+    for (const title of titles) {
+      await page.getByRole("checkbox", { name: `Done: ${title}` }).check();
+      await expect(page.getByRole("checkbox", { name: `Done: ${title}` })).toHaveCount(0);
+    }
+    await page.goto("/");
+  };
   const grid = page.getByRole("region", { name: "Done work" });
   const square = grid.locator("[data-today]");
   const month = new Date(`${today}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
@@ -156,7 +171,7 @@ test("ticking items done fills today's square, the year count and the numbers (c
   await expect(grid).toContainText("0 done in the last year");
   await expect(square).toHaveAttribute("data-l", "0");
 
-  await page.getByRole("checkbox", { name: "Done: Record the intro" }).check();
+  await tickOnCard("Record the intro");
   await expect(grid).toContainText("1 done in the last year");
   await expect(square).toHaveAttribute("data-l", "1");
   const numbers = grid.locator("details");
@@ -166,8 +181,7 @@ test("ticking items done fills today's square, the year count and the numbers (c
   await openNumbers();
   await expect(monthRow.getByRole("cell").nth(1)).toHaveText("1");
 
-  await page.getByRole("checkbox", { name: "Done: Edit episode one" }).check();
-  await page.getByRole("checkbox", { name: "Done: Upload the trailer" }).check();
+  await tickOnCard("Edit episode one", "Upload the trailer");
   await expect(grid).toContainText("3 done in the last year");
   await expect(square).toHaveAttribute("data-l", "2");
   await expect(grid.getByRole("img")).toHaveAttribute("aria-label", /3 done in the last year\. Today: 3\./);
@@ -252,14 +266,30 @@ test("adding and ticking an item works with the keyboard alone (check 28, keyboa
   await expect(addBox(page).getByRole("status")).toContainText("Added “Plan the launch week”");
   await expect(addBox(page).getByLabel("New item")).toBeFocused();
 
+  // Today is cards: Tab to the "No project" card, open it, open its "No date" group, tick the item.
+  const nextFocused = async (target: Locator, tries: number) => {
+    for (let i = 0; i < tries; i++) {
+      if (await target.evaluate((el) => el === document.activeElement)) return;
+      await page.keyboard.press("Tab");
+    }
+  };
+  const card = page.getByRole("link", { name: /^No project:/ });
+  await nextFocused(card, 60);
+  await expect(card).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { level: 1, name: "No project" })).toBeVisible();
+  const summary = page.locator("details.tc-fold summary", { hasText: "No date" });
+  await nextFocused(summary, 60);
+  await expect(summary).toBeFocused();
+  await page.keyboard.press("Enter");
   const box = page.getByRole("checkbox", { name: "Done: Plan the launch week" });
-  for (let i = 0; i < 25; i++) {
-    if (await box.evaluate((el) => el === document.activeElement)) break;
-    await page.keyboard.press("Tab");
-  }
+  await nextFocused(box, 10);
   await expect(box).toBeFocused();
   await page.keyboard.press("Space");
-  await expect(row(group(page, "Done today"), "Plan the launch week")).toBeVisible();
+  await expect(box).toHaveCount(0);
+  await page.goto("/");
+  await page.locator("details.tc-done summary").click();
+  await expect(row(page.locator("details.tc-done"), "Plan the launch week")).toBeVisible();
 });
 
 test("at 400px no view scrolls sideways, in light and dark mode (check 27)", async ({ page }) => {

@@ -73,10 +73,15 @@ test("Try the demo, by keyboard, lands on Today with sample items and the banner
   await expect(banner(page).getByRole("button", { name: "Sign up" })).toBeVisible();
   // Not the first-run screen: the sample is there, and overdue work is shown as overdue.
   await expect(page.getByText("You have no projects or items yet.")).toHaveCount(0);
-  await expect(page.getByRole("region", { name: "Overdue", exact: true }).getByText(OVERDUE_TITLE)).toBeVisible();
-  await expect(page.getByRole("region", { name: "Today", exact: true }).getByRole("listitem")).not.toHaveCount(0);
+  // Today shows cards now: the project's card says it has something overdue and names it.
+  const pantry = page.getByRole("link", { name: /^Pocket Pantry: \d+ overdue/ });
+  await expect(pantry).toContainText("overdue");
+  await expect(pantry).toContainText(OVERDUE_TITLE);
   // The done-work grid has finished work to show (7 items were finished over the last weeks).
   await expect(page.getByRole("img", { name: /^7 done in the last year/ })).toBeVisible();
+  await pantry.click();
+  await expect(page.getByRole("region", { name: "Overdue", exact: true }).getByText(OVERDUE_TITLE)).toBeVisible();
+  await expect(page.getByRole("region", { name: "Today", exact: true }).getByRole("listitem")).not.toHaveCount(0);
 
   await page.goto("/projects");
   for (const name of SAMPLE_PROJECTS) await expect(page.getByRole("table", { name: "Projects" }).getByText(name)).toBeVisible();
@@ -102,6 +107,7 @@ test("Reset demo brings the sample back exactly, and a second visitor has a sepa
 
   // Change things: tick an item, add one of our own.
   await page.goto("/");
+  await page.getByRole("link", { name: /^Pocket Pantry: \d+ overdue/ }).click();
   await page.getByRole("checkbox", { name: `Done: ${OVERDUE_TITLE}` }).check();
   await addItem(page, "My own demo item");
   await page.goto("/everything");
