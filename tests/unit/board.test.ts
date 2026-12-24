@@ -26,6 +26,7 @@ function item(n: string, over: Partial<Item> = {}): Item {
     updated_at: "2026-12-01T00:00:00Z",
     project: active,
     waitsOn: [],
+    holdsUp: [],
     ...over,
   };
 }

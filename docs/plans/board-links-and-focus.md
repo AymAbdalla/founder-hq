@@ -285,3 +285,21 @@ three suggestions; the reason order (frees others, overdue, due today, started, 
 117. **(P73)** A project with A, then B waiting on A, then C waiting on B shows A, B, C left to right, and the list under it names the same three.
 118. **(P74)** Save a note from the board and from a project page: both are on the scratch pad. Make one into a to-do: it is in the chosen project and the note says which item it became. Account B sees none of A's notes.
 119. **(P75)** With a seeded account, each of the five stats shows the expected number and its text version agrees with its chart.
+
+## Decisions during build
+
+### Interpretations
+
+- Dec 24, slice 42: "Holding up" lists every task that waits on this one, with Open or Done
+  beside each, the same way "Waiting on" does. Counts and the facts line count only open ones.
+- Dec 24, slice 42: list rows keep "Waiting on: <titles>" (existing tests rely on it) and add
+  "Holding up N" as a count.
+
+### Deviations
+
+### Tradeoffs
+
+- Dec 24, slice 42: every `Item` now carries `holdsUp`, loaded in the same request as
+  `waitsOn` (one link query returns both ends). No extra trip to the database.
+
+### Open questions

@@ -7,7 +7,7 @@ import { requireSignedIn } from "@/components/signed-in";
 import { listItems } from "@/lib/items/data";
 import { KIND_LABEL, PRIORITY_LABEL, STATE_LABEL, itemRef } from "@/lib/items/input";
 import { currentToday } from "@/lib/time-zone";
-import { addWaitAction, removeWaitAction, setDoneFromPageAction, updateItemAction } from "../actions";
+import { addHoldAction, addWaitAction, removeHoldAction, removeWaitAction, setDoneFromPageAction, updateItemAction } from "../actions";
 
 export const metadata = { title: "Item · Founder HQ" };
 
@@ -17,6 +17,7 @@ const ERRORS: Record<string, string> = {
   "wait-cycle": "That would make these items wait on each other.",
   "wait-self": "An item can't wait on itself.",
   "wait-pick": "Choose an item to wait on.",
+  "hold-pick": "Choose an item that waits on this one.",
   wait: "Couldn't add that. Try again.",
   "wait-remove": "Couldn't remove that. Try again.",
 };
@@ -38,11 +39,18 @@ export default async function ItemPage({ params, searchParams }: { params: Promi
   const waitingOn = item.waitsOn.filter((w) => !w.done);
   const already = new Set(item.waitsOn.map((w) => w.id));
   const candidates = (open.ok ? open.value : []).filter((o) => o.id !== item.id && !already.has(o.id));
-  const groups = new Map<string, typeof candidates>();
-  for (const c of candidates) {
-    const key = c.project?.name ?? "Inbox";
-    groups.set(key, [...(groups.get(key) ?? []), c]);
-  }
+  const byProject = (list: typeof candidates) => {
+    const map = new Map<string, typeof candidates>();
+    for (const c of list) {
+      const key = c.project?.name ?? "Inbox";
+      map.set(key, [...(map.get(key) ?? []), c]);
+    }
+    return [...map.entries()];
+  };
+  const groups = byProject(candidates);
+  const holdingUp = item.holdsUp.filter((h) => !h.done);
+  const held = new Set(item.holdsUp.map((h) => h.id));
+  const holdGroups = byProject((open.ok ? open.value : []).filter((o) => o.id !== item.id && !held.has(o.id)));
 
   return (
     <AppFrame current={item.project ? "/projects" : "/inbox"} project={item.project?.id}>
@@ -65,6 +73,7 @@ export default async function ItemPage({ params, searchParams }: { params: Promi
         {item.priority && <span>{PRIORITY_LABEL[item.priority]} priority</span>}
         {due.text && <span className={due.tone}>{due.text}</span>}
         {!done && waitingOn.length > 0 && <span>Waiting on: {waitingOn.map((w) => w.title).join(", ")}</span>}
+        {!done && holdingUp.length > 0 && <span>Holding up: {holdingUp.map((h) => h.title).join(", ")}</span>}
       </p>
       <div className="actions">
         <form action={setDoneFromPageAction.bind(null, item.id, !done)}>
@@ -116,14 +125,14 @@ export default async function ItemPage({ params, searchParams }: { params: Promi
             ))}
           </ul>
         )}
-        {candidates.length > 0 ? (
+        {groups.length > 0 ? (
           <form action={addWaitAction.bind(null, item.id)} className="wait-add">
             <label htmlFor="waits-on">Item to wait on</label>
             <select id="waits-on" name="waitsOn" className="chip-select" defaultValue="">
               <option value="" disabled>
                 Choose an open item
               </option>
-              {[...groups.entries()].map(([name, list]) => (
+              {groups.map(([name, list]) => (
                 <optgroup key={name} label={name}>
                   {list.map((c) => (
                     <option key={c.id} value={c.id}>
@@ -141,6 +150,53 @@ export default async function ItemPage({ params, searchParams }: { params: Promi
           <p className="muted small">No other open items to wait on.</p>
         )}
         <p className="muted small">It shows in Today again once every item it waits on is done.</p>
+      </section>
+
+      <section className="waits" aria-labelledby="holds-head">
+        <h2 id="holds-head">Holding up</h2>
+        {item.holdsUp.length === 0 ? (
+          <p className="empty-row">Nothing is waiting on this.</p>
+        ) : (
+          <ul className="rows">
+            {item.holdsUp.map((h) => (
+              <li key={h.id} className={h.done ? "row done" : "row"}>
+                <span className="row-main">
+                  <AppLink className="title" href={`/items/${h.id}`}>
+                    {h.title}
+                  </AppLink>
+                </span>
+                <span className="due">{h.done ? "Done" : "Open"}</span>
+                <form action={removeHoldAction.bind(null, item.id, h.id)}>
+                  <button type="submit" className="link-btn" aria-label={`${h.title} no longer waits on this`}>
+                    Remove
+                  </button>
+                </form>
+              </li>
+            ))}
+          </ul>
+        )}
+        {holdGroups.length > 0 && (
+          <form action={addHoldAction.bind(null, item.id)} className="wait-add">
+            <label htmlFor="holds-up">Item that waits on this</label>
+            <select id="holds-up" name="waiter" className="chip-select" defaultValue="">
+              <option value="" disabled>
+                Choose an open item
+              </option>
+              {holdGroups.map(([name, list]) => (
+                <optgroup key={name} label={name}>
+                  {list.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.title}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
+            <button type="submit" className="btn btn-small">
+              Add
+            </button>
+          </form>
+        )}
       </section>
     </AppFrame>
   );

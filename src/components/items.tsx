@@ -53,6 +53,7 @@ export function ItemRow({
   extra?: React.ReactNode;
 }) {
   const waitingOn = item.waitsOn.filter((w) => !w.done).map((w) => w.title);
+  const holdingUp = item.holdsUp.filter((h) => !h.done).length;
   const icon = KIND_ICON[item.kind];
   const due = dueText(item, today, inOverdueGroup);
   const done = item.done_at !== null;
@@ -69,6 +70,7 @@ export function ItemRow({
             Waiting on: {waitingOn.join(", ")}
           </span>
         )}
+        {!done && holdingUp > 0 && <span className="holding">Holding up {holdingUp}</span>}
       </span>
       {icon && (
         <span className="kind" title={KIND_LABEL[item.kind]}>

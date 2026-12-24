@@ -156,6 +156,25 @@ export async function addWaitAction(id: string, form: FormData): Promise<void> {
   redirect(saved.ok ? `/items/${id}` : `/items/${id}?error=${WAIT_ERRORS[saved.message] ?? "wait"}`);
 }
 
+// The same link, added from the other side: `id` is the item being waited on (spec 3.3, "a
+// link can be added from either item").
+export async function addHoldAction(id: string, form: FormData): Promise<void> {
+  if (!isItemId(id)) redirect("/");
+  const waiter = text(form, "waiter");
+  if (!isItemId(waiter)) redirect(`/items/${id}?error=hold-pick`);
+  const saved = await addWait(waiter, id);
+  if (saved.ok) refresh();
+  redirect(saved.ok ? `/items/${id}` : `/items/${id}?error=${WAIT_ERRORS[saved.message] ?? "wait"}`);
+}
+
+// Removes a link from the page of the item being waited on, and stays on that page.
+export async function removeHoldAction(id: string, waiter: string): Promise<void> {
+  if (!isItemId(id) || !isItemId(waiter)) redirect("/");
+  const saved = await removeWait(waiter, id);
+  if (saved.ok) refresh();
+  redirect(saved.ok ? `/items/${id}` : `/items/${id}?error=wait-remove`);
+}
+
 export async function removeWaitAction(id: string, waitsOn: string): Promise<void> {
   if (!isItemId(id) || !isItemId(waitsOn)) redirect("/");
   const saved = await removeWait(id, waitsOn);
