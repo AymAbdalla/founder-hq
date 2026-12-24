@@ -89,7 +89,7 @@ test("Try the demo, by keyboard, lands on Today with sample items and the banner
   await expect(page.getByText("Ask a friend to proofread the sign-up page")).toBeVisible();
   await page.goto("/everything");
   await expect(items(page)).toHaveCount(SAMPLE_COUNT);
-  for (const path of ["/board", "/calendar", "/daily", "/notifications"]) {
+  for (const path of ["/board", "/calendar", "/daily", "/achievements", "/notifications"]) {
     await page.goto(path);
     await expect(banner(page)).toBeVisible();
   }

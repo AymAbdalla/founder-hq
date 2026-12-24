@@ -2,6 +2,7 @@ import { connection } from "next/server";
 import { AddItem } from "@/components/add-item";
 import { AppFrame } from "@/components/app-frame";
 import { DoneGrid } from "@/components/done-grid";
+import { AchievementsCard } from "@/components/achievements-card";
 import { DailyCard } from "@/components/daily-card";
 import { pickerProjects } from "@/components/items";
 import { requireSignedIn } from "@/components/signed-in";
@@ -52,7 +53,10 @@ export default async function Home() {
         <span className="when">{date}</span>
         <ViewSwitch current="list" />
       </div>
-      <DailyCard />
+      <div className="today-cards">
+        <DailyCard />
+        <AchievementsCard />
+      </div>
       <AddItem projects={projects} />
       {!open.ok && (
         <p role="alert" className="alert">

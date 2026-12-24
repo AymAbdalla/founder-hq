@@ -9,6 +9,7 @@ const VIEWS = [
   { path: "/board", name: "Board" },
   { path: "/calendar", name: "Calendar" },
   { path: "/daily", name: "Daily" },
+  { path: "/achievements", name: "Achievements" },
   { path: "/inbox", name: "Inbox" },
   { path: "/projects", name: "Projects" },
   { path: "/plans", name: "Plans" },
@@ -19,9 +20,9 @@ const VIEWS = [
 const PLACEHOLDERS = VIEWS.filter((v) => v.path === "/plans");
 const SIGNED_IN_ONLY = VIEWS.slice(1);
 // A phone keeps five tabs. Board and Calendar are reached from the switch at the top of Today
-// (plan slice 26) and Daily from its card there (plan slice 35); the Today tab stays marked
+// (plan slice 26), Daily and Achievements from their cards there; the Today tab stays marked
 // while one of them is open.
-const TABS = VIEWS.filter((v) => v.path !== "/board" && v.path !== "/calendar" && v.path !== "/daily");
+const TABS = VIEWS.filter((v) => v.path !== "/board" && v.path !== "/calendar" && v.path !== "/daily" && v.path !== "/achievements");
 const DARK_GROUND = "rgb(16, 19, 18)";
 const LIGHT_GROUND = "rgb(255, 255, 255)";
 
@@ -35,7 +36,7 @@ async function watchPolicyViolations(page: Page) {
 const violations = (page: Page) => page.evaluate(() => (window as unknown as { __csp: string[] }).__csp);
 const background = (page: Page) => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
 
-test("desktop: the main menu has eight links and marks the current page", async ({ page }) => {
+test("desktop: the main menu has nine links and marks the current page", async ({ page }) => {
   await signInNewAccount(page, "frame-nav");
   for (const view of VIEWS) {
     await page.goto(view.path);
