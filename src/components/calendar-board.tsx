@@ -12,7 +12,11 @@ import {
 import {
   moveItemDateAction,
   moveItemDateFormAction,
+  moveItemStateAction,
 } from "@/app/(hq)/items/actions";
+import { boardFlow, moveAnnouncement as stateAnnouncement } from "@/lib/items/board";
+import type { ItemState } from "@/lib/items/input";
+import { FLOW_LABEL, type FlowStatus } from "@/lib/items/links";
 import {
   fullDateLabel,
   moveAnnouncement,
@@ -21,6 +25,9 @@ import {
   stepDate,
 } from "@/lib/calendar";
 import { CalendarBlock, type CalendarCard } from "./calendar-block";
+import { TaskPanel } from "./task-panel";
+
+const PRIORITY_WORD = { high: "High", medium: "Medium", low: "Low" } as const;
 
 const OFFLINE = "HQ couldn't be reached. Try again when you're back online.";
 const BAD_DATE = "Choose a real date between 1970 and 2100.";
@@ -43,9 +50,13 @@ export function CalendarBoard({
 }) {
   const [shown, place] = useOptimistic(
     cards,
-    (current, move: { id: string; to: string }) =>
-      current.map((c) => (c.id === move.id ? { ...c, date: move.to } : c)),
+    (current, move: { id: string; to: string } | { id: string; state: ItemState }) =>
+      current.map((c) => {
+        if (c.id !== move.id) return c;
+        return "state" in move ? { ...c, state: move.state, done: move.state === "done" } : { ...c, date: move.to };
+      }),
   );
+  const [openId, setOpenId] = useState<string | null>(null);
   const [problem, setProblem] = useState("");
   const [announcement, setAnnouncement] = useState("");
   const [dragging, setDragging] = useState<string | null>(null);
@@ -65,6 +76,9 @@ export function CalendarBoard({
     [shown, days, today],
   );
   const byId = useMemo(() => new Map(shown.map((c) => [c.id, c])), [shown]);
+  // Waiting, Ready, Doing or Done for each task, read the same way the board reads it.
+  const flow = useMemo(() => boardFlow(shown.map((c) => ({ ...c, doneRank: 0, old: false }))), [shown]);
+  const statusOf = (id: string): FlowStatus => flow.status(id) ?? "ready";
 
   // A task that moved is a new element in its new place, so focus goes back to it there.
   useEffect(() => {
@@ -110,6 +124,36 @@ export function CalendarBoard({
     );
   }
 
+  // The side panel's moves: the same save as the board's, so the board shows the change the
+  // next time it is opened.
+  function setState(card: CalendarCard, to: ItemState) {
+    if (card.state === to) return;
+    const from = statusOf(card.id);
+    const stillWaiting = flow.waitingOn(card.id).length;
+    const landed: FlowStatus = to === "todo" ? (stillWaiting > 0 ? "waiting" : "ready") : to;
+    setProblem("");
+    setAnnouncement(stateAnnouncement(card.title, landed, to === "done" ? 0 : stillWaiting));
+    startTransition(async () => {
+      place({ id: card.id, state: to });
+      const back = (message: string) => {
+        setAnnouncement("");
+        setProblem(`Not saved: ${card.title} is back in ${FLOW_LABEL[from]}. ${message}`);
+      };
+      try {
+        const result = await moveItemStateAction(card.id, to);
+        if (!result.ok) back(result.message);
+      } catch {
+        back(OFFLINE);
+      }
+    });
+  }
+
+  function closePanel() {
+    const id = openId;
+    setOpenId(null);
+    if (id) root.current?.querySelector<HTMLElement>(`[data-card="${id}"] .cal-title`)?.focus();
+  }
+
   function key(e: React.KeyboardEvent, card: CalendarCard) {
     if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
     // Arrow keys inside the Move panel belong to its date field and buttons.
@@ -125,12 +169,17 @@ export function CalendarBoard({
     setDragging(null);
     setOver(null);
   };
+  const opened = openId ? byId.get(openId) : undefined;
+  // In the panel a link's "done" is the other task's state right now, when it is on screen.
+  const live = (links: CalendarCard["waitsOn"]) => links.map((l) => ({ ...l, done: byId.has(l.id) ? byId.get(l.id)?.state === "done" : l.done }));
 
   function block(card: CalendarCard, late: boolean) {
     return (
       <CalendarBlock
         key={card.id}
         card={card}
+        status={statusOf(card.id)}
+        onOpen={setOpenId}
         onKeyDown={(e) => key(e, card)}
         today={today}
         days={days}
@@ -227,6 +276,25 @@ export function CalendarBoard({
           );
         })}
       </div>
+      {opened && (
+        <TaskPanel
+          task={{
+            id: opened.id,
+            title: opened.title,
+            ref: opened.ref,
+            status: statusOf(opened.id),
+            project: opened.project,
+            due: [fullDateLabel(opened.date), opened.time ?? ""].filter(Boolean).join(" · "),
+            dueTone: "",
+            priority: opened.priority ? PRIORITY_WORD[opened.priority] : null,
+            kind: opened.reminder ? "Reminder" : null,
+            waitsOn: live(opened.waitsOn),
+            holdsUp: live(opened.holdsUp),
+          }}
+          onMove={(to) => setState(opened, to)}
+          onClose={closePanel}
+        />
+      )}
     </div>
   );
 }

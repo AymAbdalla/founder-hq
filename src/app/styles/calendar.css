@@ -32,13 +32,19 @@
 .cal-overdue .cal-blocks { padding: 0 8px 8px; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); align-items: start; }
 
 /* The days. */
-.cal-days { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 1px solid var(--line); border-radius: 6px; }
+/* The days scroll inside their own box, as tall as the window allows, and each day's name
+   stays at the top of its column (spec P56). */
+.cal-days { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 1px solid var(--line); border-radius: 6px; max-height: max(320px, calc(100dvh - 250px)); overflow-y: auto; overscroll-behavior: contain; }
 .cal-days[data-days="7"] { grid-template-columns: repeat(7, minmax(0, 1fr)); }
-.cal-day { min-width: 0; min-height: 220px; padding: 10px 8px; border-left: 1px solid var(--line); }
+.cal-day { min-width: 0; min-height: 220px; padding: 0 8px 10px; border-left: 1px solid var(--line); }
 .cal-day:first-child { border-left: 0; }
 .cal-day[data-today] { background: var(--green-tint); }
 .cal-day[data-over] { outline: 2px dashed var(--line-strong); outline-offset: -3px; }
-.cal-day h3 { display: flex; align-items: center; flex-wrap: wrap; margin: 0 0 8px; font-size: 13px; line-height: 20px; font-weight: 650; color: var(--text); }
+.cal-day h3 {
+  display: flex; align-items: center; flex-wrap: wrap; margin: 0 -8px 8px; padding: 9px 8px 7px; font-size: 13px; line-height: 20px; font-weight: 650; color: var(--text);
+  position: sticky; top: 0; z-index: 2; background: var(--ground); border-bottom: 1px solid var(--line);
+}
+.cal-day[data-today] h3 { background: var(--green-tint); }
 .cal-today-tag { display: inline-block; font-size: 11px; line-height: 16px; padding: 0 5px; margin-left: 6px; border-radius: 3px; background: var(--green); color: var(--green-ink); font-weight: 600; }
 .cal-none { margin: 0; color: var(--text-2); font-size: 13px; }
 
@@ -62,6 +68,9 @@
 .cal-time { font-variant-numeric: tabular-nums; }
 .cal-tag { padding: 0 4px; border: 1px solid var(--line-strong); border-radius: 3px; font-size: 11px; line-height: 16px; }
 .cal-done { color: var(--green); font-weight: 600; }
+.cal-state { color: var(--text-2); }
+.cal-state[data-s="waiting"] { color: var(--amber); }
+.cal-state[data-s="doing"] { color: var(--text); font-weight: 600; }
 .cal-due { color: var(--text); }
 
 /* The priority mark: a shape in the text colour (never the project's colour) and the word. */
@@ -111,10 +120,12 @@
   .cal-modes { margin-left: 0; }
   .cal-modes a { min-height: 40px; }
 
-  .cal-days, .cal-days[data-days="7"] { display: block; border: 0; }
-  .cal-day { min-height: 0; padding: 12px 0; border-left: 0; border-top: 1px solid var(--line); }
+  /* The page scrolls, and the name of the day being read stays at the top of the screen. */
+  .cal-days, .cal-days[data-days="7"] { display: block; border: 0; max-height: none; overflow: visible; }
+  .cal-day { min-height: 0; padding: 0 0 12px; border-left: 0; border-top: 1px solid var(--line); }
   .cal-day[data-today] { padding-left: 8px; padding-right: 8px; }
-  .cal-day h3 { font-size: 15px; }
+  .cal-day h3 { font-size: 15px; margin: 0 0 8px; padding: 10px 0 8px; border-bottom: 0; }
+  .cal-day[data-today] h3 { margin: 0 -8px 8px; padding: 10px 8px 8px; }
   .cal-title { font-size: 15px; line-height: 22px; }
   .cal-meta { font-size: 13px; }
   .cal-move summary { min-height: 40px; min-width: 40px; padding: 0 14px; font-size: 14px; justify-content: center; }

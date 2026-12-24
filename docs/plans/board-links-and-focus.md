@@ -316,6 +316,11 @@ three suggestions; the reason order (frees others, overdue, due today, started, 
   (check 115), then the more urgent: overdue, due today, started, high priority. A task with
   no reason to give is not suggested, so Start here can hold fewer than three.
 - Dec 24, slice 45: "Frees N" counts tasks in other projects too.
+- Dec 24, slice 46: on a computer the days scroll inside their own box and each day's name
+  stays at the top of its column. On a phone, where the days are stacked, the page scrolls and
+  the name of the day being read stays at the top of the screen.
+- Dec 24, slice 46: on the calendar Waiting and Ready are worked out from the tasks on screen
+  plus the links loaded with the page, the same way the board does it.
 
 ### Deviations
 

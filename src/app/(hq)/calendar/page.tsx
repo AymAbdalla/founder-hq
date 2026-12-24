@@ -8,6 +8,7 @@ import { ViewSwitch } from "@/components/view-switch";
 import { parseDate, periodDays } from "@/lib/calendar";
 import { currentView } from "@/lib/calendar-view";
 import { listItems } from "@/lib/items/data";
+import { itemRef } from "@/lib/items/input";
 import { currentSort } from "@/lib/items/sort";
 import { orderItems } from "@/lib/items/views";
 import { currentToday } from "@/lib/time-zone";
@@ -40,6 +41,10 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
       date: item.due_date as string,
       time: item.due_time ? item.due_time.slice(0, 5) : null,
       done: item.done_at !== null,
+      state: item.state,
+      ref: itemRef(item.ref_number),
+      waitsOn: item.waitsOn,
+      holdsUp: item.holdsUp,
       priority: item.priority,
       project: item.project?.name ?? null,
       color: item.project?.color ?? null,
