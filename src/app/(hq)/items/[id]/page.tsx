@@ -176,7 +176,7 @@ export default async function ItemPage({ params, searchParams }: { params: Promi
           </ul>
         )}
         {holdGroups.length > 0 && (
-          <form action={addHoldAction.bind(null, item.id)} className="wait-add">
+          <form action={addHoldAction.bind(null, item.id)} className="hold-add">
             <label htmlFor="holds-up">Item that waits on this</label>
             <select id="holds-up" name="waiter" className="chip-select" defaultValue="">
               <option value="" disabled>

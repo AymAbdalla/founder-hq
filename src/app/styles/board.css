@@ -1,51 +1,144 @@
-/* Board (plan slice 27): three columns by state. Rows and fine borders, no heavy cards.
-   State is always in words (the column heading), never by colour alone. */
-.board-help { margin: 0 0 8px; color: var(--text-3); font-size: 13px; max-width: 70ch; }
-.board-status { margin: 0 0 12px; min-height: 20px; font-size: 13px; color: var(--text-2); }
+/* Board (spec P55): four columns. Fine borders, small cards. State is always in words (the
+   column heading, the bar's words), never by colour alone. */
+.board-root { position: relative; }
+.board-status { margin: 0 0 8px; min-height: 20px; font-size: 13px; color: var(--text-2); }
+.board-status[data-warn="true"] { color: var(--amber); }
 .board-alert { margin: 0 0 12px; padding: 8px 12px; border: 1px solid var(--red); border-radius: 6px; color: var(--red); font-size: 14px; }
 .board-nothing { color: var(--text-2); max-width: 60ch; margin: 0; padding: 18px 0; border-top: 1px solid var(--line); }
 .board-nothing a { color: var(--text); }
+.board-search { flex: 1 1 180px; max-width: 280px; }
 
-.board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; }
-.board-col { min-width: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--ground-2); padding: 0 10px 10px; }
+/* The bar: one line of colour and the same thing in words. */
+.board-progress { margin: 0 0 6px; }
+.board-bar { display: block; width: 100%; height: 8px; border-radius: 4px; overflow: hidden; background: var(--ground-3); }
+.board-bar rect[data-s="done"] { fill: var(--green); }
+.board-bar rect[data-s="doing"] { fill: var(--text); }
+.board-bar rect[data-s="ready"] { fill: var(--line-strong); }
+.board-bar rect[data-s="waiting"] { fill: var(--amber); }
+.board-progress-words { margin: 6px 0 0; display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: 13px; color: var(--text-2); }
+.board-progress-words span::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; background: var(--line-strong); }
+.board-progress-words [data-s="done"]::before { background: var(--green); }
+.board-progress-words [data-s="doing"]::before { background: var(--text); }
+.board-progress-words [data-s="waiting"]::before { background: var(--amber); }
+
+/* Each column is as tall as the window allows; its name stays put and its cards scroll. */
+.board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; align-items: start; }
+.board-col {
+  min-width: 0; display: flex; flex-direction: column; max-height: max(360px, calc(100dvh - 290px));
+  border: 1px solid var(--line); border-radius: 8px; background: var(--ground-2);
+}
 .board-col[data-over="true"] { outline: 2px dashed var(--focus); outline-offset: 2px; background: var(--ground-3); }
-.page .board-head { margin: 0 0 8px; padding: 0 2px; height: 38px; gap: 6px; font-size: 13px; font-weight: 600; color: var(--text); }
-.board-head .n { font-weight: 400; color: var(--text-3); }
+.page .board-head { flex: none; margin: 0; padding: 0 12px; height: 38px; gap: 6px; font-size: 13px; font-weight: 600; color: var(--text); border-bottom: 1px solid var(--line); }
+.board-head .n { font-weight: 400; color: var(--text-3); margin-left: auto; }
 .board-note { font-weight: 400; color: var(--text-3); white-space: pre; }
-.board-empty { margin: 0; padding: 12px 2px; color: var(--text-3); font-size: 13px; }
+.board-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 8px; overscroll-behavior: contain; }
+.board-empty { margin: 0; padding: 8px 4px; color: var(--text-3); font-size: 13px; }
 .board-drop { margin: 0 0 8px; padding: 8px; border: 1px dashed var(--line-strong); border-radius: 6px; font-size: 13px; color: var(--text-2); text-align: center; }
 .board-col[data-over="true"] .board-drop { border-color: var(--focus); color: var(--text); }
 
-.board-cards { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-.board-card { background: var(--ground); border: 1px solid var(--line); border-radius: 6px; padding: 10px 10px 8px; cursor: grab; overflow-wrap: anywhere; }
+.board-cards { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.board-card { background: var(--ground); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px 6px; cursor: grab; overflow-wrap: anywhere; }
 .board-card:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.board-card[data-open="true"] { border-color: var(--green); }
 .board-card[data-dragging="true"] { opacity: 0.45; }
-.board-title { color: var(--text); font-weight: 550; text-decoration: none; }
+.board-title {
+  color: var(--text); font-weight: 550; font-size: 13px; line-height: 18px; text-decoration: none;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
 .board-title:hover { text-decoration: underline; text-underline-offset: 3px; }
-.board-meta { margin: 4px 0 0; display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 13px; color: var(--text-3); }
+.board-meta { margin: 3px 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 1px 9px; font-size: 12px; line-height: 17px; color: var(--text-3); }
 .board-meta:empty { display: none; }
+.board-proj { display: inline-flex; align-items: center; gap: 5px; }
+.board-proj .pc-dot { width: 8px; height: 8px; border-radius: 2px; }
 .board-meta .due.late { color: var(--red); }
 .board-meta .due.soon { color: var(--amber); }
-.board-waiting { margin: 4px 0 0; display: flex; align-items: center; gap: 5px; font-size: 13px; color: var(--amber); }
-.board-waiting svg.i { width: 13px; height: 13px; flex: none; }
+.board-meta .board-waits { color: var(--amber); }
+.board-meta .board-holds { color: var(--green); }
 
-.board-move { margin-top: 8px; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.board-move { margin-top: 5px; display: flex; align-items: center; flex-wrap: wrap; gap: 5px; }
 .board-move form { margin: 0; }
 .board-move-label { font-size: 12px; color: var(--text-3); }
 .board-move-btn {
-  font: inherit; font-size: 13px; color: var(--text-2); background: var(--ground); cursor: pointer;
-  min-height: 32px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 6px;
+  font: inherit; font-size: 12px; color: var(--text-2); background: var(--ground); cursor: pointer;
+  min-height: 24px; padding: 0 8px; border: 1px solid var(--line); border-radius: 5px;
 }
-.board-move-btn:hover { color: var(--text); background: var(--ground-2); }
+.board-move-btn:hover { color: var(--text); background: var(--ground-2); border-color: var(--line-strong); }
 .board-move-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
-/* A phone: the columns stack as three sections, and the Move to buttons are about 44px tall.
-   No dragging is needed, and nothing scrolls sideways. */
+.board-older { margin-top: 8px; }
+.board-older summary { cursor: pointer; font-size: 13px; color: var(--text-2); padding: 6px 4px; border-radius: 5px; }
+.board-older summary:hover { color: var(--text); }
+.board-older summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.board-older .board-cards { margin-top: 6px; }
+
+.board-help { margin: 12px 0 0; font-size: 13px; color: var(--text-3); max-width: 70ch; }
+.board-help summary { cursor: pointer; }
+.board-help p { margin: 6px 0 0; }
+
+/* The four buttons that pick a column on a phone. */
+.board-tabs { display: none; }
+
+/* The side panel (shared with the calendar). On a computer it sits on the right, over the page. */
+.task-panel {
+  position: fixed; z-index: 30; top: 0; right: 0; bottom: 0; width: min(360px, 100vw); overflow-y: auto;
+  background: var(--ground); border-left: 1px solid var(--line-strong); padding: 16px 18px 28px;
+  box-shadow: -8px 0 24px rgb(0 0 0 / 0.08);
+}
+.task-panel:focus { outline: none; }
+.tp-head { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--text-3); }
+.tp-status { font-weight: 600; color: var(--text); padding: 1px 8px; border: 1px solid var(--line-strong); border-radius: 999px; }
+.tp-status[data-s="waiting"] { color: var(--amber); border-color: var(--amber); }
+.tp-status[data-s="done"] { color: var(--green); border-color: var(--green); }
+.tp-close { margin-left: auto; min-height: 32px; padding: 4px 8px; }
+.tp-title { margin: 12px 0 4px; font-size: 17px; line-height: 24px; font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
+.tp-meta { margin: 0; display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 13px; color: var(--text-2); }
+.tp-meta .due.late { color: var(--red); }
+.tp-meta .due.soon { color: var(--amber); }
+.tp-warn { margin: 12px 0 0; padding: 8px 10px; border: 1px solid var(--amber); border-radius: 6px; background: var(--amber-tint); color: var(--amber); font-size: 13px; }
+.tp-moves { margin: 14px 0 4px; display: flex; flex-wrap: wrap; gap: 8px; }
+.tp-links { margin-top: 18px; }
+.page .tp-links h3, .tp-links h3 { margin: 0; font-size: 13px; font-weight: 600; color: var(--text-2); padding-bottom: 6px; border-bottom: 1px solid var(--line); display: flex; gap: 6px; }
+.tp-links h3 .n { font-weight: 400; color: var(--text-3); }
+.tp-links ul { list-style: none; margin: 0; padding: 0; }
+.tp-links li { display: flex; align-items: baseline; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.tp-links li a { flex: 1; min-width: 0; color: var(--text); text-decoration: none; overflow-wrap: anywhere; }
+.tp-links li a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.tp-links li span { font-size: 12px; color: var(--text-3); }
+.tp-links li[data-done] a { color: var(--text-3); text-decoration: line-through; }
+.tp-empty { margin: 0; padding: 8px 0; font-size: 13px; color: var(--text-3); }
+.tp-open { margin: 20px 0 0; display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+
+/* A phone: one column at a time, picked from four buttons that carry the counts. The page
+   scrolls, the buttons stay at the top, and the Move to buttons are about 44px tall. Before the
+   page's code has loaded (no column picked yet) the four columns simply stack. */
 @media (max-width: 760px) {
+  .board-tabs {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 0 0 10px;
+    position: sticky; top: 0; z-index: 5; background: var(--ground); padding: 6px 0;
+  }
+  .board-tabs button {
+    font: inherit; font-size: 13px; min-height: 44px; padding: 2px 4px; cursor: pointer; color: var(--text-2);
+    background: var(--ground-2); border: 1px solid var(--line); border-radius: 6px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 17px;
+  }
+  .board-tabs button[aria-pressed="true"] { color: var(--text); border-color: var(--text); background: var(--ground); font-weight: 600; }
+  .board-tabs button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .board-tabs .n { font-weight: 400; color: var(--text-3); }
   .board { grid-template-columns: minmax(0, 1fr); gap: 12px; }
-  .board-move-btn { min-height: 44px; min-width: 44px; padding: 0 16px; }
+  .board-col { max-height: none; }
+  .board-scroll { overflow: visible; }
+  .board[data-tab="waiting"] .board-col:not([data-col="waiting"]),
+  .board[data-tab="ready"] .board-col:not([data-col="ready"]),
+  .board[data-tab="doing"] .board-col:not([data-col="doing"]),
+  .board[data-tab="done"] .board-col:not([data-col="done"]) { display: none; }
+  .board-move-btn { min-height: 44px; min-width: 44px; padding: 0 16px; font-size: 13px; }
   .board-move { gap: 8px; }
-  .board-card { cursor: default; }
+  .board-card { cursor: default; padding: 10px; }
+  .board-title { font-size: 14px; line-height: 20px; }
+  .board-meta { font-size: 13px; }
+  .board-search { max-width: none; }
+  .task-panel { top: auto; left: 0; width: auto; max-height: 82dvh; border-left: 0; border-top: 1px solid var(--line-strong); border-radius: 12px 12px 0 0; box-shadow: 0 -8px 24px rgb(0 0 0 / 0.12); padding-bottom: 40px; }
+  .tp-moves .btn, .tp-open .btn { min-height: 44px; }
 }
 @media (pointer: coarse) {
   .board-move-btn { min-height: 44px; min-width: 44px; }

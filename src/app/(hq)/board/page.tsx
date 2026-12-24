@@ -5,23 +5,27 @@ import { BoardView, type BoardCard } from "@/components/board-view";
 import { dueText } from "@/components/items";
 import { requireSignedIn } from "@/components/signed-in";
 import { ViewSwitch } from "@/components/view-switch";
-import { DONE_WINDOW_DAYS, INBOX_FILTER, boardColumns, parseBoardProject } from "@/lib/items/board";
-import { isWaiting, listItems, type Item } from "@/lib/items/data";
-import { KIND_LABEL, PRIORITY_LABEL } from "@/lib/items/input";
+import { DONE_SHORT_DAYS, DONE_WINDOW_DAYS, INBOX_FILTER, boardItems, parseBoardPriority, parseBoardProject, parseBoardSearch } from "@/lib/items/board";
+import { listItems, type Item } from "@/lib/items/data";
+import { KIND_LABEL, PRIORITIES, PRIORITY_LABEL, itemRef } from "@/lib/items/input";
 import { currentSort } from "@/lib/items/sort";
 import { listProjects } from "@/lib/projects/data";
 import { currentToday, hoursAgo } from "@/lib/time-zone";
 
 export const metadata = { title: "Board · Founder HQ" };
 
-// Plan slice 27: every item of the account in three columns by state (To do, Doing, Done).
-// Done shows the last 14 days. Items of archived projects stay out. The project filter lives in
-// the address (?project=<id> or ?project=inbox) and works without JavaScript.
+// Spec P55: every item of the account in four columns (Waiting, Ready, Doing, Done). Items of
+// archived projects stay out. The filters live in the address (?project=, ?priority=, ?q=) as a
+// plain form, so they work without JavaScript and the counts and the bar follow them.
 export default async function BoardPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   // Render per request so each page gets its own CSP nonce (security rule S1).
   await connection();
   await requireSignedIn();
-  const project = parseBoardProject((await searchParams).project);
+  const query = await searchParams;
+  const project = parseBoardProject(query.project);
+  const priority = parseBoardPriority(query.priority);
+  const q = parseBoardSearch(query.q);
+  const filtered = Boolean(project || priority || q);
   const [open, recent, projects, today, sort] = await Promise.all([
     listItems({ open: true }),
     listItems({ doneSince: hoursAgo(DONE_WINDOW_DAYS * 24) }),
@@ -38,23 +42,30 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
       items.push(item);
     }
   }
-  const columns = boardColumns(items, { now: new Date(), sort, project });
+  const now = new Date();
+  const recentFrom = now.getTime() - DONE_SHORT_DAYS * 86_400_000;
   const toCard = (item: Item): BoardCard => {
     const done = item.state === "done";
-    const waiting = !done && isWaiting(item) ? item.waitsOn.filter((w) => !w.done).map((w) => w.title).join(", ") : null;
+    const finished = item.done_at ? new Date(item.done_at).getTime() : 0;
+    const due = dueText(item, today);
     return {
       id: item.id,
       title: item.title,
+      ref: itemRef(item.ref_number),
       state: item.state,
+      doneRank: finished,
+      old: done && finished < recentFrom,
       project: item.project?.name ?? null,
-      due: dueText(item, today).text,
-      dueTone: dueText(item, today).tone,
+      projectColor: item.project?.color ?? null,
+      due: due.text,
+      dueTone: due.tone,
       priority: !done && item.priority ? PRIORITY_LABEL[item.priority] : null,
       kind: item.kind === "todo" ? null : KIND_LABEL[item.kind],
-      waitingOn: waiting,
+      waitsOn: item.waitsOn,
+      holdsUp: item.holdsUp,
     };
   };
-  const cards = [...columns.todo, ...columns.doing, ...columns.done].map(toCard);
+  const cards = boardItems(items, { now, sort, project, priority, q }).map(toCard);
   const choices = projects.ok ? projects.value : [];
 
   return (
@@ -73,6 +84,15 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
             </option>
           ))}
         </select>
+        <select name="priority" aria-label="Priority" className="chip-select" defaultValue={priority ?? ""}>
+          <option value="">Any priority</option>
+          {PRIORITIES.map((p) => (
+            <option key={p} value={p}>
+              {PRIORITY_LABEL[p]} priority
+            </option>
+          ))}
+        </select>
+        <input type="search" name="q" aria-label="Search titles" className="chip-input board-search" placeholder="Search titles" defaultValue={q ?? ""} maxLength={100} />
         <button type="submit" className="btn btn-small">
           Show
         </button>
@@ -84,12 +104,16 @@ export default async function BoardPage({ searchParams }: { searchParams: Promis
       )}
       {cards.length === 0 && !failed ? (
         <p className="board-nothing">
-          {project
-            ? "Nothing to show for this choice. Pick another project, or show all projects."
-            : "Nothing on the board yet."}{" "}
-          {!project && (
+          {filtered ? (
             <>
-              Add an item from <AppLink href="/">Today</AppLink>, the <AppLink href="/inbox">Inbox</AppLink> or a project, and it shows here under To do. You can also{" "}
+              Nothing matches these filters. <AppLink href="/board">Show everything</AppLink>
+            </>
+          ) : (
+            "Nothing on the board yet."
+          )}{" "}
+          {!filtered && (
+            <>
+              Add an item from <AppLink href="/">Today</AppLink>, the <AppLink href="/inbox">Inbox</AppLink> or a project, and it shows here under Ready. You can also{" "}
               <AppLink href="/import">import a plan</AppLink>.
             </>
           )}

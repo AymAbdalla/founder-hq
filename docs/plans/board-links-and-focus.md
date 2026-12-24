@@ -298,8 +298,24 @@ three suggestions; the reason order (frees others, overdue, due today, started, 
   what they link to directly, done or not. A chain that is finished from end to end is left out.
 - Dec 24, slice 43: the list under the chart is always open (the mockup had it folded), so the
   text version needs no click.
+- Dec 24, slice 44: the three filters are a plain form in the address (`?project=`, `?priority=`,
+  `?q=`) with a Show button, as the project filter already was. They work without script.
+- Dec 24, slice 44: a card's Move to buttons say To do, Doing and Done. "To do" lands the card
+  under Waiting or Ready from its links. The Left arrow does nothing on a Waiting or Ready card.
+- Dec 24, slice 44: Done lists the newest finished first (the other columns keep the list
+  order), so "six at first" are the latest six. Its count is everything done in the last 7 days.
+- Dec 24, slice 44: a plain click on a card's title opens the side panel. With a modifier key,
+  or before the page's code has loaded, the same link opens the task's own page.
+- Dec 24, slice 44: the warning for starting a waiting card shows in the board's status line
+  (amber, and read out) and in the side panel. The side panel's button says "Start anyway".
+- Dec 24, slice 44: on a phone the page scrolls and the four column buttons stay at the top.
+  On a computer each column scrolls inside itself, as tall as the window allows.
 
 ### Deviations
+
+- Dec 24, slice 44: before the page's code has loaded, a Move to button still saves through
+  the server but shows no warning for a waiting card, and a phone shows the four columns
+  stacked instead of one at a time. Both right themselves once the code loads.
 
 ### Tradeoffs
 
@@ -307,5 +323,9 @@ three suggestions; the reason order (frees others, overdue, due today, started, 
   `waitsOn` (one link query returns both ends). No extra trip to the database.
 - Dec 24, slice 43: titles in a box are cut at 24 characters with the full title as a tooltip
   and in the list. SVG text can't wrap by itself, and the page allows no script or inline style.
+- Dec 24, slice 44: the progress bar is drawn as SVG, because the content policy allows no
+  inline styles and a bar's widths can't come from a stylesheet.
+- Dec 24, slice 44: the side panel shows details and links but not the task's notes, to keep
+  the board's page small with many cards. "Open task" shows everything.
 
 ### Open questions
