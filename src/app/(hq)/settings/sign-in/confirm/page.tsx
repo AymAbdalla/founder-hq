@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 import { AppFrame } from "@/components/app-frame";
 import { AppLink } from "@/components/app-link";
@@ -17,7 +17,9 @@ export default async function ConfirmPage({ searchParams }: { searchParams: Prom
   await connection();
   await requireSignedIn();
   const { add } = await searchParams;
-  if (!isProvider(add) || !(await enabledProviders())[add] || (await isDemoAccount())) notFound();
+  // A demo account has no sign-in methods to add: back to Settings with the usual message.
+  if (await isDemoAccount()) redirect("/settings/sign-in?error=link");
+  if (!isProvider(add) || !(await enabledProviders())[add]) notFound();
   const supabase = await createSupabaseServerClient();
   const { data: hasPassword } = await supabase.rpc("has_password");
   const label = PROVIDER_LABEL[add];

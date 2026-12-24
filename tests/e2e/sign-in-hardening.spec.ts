@@ -81,6 +81,10 @@ test("a demo account can't start adding a provider", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1, name: "Today" })).toBeVisible();
   const response = await page.request.get("/auth/github?link=1", { maxRedirects: 0 });
   expect(response.headers()["location"]).toMatch(/\/settings\/sign-in\?error=link$/);
+  // The "Confirm it's you" step sends a demo account back to Settings the same way.
+  await page.goto("/settings/sign-in/confirm?add=github");
+  await expect(page).toHaveURL(/\/settings\/sign-in\?error=link$/);
+  await expect(page.getByRole("alert").filter({ hasText: "That sign-in method couldn't be added." })).toBeVisible();
 });
 
 test("too many wrong passwords are refused in words about passwords, not codes", async ({ page }) => {

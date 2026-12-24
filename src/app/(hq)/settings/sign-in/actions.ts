@@ -117,7 +117,7 @@ export async function savePassword(prev: PasswordSaveState, form: FormData): Pro
 
 // Removes a provider from the account. Refused when it is the only way in (the check runs here
 // and Supabase refuses it again on its side), and when it is the only method that uses the
-// account's email address and no other method has a verified address to take its place.
+// account's email address.
 export async function removeProvider(form: FormData): Promise<void> {
   const provider = form.get("provider");
   if (!isProvider(provider)) redirect("/settings/sign-in?error=remove");
@@ -127,15 +127,12 @@ export async function removeProvider(form: FormData): Promise<void> {
   const identity = data.identities.find((i) => i.provider === providerId(provider, standInMode()));
   if (!identity) redirect("/settings/sign-in");
   if (data.identities.length < 2) redirect("/settings/sign-in?error=last");
-  // When the only method that uses the account's email address is removed, the account moves
-  // to the address of a method it still has. The database allows that only for an address a
-  // provider has verified; with none, the removal is refused here, in words.
+  // An account's email address never changes (the database refuses it). Removing the only
+  // method that uses that address would make Supabase move the account to another address, so
+  // it is refused here, in words.
   const { email } = await ownEmail();
-  type Identity = (typeof data.identities)[number];
-  const carries = (i: Identity) => typeof i.identity_data?.email === "string" && i.identity_data.email.toLowerCase() === email.toLowerCase();
-  const verified = (i: Identity) => i.provider !== "email" && i.identity_data?.email_verified === true;
-  const others = data.identities.filter((i) => i !== identity);
-  if (carries(identity) && !others.some(carries) && !others.some(verified)) redirect("/settings/sign-in?error=address");
+  const carries = (i: (typeof data.identities)[number]) => typeof i.identity_data?.email === "string" && i.identity_data.email.toLowerCase() === email.toLowerCase();
+  if (carries(identity) && !data.identities.some((i) => i !== identity && carries(i))) redirect("/settings/sign-in?error=address");
   const { error: failed } = await supabase.auth.unlinkIdentity(identity);
   if (failed) {
     logEvent("sign_in_method_remove_failed", { provider, status: failed.status ?? null, code: failed.code ?? null });

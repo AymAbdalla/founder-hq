@@ -213,7 +213,7 @@ None open. Decisions made during the build, all on Dec 24:
 
 ## Going live with sign-in (slice 38)
 
-In this order. Each step is Aym's, and each needs its own yes. Steps 1 to 5 come before the new
+In this order. Each step is Aym's, and each needs its own yes. Steps 1 to 6 come before the new
 code is live.
 
 1. Confirm that "Confirm email" is on in the hosted Supabase settings (Authentication, Email).
@@ -229,22 +229,27 @@ code is live.
    ever completing. A row with only `email_change_sent_at` filled may be a change that already
    went through, so its `email` may not be the address the account started with: look at it
    before deciding anything else about that account.
-3. Apply the five new migrations to the hosted database, in this order:
+3. Apply the six new migrations to the hosted database, in this order:
    `20261224100000_has_password`, `20261224110000_drop_password_planted_before_verify`,
-   `20261224130000_refuse_email_change`, `20261224140000_password_needs_fresh_sign_in` and
-   `20261224150000_new_method_needs_proof`. All five are safe to apply before the new code is
-   live.
-4. Required, straight after step 3: blank every password on the hosted database
+   `20261224130000_refuse_email_change`, `20261224140000_password_needs_fresh_sign_in`,
+   `20261224150000_new_method_needs_proof` and `20261224160000_refuse_every_email_change`. All
+   six are safe to apply before the new code is live.
+4. Confirm the migrations took. This only reads:
+   `select event_object_table as "table", trigger_name, string_agg(event_manipulation, ', ') as "on" from information_schema.triggers where event_object_schema = 'auth' and event_object_table in ('users', 'identities') group by 1, 2 order by 1, 2;`
+   It must list `new_method_needs_fresh_sign_in` on `identities`, and
+   `drop_password_planted_before_verify`, `password_needs_fresh_sign_in` and
+   `refuse_email_change` on `users`. If one is missing, stop: do not go on to deploy.
+5. Required, straight after step 4: blank every password on the hosted database
    (`update auth.users set encrypted_password = '' where encrypted_password <> '';`). The
    trigger from step 3 only drops a password at the moment an address is verified, so it never
    cleans an address that was verified before it existed. HQ has never offered passwords, so
    no account loses one it chose through HQ. After this, the only way to have a password is to
    set one through HQ's pages.
-5. Hosted Supabase settings: minimum password length 10; manual linking on (Settings needs it
+6. Hosted Supabase settings: minimum password length 10; manual linking on (Settings needs it
    to add a provider). The emailed code, GitHub and the callback address are already set up.
-6. Merge and deploy. With nothing else done, the page shows GitHub, the emailed code and the
+7. Merge and deploy. With nothing else done, the page shows GitHub, the emailed code and the
    password link; Claude and Google have no button.
-7. Later, optional: Google (a Google OAuth client, then the Google provider in Supabase) and
+8. Later, optional: Google (a Google OAuth client, then the Google provider in Supabase) and
    Claude (an OAuth app at Anthropic, then a custom OIDC provider named `custom:claude` in
    Supabase). The keys go into Supabase's settings, not into HQ. Each button appears within a
    minute of its provider being switched on.
@@ -259,11 +264,11 @@ See "Old sign-ins" below for what that would add.
   the request and would refuse the change itself (migration `refuse_email_change`). Supabase
   sends its email before it saves, so the address asked for can still get one message; the
   link in it does nothing. HQ has no demo-to-real conversion: a demo ends at sign-up, which
-  makes a new account, so nothing HQ offers is lost. One change is let through (second round,
-  migration `new_method_needs_proof`): when the sign-in method an account's address came from
-  is removed, Supabase moves the account to the address of a method it still has, and that is
-  allowed when a provider has verified that address. Without such a method the removal is
-  refused, and Settings says what to add first.
+  makes a new account, so nothing HQ offers is lost. One side effect: the sign-in method an
+  account's address came from can't be removed while no other method uses that address,
+  because Supabase would move the account to another address. Settings says so in words, and
+  says the other methods keep working. (The second round let that move through for a verified
+  address; the third round took it back, see below.)
 - **Old sign-ins end when the password changes.** Chosen: ask the sign-in service, not a
   shorter token life. Every signed-in page now asks the service whether the sign-in is still
   open, and so does the proxy for every request that changes data; a password reset or change
@@ -297,4 +302,14 @@ See "Old sign-ins" below for what that would add.
   offers to try again. The cookie is kept. For a request that changes data, a failure or slow
   answer leaves things as they were (the database still checks the token).
 - **The go-live list looks for earlier email changes** (step 2 above).
+
+### Fixes after the second recheck (Dec 24, third round)
+
+- **Every email change is refused again** (migration `refuse_every_email_change`). The
+  exception added in the second round let someone with a sign-in a few minutes old add their
+  own GitHub, remove the emailed-code method and move the account to their own address. A test
+  walks that exact sequence. The proof before a new method is added stays.
+- **A demo account that opens "Confirm it's you"** goes back to Settings with the usual
+  message, not to a not-found page.
+- **The go-live list confirms the triggers are in place** after the migrations (step 4).
 

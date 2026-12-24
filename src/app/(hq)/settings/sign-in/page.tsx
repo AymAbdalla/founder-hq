@@ -15,7 +15,7 @@ const ERRORS: Record<string, string> = {
   link: "That sign-in method couldn't be added. Try again.",
   taken: "That account is already the sign-in for another HQ account, so it can't be added here.",
   remove: "That sign-in method couldn't be removed. Try again.",
-  address: "That sign-in method can't be removed: this account's email address comes from it, and no other method here has a verified address to take its place. Add one that does, then remove it.",
+  address: "That sign-in method can't be removed: this account's email address comes from it, and an account's address can't change. Your other sign-in methods keep working.",
   password: "You're signed in, but the password wasn't saved. Set it here.",
 };
 
