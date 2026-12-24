@@ -35,8 +35,25 @@ function writeFakeConfig() {
       `url = "http://host.docker.internal:${FAKE_GITHUB_PORT}"`,
       "email_optional = false",
       "",
+      // The same fake also plays the two other sign-in buttons. Supabase refuses a custom
+      // provider at a local address, so the tests' Claude button uses the built-in Keycloak
+      // provider and their Google button the built-in GitLab provider (HQ_TEST_SIGN_IN_STANDINS).
+      "[auth.external.keycloak]",
+      "enabled = true",
+      'client_id = "fake-standin-client"',
+      'secret = "fake-standin-client-value"',
+      `url = "http://host.docker.internal:${FAKE_GITHUB_PORT}/standin-claude"`,
+      "",
+      "[auth.external.gitlab]",
+      "enabled = true",
+      'client_id = "fake-standin-client"',
+      'secret = "fake-standin-client-value"',
+      `url = "http://host.docker.internal:${FAKE_GITHUB_PORT}/standin-google"`,
+      "",
     ].join("\n"),
-  );
+  )
+    // The approval page for AI tools is served by the copy of HQ under test.
+    .replace('site_url = "http://localhost:3000"', `site_url = "http://localhost:${process.env.HQ_E2E_PORT ?? 3100}"`);
   rmSync(fakeDir, { recursive: true, force: true });
   mkdirSync(join(fakeDir, "supabase"), { recursive: true });
   writeFileSync(join(fakeDir, "supabase", "config.toml"), fake);

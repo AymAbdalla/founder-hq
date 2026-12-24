@@ -10,6 +10,7 @@ import "./styles/demo.css";
 import "./styles/today.css";
 import "./styles/daily.css";
 import "./styles/achievements.css";
+import "./styles/sign-in.css";
 
 export const metadata: Metadata = {
   title: "Founder HQ",

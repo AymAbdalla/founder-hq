@@ -17,6 +17,10 @@ export default async function SettingsPage() {
       </div>
       <ul className="settings-list">
         <li>
+          <AppLink href="/settings/sign-in">Sign-in methods</AppLink>
+          <span>The ways you sign in: add a password or another provider.</span>
+        </li>
+        <li>
           <AppLink href="/import">Import a plan</AppLink>
           <span>Turn the unticked checkboxes of a plan or spec file into items.</span>
         </li>

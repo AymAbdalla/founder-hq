@@ -122,3 +122,35 @@ export async function allowDemoStart(): Promise<{ answer: string | null; failed:
   if (error) return { answer: null, failed: true };
   return { answer: typeof data === "string" ? data : null, failed: false };
 }
+
+// --- Sign-in providers (plan slice 38) ---
+// Whether a custom sign-in provider (such as `custom:claude`) exists and is switched on.
+// Supabase lists custom providers only to the master key, so this system question is asked
+// here; it runs before anyone is signed in and touches no account data. The answer is kept
+// for a minute. Any failure counts as off, so a broken button is never shown.
+const customProviderCache = new Map<string, { at: number; on: boolean }>();
+
+export async function customProviderEnabled(identifier: string): Promise<boolean> {
+  const cached = customProviderCache.get(identifier);
+  if (cached && Date.now() - cached.at < 60_000) return cached.on;
+  let on = false;
+  try {
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    if (url && key) {
+      const response = await fetch(`${url}/auth/v1/admin/custom-providers`, {
+        headers: { apikey: key, authorization: `Bearer ${key}` },
+        cache: "no-store",
+        signal: AbortSignal.timeout(3000),
+      });
+      if (response.ok) {
+        const body = (await response.json()) as { providers?: { identifier?: unknown; enabled?: unknown }[] };
+        on = (body.providers ?? []).some((p) => p.identifier === identifier && p.enabled === true);
+      }
+    }
+  } catch {
+    on = false;
+  }
+  customProviderCache.set(identifier, { at: Date.now(), on });
+  return on;
+}

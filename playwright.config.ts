@@ -31,6 +31,10 @@ export default defineConfig({
       VAPID_PUBLIC_KEY: process.env.HQ_TEST_VAPID_PUBLIC,
       VAPID_PRIVATE_KEY: process.env.HQ_TEST_VAPID_PRIVATE,
       VAPID_SUBJECT: "https://hq.example.test",
+      // Sign-in buttons for Claude and Google go to the tests' stand-in, and the leaked-password
+      // check asks the stand-in list instead of the real service.
+      HQ_TEST_SIGN_IN_STANDINS: "1",
+      HQ_PWNED_RANGE_URL: "http://127.0.0.1:54390/pwned/range/",
     },
     url: `http://localhost:${PORT}`,
     reuseExistingServer: false,

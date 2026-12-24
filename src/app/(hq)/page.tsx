@@ -1,6 +1,7 @@
 import { connection } from "next/server";
 import { AddItem } from "@/components/add-item";
 import { AppFrame } from "@/components/app-frame";
+import { FirstProject } from "./first-project";
 import { DoneGrid } from "@/components/done-grid";
 import { AchievementsCard } from "@/components/achievements-card";
 import { DailyCard } from "@/components/daily-card";
@@ -91,10 +92,11 @@ function FirstRun() {
       <p className="lede">You have no projects or items yet.</p>
       <h2 id="next-steps">Next steps</h2>
       <ol className="steps" aria-labelledby="next-steps">
-        <li>Add a project: something you are building.</li>
-        <li>Connect GitHub if the project has a repo, so its activity fills in by itself.</li>
-        <li>Add your first item: a to-do, reminder, idea or feature.</li>
+        <li>Name a project: something you are building.</li>
+        <li>Connect GitHub (optional), so an item ticks itself when its pull request merges.</li>
+        <li>Connect an agent (optional), so an AI tool you already use can read and add items.</li>
       </ol>
+      <FirstProject />
     </AppFrame>
   );
 }

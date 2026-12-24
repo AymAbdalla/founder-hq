@@ -1,0 +1,95 @@
+/* Sign-in page, password pages and Settings > Sign-in methods (plan slice 38). */
+
+/* The Claude button: Anthropic's button CSS, unchanged apart from where the dark version is
+   chosen. Their rules allow only the size and light-or-dark to change, so nothing else in HQ's
+   stylesheets may restyle `.claude-button`. Each size is calc(Nem / 14), N being its size in
+   pixels when the text is 14 pixels. */
+.claude-button {
+  --claude-button-fill: #FFFFFF;
+  --claude-button-fill-hover: #F5F4ED;
+  --claude-button-text: #141413;
+  --claude-button-border: #87867F;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(10em / 14);
+  box-sizing: border-box;
+  min-height: calc(40em / 14);
+  padding: calc(8em / 14) calc(12em / 14);
+  border: 1px solid var(--claude-button-border);
+  border-radius: calc(8em / 14);
+  background: var(--claude-button-fill);
+  font: 500 0.875rem/1.4286 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-size: 0.875rem;
+  letter-spacing: normal;
+  text-transform: none;
+  cursor: pointer;
+}
+/* The dark button, when HQ is dark: by the theme switch, or by the device when no theme is saved. */
+:root[data-theme="dark"] .claude-button {
+  --claude-button-fill: #141413;
+  --claude-button-fill-hover: #262624;
+  --claude-button-text: #FAF9F5;
+  --claude-button-border: #73726C;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .claude-button {
+    --claude-button-fill: #141413;
+    --claude-button-fill-hover: #262624;
+    --claude-button-text: #FAF9F5;
+    --claude-button-border: #73726C;
+  }
+}
+.claude-button,
+.claude-button:link,
+.claude-button:visited,
+.claude-button:hover,
+.claude-button:focus,
+.claude-button:active {
+  color: var(--claude-button-text);
+  text-decoration: none;
+}
+.claude-button:hover { background: var(--claude-button-fill-hover); }
+.claude-button:focus-visible {
+  outline: 2px solid var(--claude-button-text);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--claude-button-fill);
+}
+.claude-button svg { flex: none; width: calc(20em / 14); height: calc(20em / 14); }
+.claude-button path { fill: #D97757; stroke: none; }
+
+/* The provider buttons: one column, each the full width, in the order the spec gives. */
+.auth-providers { display: flex; flex-direction: column; gap: 10px; margin: 0 0 18px; }
+.auth-providers .btn { gap: 10px; }
+.auth-providers .btn svg { width: 20px; height: 20px; flex: none; }
+.auth-or { display: flex; align-items: center; gap: 12px; color: var(--text-3); font-size: 13px; margin: 0 0 14px; }
+.auth-or::before, .auth-or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.auth .quiet-link { color: var(--text-2); text-underline-offset: 3px; }
+.auth .quiet-link:hover { color: var(--text); }
+.auth p.auth-alt { margin: 16px 0 0; }
+.auth p.hint { font-size: 13px; margin: -4px 0 0; }
+.auth p.status { color: var(--text); }
+.auth form .btn-row { display: flex; flex-direction: column; gap: 10px; }
+
+/* Settings > Sign-in methods */
+.methods { list-style: none; margin: 0; padding: 0; max-width: 640px; }
+.methods > li { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; align-items: center; padding: 14px 2px; border-bottom: 1px solid var(--line); }
+.methods h2 { font-size: 15px; font-weight: 600; margin: 0; height: auto; border: 0; }
+.methods .method-state { color: var(--text-2); font-size: 13px; grid-column: 1; }
+.methods .method-state b { color: var(--text); font-weight: 600; }
+.methods .method-action { grid-row: 1 / span 2; grid-column: 2; }
+.methods form.method-password { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; align-items: end; margin-top: 6px; }
+.methods form.method-password .field { display: flex; flex-direction: column; gap: 4px; flex: 1 1 220px; }
+.methods form.method-password input { height: 40px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--ground); width: 100%; }
+.methods form.method-password p { flex-basis: 100%; margin: 0; }
+.methods p.status { color: var(--green-text, var(--text)); }
+
+/* First run and the welcome page */
+.first-project { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; max-width: 480px; margin: 4px 0 20px; }
+.first-project .field { display: flex; flex-direction: column; gap: 4px; flex: 1 1 220px; }
+.first-project input { height: 40px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--ground); width: 100%; }
+.first-project p { flex-basis: 100%; margin: 0; }
+.next-cards { list-style: none; margin: 0 0 20px; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; max-width: 640px; }
+.next-cards li { border: 1px solid var(--line); border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 6px; }
+.next-cards a { color: var(--text); font-weight: 600; text-underline-offset: 3px; }
+.next-cards span { color: var(--text-2); font-size: 13px; }
