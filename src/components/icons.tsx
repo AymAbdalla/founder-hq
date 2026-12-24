@@ -75,10 +75,19 @@ const PATHS = {
       <path d="m5.4 8.2 1.8 1.8 3.4-3.8" />
     </>
   ),
+  trophy: (
+    <>
+      <path d="M5 2.5h6v3.2a3 3 0 0 1-6 0z" />
+      <path d="M5 3.6H2.8v.9A2.2 2.2 0 0 0 5 6.7M11 3.6h2.200v.9A2.200 2.200 0 0 1 11 6.700M8 8.700v2.600M5.500 13.500h5M6.300 11.300h3.400" />
+    </>
+  ),
+  // Settings: two sliders. It was a ring with eight spokes, which read as the sun of the
+  // light and dark switch beside it.
   gear: (
     <>
-      <circle cx="8" cy="8" r="2.2" />
-      <path d="M8 1.8v1.7M8 12.5v1.7M1.8 8h1.7M12.5 8h1.7M3.6 3.6l1.2 1.2M11.2 11.2l1.2 1.2M3.6 12.4l1.2-1.2M11.2 4.8l1.2-1.2" />
+      <path d="M2 5h5.2M10.8 5H14M2 11h1.2M6.8 11H14" />
+      <circle cx="9" cy="5" r="1.8" />
+      <circle cx="5" cy="11" r="1.8" />
     </>
   ),
   wait: (

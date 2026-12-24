@@ -107,6 +107,15 @@ People who build, run and grow projects (apps, side projects, businesses) have m
 - **P64.** A must-do can carry an area and a link, which opens in a new tab and must be an `http` or `https` address. HQ does not log workouts or other activity itself.
 - **P65.** Daily is reached from its card on Today and from the side menu on a computer. One account can never read or change another account's challenges, must-dos, ticks, pauses or rules.
 
+### 3.4b Achievements
+
+**Agreed** *(Dec 24)*:
+- **P66. Badges:** Achievements shows 112 badges in 14 groups of 8. Each badge has its own picture, a name and a line saying how it is earned. Within a group the targets get harder.
+- **P67. Earning:** Badges are worked out from the account's own tasks, projects and Daily ticks each time they are shown. Nothing extra is logged and nothing is stored. A badge shows the day it was earned, in the user's own time zone. A badge locks again if the tasks behind it are deleted or reopened. One account's work never counts toward another account's badges.
+- **P68. States:** Every state is in words: "Earned" with the date, a count such as "7 of 10" on the next badge in each group, and "Locked" on the rest. Locked badges stay visible. The picture and its color are extra, never the only sign.
+- **P69. Place:** Achievements is its own page, reached from its card on Today and from the side menu on a computer. The card shows how many are earned and the closest one still to earn.
+- **P70. Settings icon:** The settings icon is two sliders, so it cannot be mistaken for the sun on the light and dark switch beside it.
+
 ### 3.5 Installable on phone and Mac
 
 **Agreed:**
@@ -357,6 +366,15 @@ Checks are done from the outside, in a browser, on a phone, or with an AI tool. 
 87. **(P63, P64)** Add a rule under an area: it shows under that area with nothing to tick. A must-do's link that is not an `http` or `https` address is refused in words, and what was typed is kept.
 88. **(P65)** Account B sees none of account A's challenges, must-dos, ticks, pauses or rules, cannot change them, and A's challenge page shows not found to B.
 
+**Added Dec 24 (Achievements)**
+
+89. **(P66, P68)** A new account opens Achievements: it says 0 of 112 earned and shows 112 badges, each with a picture, a name and how to earn it. The first badge of each of the 14 groups shows a count such as "0 of 1"; every other badge says "Locked".
+90. **(P67)** Finish five tasks on five days in a row, one of them high priority: the badges for 1 and 5 tasks done, 5 days in a row and 1 high-priority task say "Earned" with a date, and the badge for 10 tasks shows "5 of 10". Reopen one of the five: the 5-task badge is locked again.
+91. **(P67)** Account B, with nothing done, still shows 0 of 112 earned after account A earns badges.
+92. **(P69)** Today has an Achievements card showing how many are earned and the next one; it opens the page. The side menu on a computer has an Achievements link, marked as current on that page. On a phone the Today tab stays marked.
+93. **(P68)** At 390px wide the page does not scroll sideways, in light and dark, and loads with no content-policy violation.
+94. **(P70)** In the frame, the settings icon is two sliders and the theme switch is a sun or a moon.
+
 ## 6. Terms
 
 | Term | Meaning |
@@ -413,6 +431,8 @@ All decisions were made by Aym in chat on Nov 1, 2026 and recorded in docs/PLAN.
 | Today as project cards with two master cards; calendar as 3-day and week views with no month view; a Daily section with challenges and rules | Chat Dec 22: "add a project card for each project in the today section", "i don't wanna 30 day view of the cal, i want like a 3 day view or a week view", "add a section like that ... daily habits or rules or daily must dos" |
 | Projects uses the same cards, with latest done and the 7-day strip behind a details link (P16 changed) | Chat Dec 22: "the project cards should be the same way in the project section as well", then "concise and togeled maybe" |
 | P14 and P56 changed, checks 72 and 73 changed, P60 to P65 and checks 82 to 88 added to this spec | Chat Dec 22: "Update docs/SPEC.md to match what's built" |
+| Achievements: about 110 badges, earned from existing tasks and Daily ticks with no database change, each with its own picture drawn in code, on its own page opened from a card on Today and the side menu; a clearer settings icon | Chat Dec 24: "create achievements in founder hq", "figure out over 100 achievers and create them. and create cute images/badges for them as well", "fix the settings button gear icon it looks too similar to the day time/night time button icon", then the four numbered choices |
+| P66 to P70 and checks 89 to 94 added to this spec | Chat Dec 24: "Add the achievements point and its acceptance checks to docs/SPEC.md as you listed them" |
 
 ## 8. Open items
 

@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { addDays, todayIn } from "@/lib/dates";
 import { logEvent } from "@/lib/log";
 import { allRows } from "@/lib/supabase/all-rows";
@@ -55,8 +56,16 @@ export function buildView(challenge: Challenge, mustDos: MustDo[], ticks: Tick[]
   return { challenge, mustDos: [...mustDos].sort((a, b) => a.position - b.position || a.title.localeCompare(b.title)), ticks, pauses, today, progress, openPause };
 }
 
-// Every challenge of the account with what its progress needs, newest first.
-export async function loadChallenges(only?: string): Promise<DailyResult<ChallengeView[]>> {
+// Every challenge of the account with what its progress needs, newest first. Asked for with no
+// id, the answer is shared within one page render, so Today's Daily card and its Achievements
+// card read the tables once between them.
+export function loadChallenges(only?: string): Promise<DailyResult<ChallengeView[]>> {
+  return only ? readChallenges(only) : readAllChallenges();
+}
+
+const readAllChallenges = cache(() => readChallenges());
+
+async function readChallenges(only?: string): Promise<DailyResult<ChallengeView[]>> {
   const db = await createSupabaseServerClient();
   const challengesQuery = db.from("daily_challenges").select(CHALLENGE_COLUMNS).order("created_at", { ascending: false }).order("id");
   const [challenges, mustDos, pauses, ticks] = await Promise.all([
