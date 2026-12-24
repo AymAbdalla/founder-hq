@@ -167,26 +167,121 @@ Live updates across devices (plan slice 7), a hand-set Blocked column with a rea
 ordering cards by hand, subtasks, per-task progress bars, a month view, estimates or dates
 worked out from links (the spec rules those out), and slice 49.
 
-## Choices that are Aym's
+## Decisions (Aym, Dec 24, 2026: "Use its picks")
 
-1. **Columns.** *Pick: Waiting, Ready, Doing, Done, with Waiting and Ready worked out from
-   links.* No database change, and nothing to keep up by hand. A hand-set Blocked column
-   ("stuck on a person, with a reason") would be a stored state and a spec change; add it
-   later only if tasks turn out to be stuck on people more than on other tasks.
-2. **Starting a task that is still waiting.** *Pick: allow it, with a warning.* The mockup
-   shows the stricter version (Start switched off) so you can see it. Blocking is cleaner but
-   will get in the way when real life ran ahead of the list.
-3. **Board on a phone.** *Pick: one column at a time, with the four counts as buttons.* The
-   spec says stack them; stacked, four columns of 50 tasks is the long page you are leaving.
-4. **Done.** *Pick: last 7 days, six shown, "show older" up to 14 days.* Today it is 14 days,
-   all shown.
-5. **"Stuck in Doing".** *Pick: add the small `doing_since` column now.* The other way is to
-   wait for the activity list from slice 40 and work it out from there; that ties stats to
-   the other session's timing.
-6. **The progress bar.** *Pick: one bar for the filtered board (done this week, doing, ready,
-   waiting).* If you meant a bar on each task in Doing, tasks would need steps inside them
-   (subtasks), which is a bigger feature.
+1. **Columns:** Waiting, Ready, Doing, Done. Waiting and Ready are worked out from the links.
+   No hand-set Blocked column for now.
+2. **Starting a task that is still waiting:** allowed, with a warning that names how many
+   tasks it still waits on.
+3. **Board on a phone:** one column at a time, with the four counts as buttons.
+4. **Done:** the last 7 days, six shown, older on request up to 14 days.
+5. **"Stuck in Doing":** add the `doing_since` column in slice 48.
+6. **Progress bar:** one bar for the whole filtered board.
+
+The mockups match these (Start is "Start anyway" with a warning on a waiting task).
 
 Defaults taken without asking, cheap to change: Stats and Flow in the side menu on a computer
 and reached from Today and the project page on a phone; the Note button bottom right; at most
 three suggestions; the reason order (frees others, overdue, due today, started, priority).
+
+## Proposed spec wording (not in docs/SPEC.md yet; needs Aym's yes)
+
+"Task" below is what the spec calls an item.
+
+### Changed
+
+**3.3, "Waiting on"**
+
+- Old: "While it waits, it shows "Waiting on:" with their titles and stays out of Today. When
+  the last item it waits on is ticked done, it becomes ready by itself. There are no chains,
+  timelines or calculated start dates."
+- New: "While it waits, it shows "Waiting on:" with their titles and stays out of Today. When
+  the last item it waits on is ticked done, it becomes ready by itself. An item also shows
+  what it is **holding up**: the open items that wait on it. A link can be added from either
+  item. Items can never wait on each other in a loop. There are no timelines or calculated
+  start dates."
+
+**P53, State** (one sentence changes)
+
+- Old: ""Waiting on" stays a mark on the item, not a state."
+- New: ""Waiting on" stays a mark on the item, not a state. A To do item is shown as
+  **Waiting** while an item it waits on is open, and as **Ready** otherwise. An item that is
+  still waiting can be moved to Doing; HQ warns and says how many items it waits on."
+
+**P55, Board**
+
+- Old: "A board shows items in three columns, To do, Doing and Done, each with its name and a
+  count. ... The Done column shows the last 14 days. ... The board can be filtered by project.
+  At phone width the columns stack as sections."
+- New: "A board shows items in four columns, Waiting, Ready, Doing and Done, each with its
+  name and a count. Waiting and Ready are the To do items, sorted by HQ from their links, so
+  a card moved to either one becomes To do and lands where its links put it. The column names
+  stay in place and each column scrolls by itself. A card shows the title, project, priority,
+  due date and, in words, how many items it waits on and holds up. Choosing a card opens a
+  side panel with its details, its links and its moves; the panel's task link works without
+  the script. A card can still be moved by its Move controls, by the Left and Right arrow
+  keys, or by dragging with a mouse, and each move is announced to screen readers. Moving a
+  card to Done ticks the item; moving it out reopens it. Done shows the last 7 days, six
+  cards at first, with older ones on request up to 14 days. A bar above the columns shows, in
+  color and in words, how many items are done this week, doing, ready and waiting. The board
+  can be filtered by project and priority and searched by title; the counts and the bar
+  follow the filter. Cards follow the list order (P52) and cannot be ordered by hand. At
+  phone width one column shows at a time, chosen from four buttons that carry the counts."
+
+**P56, Calendar** (two sentences added, nothing removed)
+
+- Add: "The day names stay in place and the days scroll by themselves. Each item also shows
+  its state in words (Waiting, Ready, Doing or Done) and opens the same side panel as the
+  board, so a change made on the calendar shows on the board, and the other way round, the
+  next time that view is opened or returned to."
+
+**P14, Today** (the sentence on what a project card opens)
+
+- Old: "A project card shows the project's color, its counts in words and its most urgent
+  item, and opens that project's items for today with the undated ones in a closed group."
+- New: "A project card shows the project's color, its counts in words and its most urgent
+  item. It opens to **Start here**: up to three of the project's ready or started items, each
+  with its reason in words (it frees other items, it is overdue, it is due today, it is
+  already started, it is high priority), then **Also today** for the rest that are overdue or
+  due today. Two closed groups follow: **Holding others up**, and **All open tasks**, which
+  includes waiting and undated items."
+
+**3.4, where views are reached** (one line added)
+
+- Add: "Stats and the scratch pad are in the side menu on a computer; on a phone Stats is
+  reached from Today, a project's flow chart from the project's page, and the Note button is
+  on every page."
+
+### New
+
+- **P73. Flow chart:** Each project has a flow chart of its linked items, drawn left to
+  right so an item is always to the right of everything it waits on. Each box shows the
+  title and the state in words. An item from another project is shown with that project's
+  name. Items with no links are left out and counted below the chart. The same content is
+  given as a list. A chart of more than 60 items shows the list only.
+- **P74. Scratch pad:** A Note button on every page saves a short note (up to 2,000
+  characters) without leaving the page. The scratch pad lists notes, newest first. A note can
+  be made into a to-do in a chosen project or the Inbox; the note stays, marked with the
+  item it became. A note can be deleted. Notes are private to the account (P1) and shown as
+  plain text.
+- **P75. Stats:** A Stats page shows five things for the last 7 or 30 days, each with a
+  sentence, a small chart with a text version, and a suggestion: items done per project;
+  projects with open items and the longest time since one was done; the open items that hold
+  up the most others, counting chains; items in Doing for 5 days or more; items added and
+  done per week for eight weeks. Everything is worked out from the account's own items.
+- **P76. Agent runs** *(later, after P71)*: An item worked on by an agent shows each run:
+  when it started and ended and how it ended. Tokens show only when the agent's tool or a
+  script on the user's computer reports them. Cost is always labelled as an estimate at list
+  prices.
+
+### New acceptance checks
+
+111. Make X wait on Y from Y's page. X shows "Waiting on: Y" and Y shows "Holding up: X". Making Y wait on X is refused in words.
+112. **(P55)** With X waiting on Y: X is under Waiting and Y under Ready. Tick Y: X is under Ready with no other action. Start X while it waits: a warning names what it waits on, and X is under Doing.
+113. **(P55)** Scroll a column with 30 cards: its name and the other columns stay in place. Done shows six cards and offers the older ones. At 400 pixels wide one column shows, and the four buttons carry the counts.
+114. **(P55)** Choose a card: the side panel shows its details, Waiting on and Holding up. Filter by project: the counts and the bar change to match.
+115. **(P14)** Open a project card: the first item under Start here is the one that frees the most other items, and its reason says so. All open tasks is closed and lists every open item of the project.
+116. **(P56)** Scroll the calendar: the day names stay in place. Set an item to Doing in the calendar's panel: the board shows it under Doing.
+117. **(P73)** A project with A, then B waiting on A, then C waiting on B shows A, B, C left to right, and the list under it names the same three.
+118. **(P74)** Save a note from the board and from a project page: both are on the scratch pad. Make one into a to-do: it is in the chosen project and the note says which item it became. Account B sees none of A's notes.
+119. **(P75)** With a seeded account, each of the five stats shows the expected number and its text version agrees with its chart.
