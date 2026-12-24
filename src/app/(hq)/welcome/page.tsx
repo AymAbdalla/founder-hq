@@ -7,7 +7,8 @@ import { listProjects } from "@/lib/projects/data";
 
 export const metadata = { title: "Welcome · Founder HQ" };
 
-// First run, after the project is named (spec P3): two optional steps, both skippable.
+// First run, after the project is named (spec P3): the optional steps, all skippable.
+// "Connect an agent" joins this list when the agent connection is built (plan slice 39).
 export default async function WelcomePage() {
   await connection();
   await requireSignedIn();
@@ -19,16 +20,12 @@ export default async function WelcomePage() {
       <div className="page-head">
         <h1>{newest.name} is ready</h1>
       </div>
-      <p className="lede">Two optional steps. Both can wait; you&apos;ll find them in Settings.</p>
-      <h2 id="optional-steps">Optional next steps</h2>
+      <p className="lede">One optional step. It can wait; you&apos;ll find it in Settings.</p>
+      <h2 id="optional-steps">Optional next step</h2>
       <ul className="next-cards" aria-labelledby="optional-steps">
         <li>
           <AppLink href="/settings/github">Connect GitHub</AppLink>
           <span>Tick an item by itself when its pull request merges.</span>
-        </li>
-        <li>
-          <AppLink href="/settings/agents">Connect an agent</AppLink>
-          <span>Let an AI tool you already use read your items and add to them, at the level you choose.</span>
         </li>
       </ul>
       <p>

@@ -8,7 +8,9 @@ hosted database or its settings, and adding keys each wait for Aym's yes.
 The four spec changes Aym agreed to by sending the request are in [SPEC.md](../SPEC.md): P2
 (more ways to sign in), P41 (three levels and a separate "tick done" switch), P71 (owner and
 hand back) and P72 (activity list), with checks 95 to 110. P3 (first run) was reworded to match
-the slice 1 instruction; that one was not on Aym's list, so it is flagged under Open questions.
+the slice 1 instruction; that one was not on Aym's first list, and Aym confirmed it later the
+same day. Slice 38 (sign-in) is released first, by itself, from the branch `simple-sign-in`;
+see Open questions and Going live at the end.
 
 ## Goal
 
@@ -188,4 +190,41 @@ add only functions behind the same gate.
 
 ## Open questions
 
-Filled in during the build.
+None open. Decisions made during the build, all on Dec 24:
+
+- **Sign-in is released by itself**, on the branch `simple-sign-in`, before the agent work.
+  Connect an agent is not shown in the first run or in Settings until slice 39 works.
+- **P3's new wording is confirmed** by Aym.
+- **Slice 39 changes shape: HQ issues its own tool tokens.** The shape written above (Supabase's
+  OAuth server gives the tool its token) was tried on the local stack and refused. A token it
+  gives a tool is an ordinary sign-in for the person. Stamping it with its own audience and a
+  database role with no rights closed the tables and functions, but Supabase's own account
+  address ignores the stamp: with that token a tool changed the account's password and signed
+  in with it, started adding a login of its own, and signed the person out everywhere. HQ
+  cannot put a rule in front of that address. So the tool's token must mean nothing to
+  Supabase. A short plan for the new shape comes before slice 39 is built; the section above
+  is kept as the record of what was tried.
+- **A password is saved only after the emailed code comes back** (slice 38). Signing up with a
+  password therefore sends a code to the address, including when it already has an account;
+  the first plan was to send nothing in that case. Without the code nothing changes.
+- **A password set on an unverified address is thrown away when the address is verified**
+  (slice 38, migration `drop_password_planted_before_verify`). Supabase's own sign-up address
+  accepts such a password from anyone and would otherwise keep it.
+
+## Going live with sign-in (slice 38)
+
+In this order. Each step is Aym's, and each needs its own yes.
+
+1. Apply the two new migrations to the hosted database: `20261224100000_has_password` and
+   `20261224110000_drop_password_planted_before_verify`. Both are safe to apply before the new
+   code is live.
+2. Optional, same moment: blank every password on the hosted database. No account can have
+   chosen one yet, because HQ never offered passwords, so any real password there was planted.
+3. Hosted Supabase settings: minimum password length 10; manual linking on (Settings needs it
+   to add a provider). The emailed code, GitHub and the callback address are already set up.
+4. Merge and deploy. With nothing else done, the page shows GitHub, the emailed code and the
+   password link; Claude and Google have no button.
+5. Later, optional: Google (a Google OAuth client, then the Google provider in Supabase) and
+   Claude (an OAuth app at Anthropic, then a custom OIDC provider named `custom:claude` in
+   Supabase). The keys go into Supabase's settings, not into HQ. Each button appears within a
+   minute of its provider being switched on.

@@ -463,7 +463,7 @@ All decisions were made by Aym in chat on Nov 1, 2026 and recorded in docs/PLAN.
 | Agent levels: read only; read and add (default); work on tasks; ticking done a separate switch, off by default (P41 changed) | Chat Dec 24, the same request |
 | Every item has an owner, the user or a connected agent, and an agent can hand an item back with a note or a question (P71) | Chat Dec 24, the same request |
 | Every item has an activity list (P72) | Chat Dec 24, the same request |
-| First run asks for a project's name, then offers Connect GitHub and Connect an agent (P3 changed) | Chat Dec 24, the slice 1 instruction: "First run: name a project, then optional Connect GitHub and Connect an agent." Not on the list of spec changes Aym named; flagged in the plan for confirmation. |
+| First run asks for a project's name, then offers Connect GitHub and Connect an agent (P3 changed) | Chat Dec 24, the slice 1 instruction: "First run: name a project, then optional Connect GitHub and Connect an agent." Not on the first list of spec changes; Aym confirmed the wording on Dec 24. Connect an agent stays hidden until the agent connection works (plan slice 39). |
 
 ## 8. Open items
 

@@ -94,7 +94,6 @@ function FirstRun() {
       <ol className="steps" aria-labelledby="next-steps">
         <li>Name a project: something you are building.</li>
         <li>Connect GitHub (optional), so an item ticks itself when its pull request merges.</li>
-        <li>Connect an agent (optional), so an AI tool you already use can read and add items.</li>
       </ol>
       <FirstProject />
     </AppFrame>

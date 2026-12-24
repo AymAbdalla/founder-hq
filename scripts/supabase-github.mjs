@@ -51,9 +51,7 @@ function writeFakeConfig() {
       `url = "http://host.docker.internal:${FAKE_GITHUB_PORT}/standin-google"`,
       "",
     ].join("\n"),
-  )
-    // The approval page for AI tools is served by the copy of HQ under test.
-    .replace('site_url = "http://localhost:3000"', `site_url = "http://localhost:${process.env.HQ_E2E_PORT ?? 3100}"`);
+  );
   rmSync(fakeDir, { recursive: true, force: true });
   mkdirSync(join(fakeDir, "supabase"), { recursive: true });
   writeFileSync(join(fakeDir, "supabase", "config.toml"), fake);
