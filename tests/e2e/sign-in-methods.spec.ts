@@ -74,19 +74,21 @@ test("the only sign-in method can't be removed", async ({ page }) => {
   expect(accountsWithEmail(email)).toEqual([expect.objectContaining({ providers: ["github"] })]);
 });
 
-test("the method the account's email address comes from can't be removed while it is the only one with that address", async ({ page }) => {
+test("removing the method the account's email address came from moves the account to another method's verified address", async ({ page }) => {
   const email = testEmail("methods-address");
+  const second = testEmail("methods-second-address");
   await page.goto("/sign-in");
   await signInWith(page, "github", providerUser(email, true));
-  await signInWith(page, "google", providerUser(testEmail("methods-second-address"), true), "/auth/google?link=1");
+  await signInWith(page, "google", providerUser(second, true), "/auth/google?link=1");
   await page.goto("/settings/sign-in");
   await expect(row(page, "Google")).toContainText("On");
   await row(page, "GitHub").getByRole("button", { name: "Remove GitHub" }).click();
-  await expect(page.getByRole("alert").filter({ hasText: "This account's email address comes from that sign-in method" })).toBeVisible();
-  expect(accountsWithEmail(email)).toEqual([expect.objectContaining({ providers: ["github", "gitlab"] })]);
-  // The other one can still go.
-  await row(page, "Google").getByRole("button", { name: "Remove Google" }).click();
-  await expect(row(page, "Google")).toContainText("Not added");
+  await expect(row(page, "GitHub")).toContainText("Not added");
+  // One account still, now under the address Google verified, and still signed in.
+  expect(accountsWithEmail(email)).toEqual([]);
+  expect(accountsWithEmail(second)).toEqual([expect.objectContaining({ providers: ["gitlab"] })]);
+  await page.goto("/projects");
+  await expect(page.getByRole("heading", { level: 1, name: "Projects" })).toBeVisible();
 });
 
 test("adding a provider can't be started from another site", async ({ page }) => {

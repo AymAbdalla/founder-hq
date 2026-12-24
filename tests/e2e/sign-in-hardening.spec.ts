@@ -188,3 +188,11 @@ test("changing a password in Settings needs the current one, and signs other bro
   await signInWithPassword(other, email, fresh);
   await expect(other).toHaveURL("http://localhost:3100/");
 });
+
+// Shown when the sign-in service fails or is too slow (the unit tests cover when that is).
+test("the unavailable page says sign-in can't be checked, that nobody was signed out, and offers to try again", async ({ page }) => {
+  await page.goto("/unavailable");
+  await expect(page.getByRole("heading", { level: 1, name: "Sign-in is unavailable right now" })).toBeVisible();
+  await expect(page.getByRole("status")).toContainText("You have not been signed out");
+  await expect(page.getByRole("link", { name: "Try again" })).toHaveAttribute("href", "/");
+});

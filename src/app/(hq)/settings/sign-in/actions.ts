@@ -41,6 +41,46 @@ export async function sendPasswordCode(prev: PasswordSaveState): Promise<Passwor
   return { message: "", saved: false, at: Date.now(), codeSentTo: email };
 }
 
+// What the person typed to prove who they are: the current password, or an emailed code.
+type Proof = { code: string } | { current: string };
+
+function readProof(form: FormData): Proof | string {
+  if (form.has("code")) {
+    const code = normalizeCode(form.get("code"));
+    return code ? { code } : "Enter the 6 digits from the email.";
+  }
+  const current = form.get("current");
+  return typeof current === "string" && current.length > 0 ? { current } : "Enter your current password.";
+}
+
+// Checks the proof with the sign-in service, for the account's own address. A proof that holds
+// is a fresh sign-in in this browser. Returns null, or the message to show.
+async function prove(email: string, proof: Proof): Promise<string | null> {
+  const withCode = "code" in proof;
+  const limited = await checkSignInLimit("code_attempt", email, withCode ? "code" : "password");
+  if (limited) return limited;
+  const supabase = await createSupabaseServerClient();
+  const { error } = withCode
+    ? await supabase.auth.verifyOtp({ email, token: proof.code, type: "email" })
+    : await supabase.auth.signInWithPassword({ email, password: proof.current });
+  if (!error) return null;
+  return withCode ? "That code is wrong or has expired. Check the email, or ask for a new code." : "That isn't your current password.";
+}
+
+export type ConfirmState = { message: string; confirmed: boolean };
+
+// The step before adding a sign-in method when the sign-in isn't fresh: the same proof as for
+// a password. After it, "Continue to <provider>" starts the adding.
+export async function confirmItsYou(_prev: ConfirmState, form: FormData): Promise<ConfirmState> {
+  const { email, demo } = await ownEmail();
+  if (demo) return { message: DEMO, confirmed: false };
+  if (!email) return { message: "This account has no email address to send a code to.", confirmed: false };
+  const typed = readProof(form);
+  if (typeof typed === "string") return { message: typed, confirmed: false };
+  const refused = await prove(email, typed);
+  return refused ? { message: refused, confirmed: false } : { message: "", confirmed: true };
+}
+
 // Adds a password to the signed-in account, or replaces it. The person first proves who they
 // are, with the current password or a code just emailed to the account's address. That proof is
 // a fresh sign-in in this browser, and every other sign-in to the account ends once the
@@ -52,26 +92,18 @@ export async function savePassword(prev: PasswordSaveState, form: FormData): Pro
   if (demo) return fail(DEMO);
   if (!email) return fail("This account has no email address to send a code to.");
 
-  const current = form.get("current");
-  const withCode = form.has("code");
-  const code = normalizeCode(form.get("code"));
-  if (withCode && !code) return fail("Enter the 6 digits from the email.");
-  if (!withCode && (typeof current !== "string" || current.length === 0)) return fail("Enter your current password.");
+  const typed = readProof(form);
+  if (typeof typed === "string") return fail(typed);
 
   // The new password is checked before the proof is used, so a refused password doesn't spend the code.
   const password = form.get("password");
   const problem = await checkPassword(password, fetch, () => logEvent("password_leak_check_unavailable", {}));
   if (problem) return fail(problem);
 
-  const limited = await checkSignInLimit("code_attempt", email, withCode ? "code" : "password");
-  if (limited) return fail(limited);
+  const refused = await prove(email, typed);
+  if (refused) return fail(refused);
 
   const supabase = await createSupabaseServerClient();
-  const proof = withCode
-    ? await supabase.auth.verifyOtp({ email, token: code as string, type: "email" })
-    : await supabase.auth.signInWithPassword({ email, password: current as string });
-  if (proof.error) return fail(withCode ? "That code is wrong or has expired. Check the email, or ask for a new code." : "That isn't your current password.");
-
   const { error } = await supabase.auth.updateUser({ password: password as string });
   if (error) {
     logEvent("password_save_failed", { status: error.status ?? null, code: error.code ?? null });
@@ -85,7 +117,7 @@ export async function savePassword(prev: PasswordSaveState, form: FormData): Pro
 
 // Removes a provider from the account. Refused when it is the only way in (the check runs here
 // and Supabase refuses it again on its side), and when it is the only method that uses the
-// account's email address.
+// account's email address and no other method has a verified address to take its place.
 export async function removeProvider(form: FormData): Promise<void> {
   const provider = form.get("provider");
   if (!isProvider(provider)) redirect("/settings/sign-in?error=remove");
@@ -95,11 +127,15 @@ export async function removeProvider(form: FormData): Promise<void> {
   const identity = data.identities.find((i) => i.provider === providerId(provider, standInMode()));
   if (!identity) redirect("/settings/sign-in");
   if (data.identities.length < 2) redirect("/settings/sign-in?error=last");
-  // An account's email address never changes (the database refuses it). Removing the only
-  // method that carries that address would leave the account with an address it can't prove.
+  // When the only method that uses the account's email address is removed, the account moves
+  // to the address of a method it still has. The database allows that only for an address a
+  // provider has verified; with none, the removal is refused here, in words.
   const { email } = await ownEmail();
-  const carries = (i: (typeof data.identities)[number]) => typeof i.identity_data?.email === "string" && i.identity_data.email.toLowerCase() === email.toLowerCase();
-  if (carries(identity) && !data.identities.some((i) => i !== identity && carries(i))) redirect("/settings/sign-in?error=address");
+  type Identity = (typeof data.identities)[number];
+  const carries = (i: Identity) => typeof i.identity_data?.email === "string" && i.identity_data.email.toLowerCase() === email.toLowerCase();
+  const verified = (i: Identity) => i.provider !== "email" && i.identity_data?.email_verified === true;
+  const others = data.identities.filter((i) => i !== identity);
+  if (carries(identity) && !others.some(carries) && !others.some(verified)) redirect("/settings/sign-in?error=address");
   const { error: failed } = await supabase.auth.unlinkIdentity(identity);
   if (failed) {
     logEvent("sign_in_method_remove_failed", { provider, status: failed.status ?? null, code: failed.code ?? null });

@@ -213,27 +213,38 @@ None open. Decisions made during the build, all on Dec 24:
 
 ## Going live with sign-in (slice 38)
 
-In this order. Each step is Aym's, and each needs its own yes. Steps 1 to 4 come before the new
+In this order. Each step is Aym's, and each needs its own yes. Steps 1 to 5 come before the new
 code is live.
 
 1. Confirm that "Confirm email" is on in the hosted Supabase settings (Authentication, Email).
    It only needs looking at. If it is off, Supabase treats every address as verified and none
    of the rules below hold.
-2. Apply the four new migrations to the hosted database, in this order:
+2. Look for email changes that were asked for or made before the rule existed. This only
+   reads:
+   `select id, email, email_change, email_change_sent_at from auth.users where email_change_sent_at is not null or coalesce(email_change, '') <> '';`
+   HQ has never offered an email change, so every row is one somebody made by calling
+   Supabase directly. For each account found, end its sign-ins
+   (`delete from auth.sessions where user_id = '<id>';`, which changes data and so needs its
+   own yes). A row with `email_change` filled is a change still waiting; step 3 stops it from
+   ever completing. A row with only `email_change_sent_at` filled may be a change that already
+   went through, so its `email` may not be the address the account started with: look at it
+   before deciding anything else about that account.
+3. Apply the five new migrations to the hosted database, in this order:
    `20261224100000_has_password`, `20261224110000_drop_password_planted_before_verify`,
-   `20261224130000_refuse_email_change` and `20261224140000_password_needs_fresh_sign_in`.
-   All four are safe to apply before the new code is live.
-3. Required, straight after step 2: blank every password on the hosted database
+   `20261224130000_refuse_email_change`, `20261224140000_password_needs_fresh_sign_in` and
+   `20261224150000_new_method_needs_proof`. All five are safe to apply before the new code is
+   live.
+4. Required, straight after step 3: blank every password on the hosted database
    (`update auth.users set encrypted_password = '' where encrypted_password <> '';`). The
-   trigger from step 2 only drops a password at the moment an address is verified, so it never
+   trigger from step 3 only drops a password at the moment an address is verified, so it never
    cleans an address that was verified before it existed. HQ has never offered passwords, so
    no account loses one it chose through HQ. After this, the only way to have a password is to
    set one through HQ's pages.
-4. Hosted Supabase settings: minimum password length 10; manual linking on (Settings needs it
+5. Hosted Supabase settings: minimum password length 10; manual linking on (Settings needs it
    to add a provider). The emailed code, GitHub and the callback address are already set up.
-5. Merge and deploy. With nothing else done, the page shows GitHub, the emailed code and the
+6. Merge and deploy. With nothing else done, the page shows GitHub, the emailed code and the
    password link; Claude and Google have no button.
-6. Later, optional: Google (a Google OAuth client, then the Google provider in Supabase) and
+7. Later, optional: Google (a Google OAuth client, then the Google provider in Supabase) and
    Claude (an OAuth app at Anthropic, then a custom OIDC provider named `custom:claude` in
    Supabase). The keys go into Supabase's settings, not into HQ. Each button appears within a
    minute of its provider being switched on.
@@ -248,9 +259,11 @@ See "Old sign-ins" below for what that would add.
   the request and would refuse the change itself (migration `refuse_email_change`). Supabase
   sends its email before it saves, so the address asked for can still get one message; the
   link in it does nothing. HQ has no demo-to-real conversion: a demo ends at sign-up, which
-  makes a new account, so nothing HQ offers is lost. One side effect: the sign-in method an
-  account's address came from can't be removed while no other method uses that address,
-  because Supabase would move the account to another address. Settings says so in words.
+  makes a new account, so nothing HQ offers is lost. One change is let through (second round,
+  migration `new_method_needs_proof`): when the sign-in method an account's address came from
+  is removed, Supabase moves the account to the address of a method it still has, and that is
+  allowed when a provider has verified that address. Without such a method the removal is
+  refused, and Settings says what to add first.
 - **Old sign-ins end when the password changes.** Chosen: ask the sign-in service, not a
   shorter token life. Every signed-in page now asks the service whether the sign-in is still
   open, and so does the proxy for every request that changes data; a password reset or change
@@ -269,3 +282,19 @@ See "Old sign-ins" below for what that would add.
 - **A demo account can't add a provider**, password lock-outs say "try again" and not "ask for
   a new code", and on a phone every link and button on the sign-in pages and under Sign-in
   methods is at least 44px tall.
+
+### Fixes after the recheck (Dec 24, second round)
+
+- **Adding a sign-in method needs the same proof as a password.** An open or copied sign-in
+  could add its own GitHub by calling Supabase directly, get a fresh sign-in back, set a
+  password, and keep that GitHub through a password reset. Now the database refuses a new
+  method unless it is the account's first, or the provider has verified the account's own
+  address (the P2 join), or the account signed in within the last ten minutes. Settings asks
+  for the current password or a fresh emailed code when the sign-in is more than five minutes
+  old, on a page called "Confirm it's you", then offers "Continue to <provider>".
+- **The sign-in check has a time limit of four seconds.** A failure or a slow answer is not
+  treated as signed out: a page says sign-in is unavailable, that nobody was signed out, and
+  offers to try again. The cookie is kept. For a request that changes data, a failure or slow
+  answer leaves things as they were (the database still checks the token).
+- **The go-live list looks for earlier email changes** (step 2 above).
+

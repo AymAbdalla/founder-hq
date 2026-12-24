@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { authCookieOptions, supabasePublicKey, supabaseUrl } from "./config";
+import { signInStateFrom } from "./sign-in-state";
 
 // Renews a sign-in that has run out and passes the new cookies on to the page and the browser.
 // `requestHeaders` carries the CSP nonce set by the proxy.
@@ -13,7 +14,8 @@ import { authCookieOptions, supabasePublicKey, supabaseUrl } from "./config";
 // The database cannot tell: it accepts a sign-in for up to an hour after it was ended (by a
 // password change, or "sign out everywhere"). An ended sign-in is treated as no sign-in: its
 // cookies are dropped from the request and from the browser, and the request goes on signed
-// out, where the database refuses it. If the service cannot be reached, nothing changes here.
+// out, where the database refuses it. If the service fails or does not answer within a few
+// seconds, nothing changes here.
 const SESSION_COOKIE = /^sb-.+-auth-token(\.\d+)?$/;
 const READS = new Set(["GET", "HEAD", "OPTIONS"]);
 
@@ -35,8 +37,8 @@ export async function refreshSession(request: NextRequest, requestHeaders: Heade
   const { data } = await supabase.auth.getSession();
   if (!data.session || READS.has(request.method)) return response;
 
-  const { error } = await supabase.auth.getUser(data.session.access_token);
-  if (!error || (error.status !== 401 && error.status !== 403)) return response;
+  // Only a clear "no" from the service ends the sign-in here; a failure or a slow answer does not.
+  if ((await signInStateFrom(supabase.auth.getUser(data.session.access_token))) !== "out") return response;
   const names = request.cookies.getAll().map((c) => c.name).filter((name) => SESSION_COOKIE.test(name));
   for (const name of names) request.cookies.delete(name);
   requestHeaders.set("cookie", request.cookies.toString());

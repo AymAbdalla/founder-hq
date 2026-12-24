@@ -85,6 +85,14 @@
 .methods p.status { color: var(--green-text, var(--text)); }
 .methods p.method-saved { grid-column: 1 / -1; margin: 0; }
 
+/* Settings > Sign-in methods > Confirm it's you */
+.confirm-you { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; max-width: 480px; }
+.confirm-you .field { display: flex; flex-direction: column; gap: 4px; flex: 1 1 100%; }
+.confirm-you input { height: 44px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--ground); width: 100%; }
+.confirm-you p { flex-basis: 100%; margin: 0; }
+.confirm-you .method-state { color: var(--text-2); font-size: 13px; }
+.confirm-you .btn { min-height: 44px; }
+
 /* A phone: every link and button on the sign-in pages, and under Sign-in methods, is at least
    44px tall, so it is easy to tap. */
 @media (max-width: 760px) {
