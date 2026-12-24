@@ -15,7 +15,8 @@ import { Icon, type IconName } from "./icons";
 // Daily (challenges and standing rules, plan slice 35) is in the rail too; a phone reaches it
 // from its card on Today, and Achievements the same way. A card opened from Today (/today/...)
 // belongs to Today. The scratch pad (slice 47) is in the rail; a phone reaches it from the Note
-// button, which is on every page.
+// button, which is on every page. Stats (slice 48) is in the rail; a phone reaches it from a
+// link on Today, and the Today tab stays marked while it is open.
 export const VIEWS: { href: string; label: string; icon: IconName; railOnly?: boolean }[] = [
   { href: "/", label: "Today", icon: "today" },
   { href: "/board", label: "Board", icon: "board", railOnly: true },
@@ -23,6 +24,7 @@ export const VIEWS: { href: string; label: string; icon: IconName; railOnly?: bo
   { href: "/daily", label: "Daily", icon: "daily", railOnly: true },
   { href: "/achievements", label: "Achievements", icon: "trophy", railOnly: true },
   { href: "/notes", label: "Scratch pad", icon: "note", railOnly: true },
+  { href: "/stats", label: "Stats", icon: "stats", railOnly: true },
   { href: "/inbox", label: "Inbox", icon: "inbox" },
   { href: "/projects", label: "Projects", icon: "projects" },
   { href: "/plans", label: "Plans", icon: "plans" },
@@ -69,7 +71,7 @@ function useMark(): Mark {
   return mark && path.startsWith("/items/") ? mark : fromPath;
 }
 
-const TODAY_FAMILY = ["/", "/board", "/calendar", "/daily", "/achievements"];
+const TODAY_FAMILY = ["/", "/board", "/calendar", "/daily", "/achievements", "/stats"];
 
 export function NavLinks({ place = "rail" }: { place?: "rail" | "tabs" }) {
   const { current } = useMark();

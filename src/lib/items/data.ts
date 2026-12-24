@@ -23,6 +23,8 @@ export type Item = {
   due_date: string | null;
   due_time: string | null; // 'HH:MM'
   done_at: string | null;
+  // When the item last entered Doing; empty in any other state. Set by the database.
+  doing_since: string | null;
   created_at: string;
   updated_at: string;
   project: { id: string; name: string; status: ProjectStatus; color: ProjectColor | null } | null;
@@ -35,7 +37,7 @@ export { isWaiting };
 
 export type ItemFilter = { project?: string; inbox?: boolean; open?: boolean; doneSince?: string };
 
-const COLUMNS = "id, project_id, kind, priority, state, ref_number, title, notes, due_date, due_time, done_at, created_at, updated_at, project:projects(id,name,status,color)";
+const COLUMNS = "id, project_id, kind, priority, state, ref_number, title, notes, due_date, due_time, done_at, doing_since, created_at, updated_at, project:projects(id,name,status,color)";
 const GENERIC_FAILURE = "Couldn't save the item. Try again.";
 const MISSING_ITEM = "That item doesn't exist.";
 

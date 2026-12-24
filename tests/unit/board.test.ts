@@ -37,6 +37,7 @@ function item(n: string, over: Partial<Item> = {}): Item {
     due_date: null,
     due_time: null,
     done_at: null,
+    doing_since: null,
     created_at: "2026-12-01T00:00:00Z",
     updated_at: "2026-12-01T00:00:00Z",
     project: active,

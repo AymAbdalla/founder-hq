@@ -327,6 +327,19 @@ three suggestions; the reason order (frees others, overdue, due today, started, 
 - Dec 24, slice 47: the Note button sits at the bottom right of every page (above the tabs on
   a phone) and opens a small panel; before the page's code loads it goes to the scratch pad.
   Deleting a note asks first. A demo account holds at most 200 notes.
+- Dec 24, slice 48: the 7 or 30 day choice changes "Where the work went" only. The other four
+  describe the tasks as they are now (quiet projects, blockers, time in Doing) or a fixed eight
+  weeks, as the plan's list of five stats defines them. The page opens on 30 days.
+- Dec 24, slice 48: days are counted in the person's own time zone. Weeks run Monday to Sunday.
+  "Last 7 days" is today and the six days before.
+- Dec 24, slice 48: tasks in archived projects are left out of all five, as on the board.
+  "Going quiet" lists active projects only (a paused project is quiet on purpose); one that has
+  never finished a task is counted from its first task.
+- Dec 24, slice 48: `doing_since` is set by the database when a task enters Doing and cleared
+  when it leaves; a signed-in request cannot write it. Tasks already in Doing when the column
+  was added start from their last change, the best that is known.
+- Dec 24, slice 48: on a phone Stats is reached from a line under the cards on Today (a third
+  card would not fit the two-card row), and the Today tab stays marked.
 
 ### Deviations
 
