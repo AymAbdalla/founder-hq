@@ -259,7 +259,7 @@ export const FAMILIES: Family[] = [
     id: "challenge",
     name: "Challenge days",
     unit: (n) => s(n, "full day in one challenge run", "full days in one challenge run"),
-    how: (n) => `Finish ${s(n, "full day", "full days")} of a challenge without a reset.`,
+    how: (n) => `Finish ${s(n, "full day", "full days")} in one challenge run, with no missed day.`,
     tint: "#e0f0e9",
     tiers: [
       { target: 1, title: "Laced up", picture: "a sneaker" },

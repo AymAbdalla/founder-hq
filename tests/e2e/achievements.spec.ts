@@ -5,6 +5,15 @@ import { signInNewAccount } from "../support/session";
 // Achievements: 112 badges worked out from the account's own tasks, projects and Daily ticks.
 // Nothing is stored, so these checks seed ordinary items and read the page. Invented data only.
 
+async function watchPolicyViolations(page: Page) {
+  await page.addInitScript(() => {
+    const seen: string[] = [];
+    (window as unknown as { __csp: string[] }).__csp = seen;
+    document.addEventListener("securitypolicyviolation", (e) => seen.push(`${e.violatedDirective} ${e.blockedURI}`));
+  });
+}
+const violations = (page: Page) => page.evaluate(() => (window as unknown as { __csp: string[] }).__csp);
+
 const owner = (email: string) => `(select id from auth.users where email = ${sqlText(email)})`;
 const badge = (page: Page, title: string) => page.locator(".badge").filter({ has: page.getByText(title, { exact: true }) });
 
@@ -36,7 +45,7 @@ test("finished tasks earn badges with the day they were earned, and only for the
   const email = await signInNewAccount(page, "ach-earned");
   seedDone(email);
   await page.goto("/achievements");
-  await expect(badge(page, "First seed")).toContainText("Earned");
+  await expect(badge(page, "First seed")).toContainText(/Earned [A-Z][a-z]{2} \d{1,2}, \d{4}/);
   await expect(badge(page, "First seed")).toHaveAttribute("data-earned", "true");
   await expect(badge(page, "Sprout")).toContainText("Earned"); // 5 tasks
   await expect(badge(page, "Potted seedling")).toContainText("5 of 10");
@@ -80,4 +89,19 @@ test("phone: the page fits the screen without sideways scrolling, in light and d
   }
   // On a phone the Today tab stays marked while Achievements is open.
   await expect(page.getByRole("navigation", { name: "Main" }).locator('[aria-current="page"]')).toHaveText("Today");
+});
+
+// The page is long enough to arrive in pieces. A piece that began inside a picture used to be
+// wrapped in a holder with an inline style, which the content policy refuses; the pictures are
+// drawn whole now. Checked on several fresh loads, since it depended on where the pieces split.
+test("no content-policy violations, with nothing earned and with badges earned", async ({ page }) => {
+  const email = await signInNewAccount(page, "ach-policy");
+  for (let load = 0; load < 4; load++) {
+    if (load === 2) seedDone(email);
+    await watchPolicyViolations(page);
+    await page.goto("/achievements");
+    await page.waitForLoadState("networkidle");
+    await expect(page.locator(".badge")).toHaveCount(112);
+    expect(await violations(page), `load ${load}`).toEqual([]);
+  }
 });

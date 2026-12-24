@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ACHIEVEMENTS, FAMILIES } from "@/lib/achievements/catalog";
-import { achievementsFor, type StatsInput } from "@/lib/achievements/stats";
+import { achievementsFor, bestChallengeRun, type StatsInput } from "@/lib/achievements/stats";
 
 // Made-up data only. Times are UTC; the zone under test is New York unless a test says so.
 const ZONE = "America/New_York";
@@ -147,5 +147,26 @@ describe("badge pictures", () => {
         expect(source.includes(banned), `${file} contains ${banned}`).toBe(false);
       }
     }
+  });
+});
+
+describe("the longest challenge run", () => {
+  const run = (days: number, outcome = "reset") => ({ days, outcome });
+
+  it("is the days done so far when nothing has closed", () => {
+    expect(bestChallengeRun({ startDate: "2026-03-01", trackedFrom: "2026-03-01", attempts: [], daysDone: 6 })).toBe(6);
+  });
+
+  it("does not count days from before the challenge was added", () => {
+    // Added on the 30th with a start date 29 days back: 29 days are credited, 1 was ticked.
+    expect(bestChallengeRun({ startDate: "2026-03-01", trackedFrom: "2026-03-30", attempts: [], daysDone: 30 })).toBe(1);
+    expect(bestChallengeRun({ startDate: "2026-03-01", trackedFrom: "2026-03-30", attempts: [run(30, "completed")], daysDone: 30 })).toBe(1);
+    // Finished before it was ever tracked: nothing was ticked.
+    expect(bestChallengeRun({ startDate: "2026-01-01", trackedFrom: "2026-03-30", attempts: [run(30, "completed")], daysDone: 88 })).toBe(0);
+  });
+
+  it("takes the credit off the first run only, and keeps a run that ended in a reset", () => {
+    expect(bestChallengeRun({ startDate: "2026-03-01", trackedFrom: "2026-03-04", attempts: [run(10), run(14)], daysDone: 2 })).toBe(14);
+    expect(bestChallengeRun({ startDate: "2026-03-01", trackedFrom: "2026-03-04", attempts: [run(10)], daysDone: 5 })).toBe(7);
   });
 });

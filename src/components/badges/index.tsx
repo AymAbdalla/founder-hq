@@ -1,3 +1,9 @@
+"use client";
+
+// A client component on purpose. Drawn on the server alone, the 112 pictures arrive in pieces,
+// and a piece that begins inside a picture is wrapped by the framework in a hidden holder that
+// uses an inline style, which the content policy refuses. As a client component each picture
+// is passed as one small reference and drawn whole, on the server and again in the browser.
 import { ART_A } from "./art-a";
 import { ART_B } from "./art-b";
 import { ART_C } from "./art-c";

@@ -125,3 +125,18 @@ export function achievementsFor(input: StatsInput): Achievements {
   const closest = nexts.reduce<AchievementState | null>((bestSoFar, a) => (bestSoFar === null || a.value / a.target > bestSoFar.value / bestSoFar.target ? a : bestSoFar), null);
   return { total: all.length, earned: all.filter((a) => a.earned).length, families, all, latest, closest: closest && closest.value > 0 ? closest : nexts[0] ?? null };
 }
+
+// The longest run of full days in one challenge, counting only days that were really ticked.
+// A challenge added with a start date in the past is credited the days before it was added;
+// those were never judged, so they are taken off the run they sit in (the first one). A run
+// that later ended in a reset still counts for the days it lasted.
+export function bestChallengeRun(input: { startDate: string; trackedFrom: string; attempts: { days: number; outcome: string }[]; daysDone: number }): number {
+  const credit = Math.max(0, Math.round((Date.parse(`${input.trackedFrom}T00:00:00Z`) - Date.parse(`${input.startDate}T00:00:00Z`)) / 86_400_000)) || 0;
+  const { attempts, daysDone } = input;
+  // The run still going is the first run when nothing has closed yet; when the only closed
+  // run was not a reset (completed or ended), daysDone repeats that same first run.
+  const currentIsFirst = attempts.length === 0 || (attempts.length === 1 && attempts[0].outcome !== "reset");
+  const runs = [...attempts.map((a, n) => a.days - (n === 0 ? credit : 0)), daysDone - (currentIsFirst ? credit : 0)];
+  return Math.max(0, ...runs);
+}
+
