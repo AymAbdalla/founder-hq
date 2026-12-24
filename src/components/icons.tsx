@@ -75,10 +75,13 @@ const PATHS = {
       <path d="m5.4 8.2 1.8 1.8 3.4-3.8" />
     </>
   ),
+  // Settings: two sliders. It was a ring with eight spokes, which read as the sun of the
+  // light and dark switch beside it.
   gear: (
     <>
-      <circle cx="8" cy="8" r="2.2" />
-      <path d="M8 1.8v1.7M8 12.5v1.7M1.8 8h1.7M12.5 8h1.7M3.6 3.6l1.2 1.2M11.2 11.2l1.2 1.2M3.6 12.4l1.2-1.2M11.2 4.8l1.2-1.2" />
+      <path d="M2 5h5.2M10.8 5H14M2 11h1.2M6.8 11H14" />
+      <circle cx="9" cy="5" r="1.8" />
+      <circle cx="5" cy="11" r="1.8" />
     </>
   ),
   wait: (
