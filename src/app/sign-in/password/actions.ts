@@ -26,7 +26,7 @@ export async function signInWithPassword(_prev: PasswordState, form: FormData): 
   if (typeof password !== "string" || password.length === 0) return { step: "form", email, message: "Enter your password." };
 
   // The same limit as code tries: five per address per 15 minutes.
-  const limited = await checkSignInLimit("code_attempt", email);
+  const limited = await checkSignInLimit("code_attempt", email, "password");
   if (limited) return { step: "form", email, message: limited };
 
   const supabase = await createSupabaseServerClient();
@@ -94,5 +94,8 @@ export async function finish(_prev: PasswordState, form: FormData): Promise<Pass
     redirect("/settings/sign-in?error=password");
   }
   await supabase.rpc("note_password_set");
+  // Every other sign-in to this account ends now: a reset is what someone does when they
+  // think another person got in.
+  await supabase.auth.signOut({ scope: "others" });
   redirect("/");
 }

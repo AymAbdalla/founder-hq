@@ -83,6 +83,16 @@
 .methods form.method-password input { height: 40px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--ground); width: 100%; }
 .methods form.method-password p { flex-basis: 100%; margin: 0; }
 .methods p.status { color: var(--green-text, var(--text)); }
+.methods p.method-saved { grid-column: 1 / -1; margin: 0; }
+
+/* A phone: every link and button on the sign-in pages, and under Sign-in methods, is at least
+   44px tall, so it is easy to tap. */
+@media (max-width: 760px) {
+  .auth .btn, .auth .claude-button, .auth input { min-height: 44px; }
+  .auth .quiet-link { display: inline-flex; align-items: center; min-height: 44px; }
+  .methods .btn, .methods .btn.btn-small { min-height: 44px; }
+  .methods form.method-password input { height: 44px; }
+}
 
 /* First run and the welcome page */
 .first-project { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; max-width: 480px; margin: 4px 0 20px; }

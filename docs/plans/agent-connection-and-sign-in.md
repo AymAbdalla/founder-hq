@@ -213,18 +213,59 @@ None open. Decisions made during the build, all on Dec 24:
 
 ## Going live with sign-in (slice 38)
 
-In this order. Each step is Aym's, and each needs its own yes.
+In this order. Each step is Aym's, and each needs its own yes. Steps 1 to 4 come before the new
+code is live.
 
-1. Apply the two new migrations to the hosted database: `20261224100000_has_password` and
-   `20261224110000_drop_password_planted_before_verify`. Both are safe to apply before the new
-   code is live.
-2. Optional, same moment: blank every password on the hosted database. No account can have
-   chosen one yet, because HQ never offered passwords, so any real password there was planted.
-3. Hosted Supabase settings: minimum password length 10; manual linking on (Settings needs it
+1. Confirm that "Confirm email" is on in the hosted Supabase settings (Authentication, Email).
+   It only needs looking at. If it is off, Supabase treats every address as verified and none
+   of the rules below hold.
+2. Apply the four new migrations to the hosted database, in this order:
+   `20261224100000_has_password`, `20261224110000_drop_password_planted_before_verify`,
+   `20261224130000_refuse_email_change` and `20261224140000_password_needs_fresh_sign_in`.
+   All four are safe to apply before the new code is live.
+3. Required, straight after step 2: blank every password on the hosted database
+   (`update auth.users set encrypted_password = '' where encrypted_password <> '';`). The
+   trigger from step 2 only drops a password at the moment an address is verified, so it never
+   cleans an address that was verified before it existed. HQ has never offered passwords, so
+   no account loses one it chose through HQ. After this, the only way to have a password is to
+   set one through HQ's pages.
+4. Hosted Supabase settings: minimum password length 10; manual linking on (Settings needs it
    to add a provider). The emailed code, GitHub and the callback address are already set up.
-4. Merge and deploy. With nothing else done, the page shows GitHub, the emailed code and the
+5. Merge and deploy. With nothing else done, the page shows GitHub, the emailed code and the
    password link; Claude and Google have no button.
-5. Later, optional: Google (a Google OAuth client, then the Google provider in Supabase) and
+6. Later, optional: Google (a Google OAuth client, then the Google provider in Supabase) and
    Claude (an OAuth app at Anthropic, then a custom OIDC provider named `custom:claude` in
    Supabase). The keys go into Supabase's settings, not into HQ. Each button appears within a
    minute of its provider being switched on.
+
+Optional, any time: shorten the sign-in token's life in the hosted settings (it is one hour).
+See "Old sign-ins" below for what that would add.
+
+### Fixes after the independent check (Dec 24)
+
+- **An account's email address never changes.** Supabase lets any signed-in account, a demo
+  included, ask to take any address and mails that address a link. The database now refuses
+  the request and would refuse the change itself (migration `refuse_email_change`). Supabase
+  sends its email before it saves, so the address asked for can still get one message; the
+  link in it does nothing. HQ has no demo-to-real conversion: a demo ends at sign-up, which
+  makes a new account, so nothing HQ offers is lost. One side effect: the sign-in method an
+  account's address came from can't be removed while no other method uses that address,
+  because Supabase would move the account to another address. Settings says so in words.
+- **Old sign-ins end when the password changes.** Chosen: ask the sign-in service, not a
+  shorter token life. Every signed-in page now asks the service whether the sign-in is still
+  open, and so does the proxy for every request that changes data; a password reset or change
+  ends every other sign-in to the account. Why: it cuts off at once instead of after some
+  minutes, and it needs no hosted setting. Cost: one more call to the sign-in service per page
+  and per change. What it does not cover: a sign-in token copied out of a browser and sent
+  straight to Supabase's data address still works until it runs out (up to an hour), because
+  the database only reads the token. Shortening the token life is the fix for that and can be
+  added later as a hosted setting.
+- **A password is set only right after proving who you are.** Settings asks for the current
+  password, or a code emailed to the account's address. The database backs it up (migration
+  `password_needs_fresh_sign_in`): a new password is refused unless the account signed in
+  within the last ten minutes, so an open or copied sign-in can't set one by calling Supabase
+  directly. Within those ten minutes after a real sign-in, another open sign-in to the same
+  account still could.
+- **A demo account can't add a provider**, password lock-outs say "try again" and not "ask for
+  a new code", and on a phone every link and button on the sign-in pages and under Sign-in
+  methods is at least 44px tall.

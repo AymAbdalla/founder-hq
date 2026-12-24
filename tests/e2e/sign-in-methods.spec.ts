@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
-import { testEmail } from "../support/mail";
+import { localSql, sqlText } from "../support/db";
+import { codeFrom, countEmailsTo, latestEmailTo, testEmail } from "../support/mail";
 import { accountsWithEmail, providerUser, signInWith } from "../support/providers";
 import { signInNewAccount } from "../support/session";
 
@@ -21,6 +22,15 @@ test("a password can be added in settings and then signs in", async ({ page }) =
   const email = await signInNewAccount(page, "methods-password");
   const value = `added-${Math.random().toString(36).slice(2, 12)}-Zq7`;
   await page.goto("/settings/sign-in");
+  // Setting a password first asks for a code emailed to the account's address. One sign-in
+  // email a minute per address: move the sign-in email back in time.
+  localSql(`update private.sign_in_events set at = at - interval '2 minutes' where subject = encode(extensions.digest(lower(${sqlText(email)}), 'sha256'), 'hex')`);
+  localSql(`update auth.users set confirmation_sent_at = confirmation_sent_at - interval '2 minutes', recovery_sent_at = recovery_sent_at - interval '2 minutes' where lower(email) = lower(${sqlText(email)})`);
+  const sentBefore = await countEmailsTo(email);
+  await row(page, "Password").getByRole("button", { name: "Email me a code" }).click();
+  await expect(page.getByText(`We sent a code to ${email}`)).toBeVisible();
+  await expect.poll(() => countEmailsTo(email)).toBe(sentBefore + 1);
+  await page.getByLabel("6-digit code").fill(codeFrom(await latestEmailTo(email)));
   await page.getByLabel("New password").fill("too-short");
   await page.getByRole("button", { name: "Save password" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "Use at least 10 characters." })).toBeVisible();
@@ -62,6 +72,21 @@ test("the only sign-in method can't be removed", async ({ page }) => {
   const words = "That is your only way to sign in. Add another one first.";
   await expect(page.getByRole("alert").filter({ hasText: words })).toBeVisible();
   expect(accountsWithEmail(email)).toEqual([expect.objectContaining({ providers: ["github"] })]);
+});
+
+test("the method the account's email address comes from can't be removed while it is the only one with that address", async ({ page }) => {
+  const email = testEmail("methods-address");
+  await page.goto("/sign-in");
+  await signInWith(page, "github", providerUser(email, true));
+  await signInWith(page, "google", providerUser(testEmail("methods-second-address"), true), "/auth/google?link=1");
+  await page.goto("/settings/sign-in");
+  await expect(row(page, "Google")).toContainText("On");
+  await row(page, "GitHub").getByRole("button", { name: "Remove GitHub" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "This account's email address comes from that sign-in method" })).toBeVisible();
+  expect(accountsWithEmail(email)).toEqual([expect.objectContaining({ providers: ["github", "gitlab"] })]);
+  // The other one can still go.
+  await row(page, "Google").getByRole("button", { name: "Remove Google" }).click();
+  await expect(row(page, "Google")).toContainText("Not added");
 });
 
 test("adding a provider can't be started from another site", async ({ page }) => {

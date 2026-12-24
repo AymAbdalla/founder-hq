@@ -12,7 +12,8 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 // person comes back to /auth/callback.
 //
 // With ?link=1 it adds the provider to the signed-in account as one more way in (Settings,
-// "Sign-in methods"). That is refused when another site sent the browser here.
+// "Sign-in methods"). That is refused when another site sent the browser here, and for a demo
+// account.
 //
 // A short-lived cookie remembers which button was pressed, so the callback can say in words
 // which provider had a problem. It holds only the provider's name.
@@ -33,6 +34,9 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   if (linking) {
     const { data: claims } = await supabase.auth.getClaims();
     if (!claims?.claims) redirect("/sign-in");
+    // A demo is a throwaway account with no sign-in methods: adding one would turn it into a
+    // real account without the sign-up steps.
+    if (claims.claims.is_anonymous === true) redirect("/settings/sign-in?error=link");
   }
   const { data, error } = linking ? await supabase.auth.linkIdentity({ provider: id, options }) : await supabase.auth.signInWithOAuth({ provider: id, options });
   if (error || !data.url) {
