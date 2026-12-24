@@ -294,6 +294,10 @@ three suggestions; the reason order (frees others, overdue, due today, started, 
   beside each, the same way "Waiting on" does. Counts and the facts line count only open ones.
 - Dec 24, slice 42: list rows keep "Waiting on: <titles>" (existing tests rely on it) and add
   "Holding up N" as a count.
+- Dec 24, slice 43: the chart starts from the project's open tasks that have a link and adds
+  what they link to directly, done or not. A chain that is finished from end to end is left out.
+- Dec 24, slice 43: the list under the chart is always open (the mockup had it folded), so the
+  text version needs no click.
 
 ### Deviations
 
@@ -301,5 +305,7 @@ three suggestions; the reason order (frees others, overdue, due today, started, 
 
 - Dec 24, slice 42: every `Item` now carries `holdsUp`, loaded in the same request as
   `waitsOn` (one link query returns both ends). No extra trip to the database.
+- Dec 24, slice 43: titles in a box are cut at 24 characters with the full title as a tooltip
+  and in the list. SVG text can't wrap by itself, and the page allows no script or inline style.
 
 ### Open questions

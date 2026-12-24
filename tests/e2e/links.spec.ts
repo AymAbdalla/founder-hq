@@ -83,3 +83,59 @@ test("another account sees none of the links", async ({ page, browser }) => {
   await expect(other.getByText("Glue the wings")).toHaveCount(0);
   await expect(other.getByText("Cut the wings")).toHaveCount(0);
 });
+
+// Plan slice 43: the flow chart (spec P73, check 117).
+async function waitOn(page: Page, project: string, task: string, blocker: string) {
+  await page.goto(project);
+  await openItem(page, task);
+  const waits = page.getByRole("region", { name: "Waiting on" });
+  await waits.getByLabel("Item to wait on").selectOption({ label: blocker });
+  await waits.getByRole("button", { name: "Add" }).click();
+  await expect(page.getByText(`Waiting on: ${blocker}`)).toBeVisible();
+}
+
+test("a project's flow chart draws A, B, C left to right and lists the same three (check 117)", async ({ page }) => {
+  await signInNewAccount(page, "flow-chain");
+  const project = await newProject(page, "Bakery Site");
+  for (const title of ["Pick the oven", "Bake a test loaf", "Photograph the loaf", "Water the plants"]) await addItem(page, title);
+  await waitOn(page, project, "Bake a test loaf", "Pick the oven");
+  await waitOn(page, project, "Photograph the loaf", "Bake a test loaf");
+
+  await page.goto(project);
+  await page.getByRole("link", { name: "Flow chart" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Flow chart" })).toBeVisible();
+
+  const chart = page.getByRole("img", { name: /Flow chart of 3 linked tasks/ });
+  await expect(chart).toBeVisible();
+  const left = async (title: string) => (await chart.locator("a", { hasText: title }).boundingBox())!.x;
+  const [a, b, c] = [await left("Pick the oven"), await left("Bake a test loaf"), await left("Photograph the loaf")];
+  expect(a).toBeLessThan(b);
+  expect(b).toBeLessThan(c);
+  await expect(chart.locator("a", { hasText: "Pick the oven" })).toContainText("Ready");
+  await expect(chart.locator("a", { hasText: "Bake a test loaf" })).toContainText("Waiting");
+
+  const list = page.getByRole("region", { name: /The same as a list/ });
+  await expect(list.getByRole("listitem")).toHaveCount(3);
+  await expect(list.getByRole("listitem").nth(0)).toContainText("Pick the oven");
+  await expect(list.getByRole("listitem").nth(1)).toContainText("Bake a test loaf");
+  await expect(list.getByRole("listitem").nth(1)).toContainText("after Pick the oven");
+  await expect(list.getByRole("listitem").nth(2)).toContainText("Photograph the loaf");
+  await expect(page.getByText("1 open task has no links and is not shown here.")).toBeVisible();
+
+  // A box is a link to its task.
+  await chart.locator("a", { hasText: "Bake a test loaf" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Bake a test loaf" })).toBeVisible();
+});
+
+test("at phone width the flow chart scrolls inside its box, not the page", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await signInNewAccount(page, "flow-phone");
+  const project = await newProject(page, "Long Chain");
+  const titles = ["Step one", "Step two", "Step three", "Step four"];
+  for (const title of titles) await addItem(page, title);
+  for (let i = 1; i < titles.length; i++) await waitOn(page, project, titles[i], titles[i - 1]);
+  await page.goto(`${project}/flow`);
+  await expect(page.getByRole("img", { name: /Flow chart of 4 linked tasks/ })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  expect(await page.locator(".flowbox").evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+});
