@@ -4,7 +4,7 @@ import { listProjects } from "@/lib/projects/data";
 import { allRows } from "@/lib/supabase/all-rows";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { currentTimeZone } from "@/lib/time-zone";
-import { achievementsFor, bestChallengeRun, type Achievements, type StatsInput } from "./stats";
+import { achievementsFor, challengeRunDays, type Achievements, type StatsInput } from "./stats";
 
 type ItemRow = StatsInput["items"][number];
 
@@ -30,9 +30,6 @@ export async function loadAchievements(): Promise<Achievements | null> {
   const [items, projects, challenges, timeZone] = await Promise.all([loadItemRows(), listProjects(), loadChallenges(), currentTimeZone()]);
   if (items === null || !projects.ok) return null;
   const views = challenges.ok ? challenges.value : [];
-  const challengeBest = views.reduce(
-    (most, v) => Math.max(most, bestChallengeRun({ startDate: v.challenge.start_date, trackedFrom: v.challenge.tracked_from, attempts: v.progress.attempts, daysDone: v.progress.daysDone })),
-    0,
-  );
-  return achievementsFor({ items, projects: projects.value, ticks: views.flatMap((v) => v.ticks), challengeBest, timeZone });
+  const challengeRuns = views.map((v) => challengeRunDays({ challenge: v.challenge, mustDos: v.mustDos, ticks: v.ticks, pauses: v.pauses, today: v.today }));
+  return achievementsFor({ items, projects: projects.value, ticks: views.flatMap((v) => v.ticks), challengeRuns, timeZone });
 }

@@ -89,6 +89,10 @@ test("Try the demo, by keyboard, lands on Today with sample items and the banner
   await expect(page.getByText("Ask a friend to proofread the sign-up page")).toBeVisible();
   await page.goto("/everything");
   await expect(items(page)).toHaveCount(SAMPLE_COUNT);
+  // The sample's challenge has full days behind it, so its badges carry the day they were earned.
+  await page.goto("/achievements");
+  const laced = page.locator(".badge").filter({ has: page.getByText("Laced up", { exact: true }) });
+  await expect(laced).toContainText(/Earned [A-Z][a-z]{2} \d{1,2}, \d{4}/);
   for (const path of ["/board", "/calendar", "/daily", "/achievements", "/notifications"]) {
     await page.goto(path);
     await expect(banner(page)).toBeVisible();

@@ -1,3 +1,4 @@
+import { isRequired, type ProgressChallenge, type ProgressMustDo, type ProgressPause, type ProgressTick } from "@/lib/daily/progress";
 import { addDays, todayIn } from "@/lib/dates";
 import { ACHIEVEMENTS, FAMILIES, type Achievement, type Family, type FamilyId } from "./catalog";
 
@@ -9,8 +10,8 @@ export type StatsInput = {
   items: { id: string; project_id: string | null; kind: string; priority: string | null; due_date: string | null; done_at: string | null; created_at: string }[];
   projects: { id: string; created_at: string }[];
   ticks: { day: string }[];
-  // The most full days finished in one run of any challenge.
-  challengeBest: number;
+  // One entry per challenge, from challengeRunDays: the day its run first reached each length.
+  challengeRuns: Map<number, string>[];
   timeZone: string;
 };
 
@@ -91,6 +92,12 @@ function tracks(input: StatsInput): Record<FamilyId, Track> {
     deepest = Math.max(deepest, n);
   }
 
+  // Longest challenge run: across every challenge, the earliest day a run reached each length.
+  const challengeFirst = new Map<number, string>();
+  for (const runs of input.challengeRuns) {
+    for (const [n, day] of runs) if (!challengeFirst.has(n) || day < challengeFirst.get(n)!) challengeFirst.set(n, day);
+  }
+
   return {
     done: counted(done.map((d) => d.day)),
     days: counted(days),
@@ -105,7 +112,7 @@ function tracks(input: StatsInput): Record<FamilyId, Track> {
     depth: best(depthFirst, deepest),
     captured: counted(input.items.map((i) => dayOf(i.created_at, zone))),
     ticks: counted(input.ticks.map((t) => t.day)),
-    challenge: { value: Math.max(0, Math.floor(input.challengeBest)), reachedOn: () => null },
+    challenge: best(challengeFirst, Math.max(0, ...challengeFirst.keys())),
   };
 }
 
@@ -126,17 +133,58 @@ export function achievementsFor(input: StatsInput): Achievements {
   return { total: all.length, earned: all.filter((a) => a.earned).length, families, all, latest, closest: closest && closest.value > 0 ? closest : nexts[0] ?? null };
 }
 
-// The longest run of full days in one challenge, counting only days that were really ticked.
-// A challenge added with a start date in the past is credited the days before it was added;
-// those were never judged, so they are taken off the run they sit in (the first one). A run
-// that later ended in a reset still counts for the days it lasted.
-export function bestChallengeRun(input: { startDate: string; trackedFrom: string; attempts: { days: number; outcome: string }[]; daysDone: number }): number {
-  const credit = Math.max(0, Math.round((Date.parse(`${input.trackedFrom}T00:00:00Z`) - Date.parse(`${input.startDate}T00:00:00Z`)) / 86_400_000)) || 0;
-  const { attempts, daysDone } = input;
-  // The run still going is the first run when nothing has closed yet; when the only closed
-  // run was not a reset (completed or ended), daysDone repeats that same first run.
-  const currentIsFirst = attempts.length === 0 || (attempts.length === 1 && attempts[0].outcome !== "reset");
-  const runs = [...attempts.map((a, n) => a.days - (n === 0 ? credit : 0)), daysDone - (currentIsFirst ? credit : 0)];
-  return Math.max(0, ...runs);
-}
+// For one challenge, the day its run of full days first reached each length. It walks the days
+// the same way the Daily day number does (src/lib/daily/progress.ts): a day counts when every
+// must-do required that day is ticked, a paused day is skipped, a missed day starts the run
+// again at 0, and today only counts when it is the day that completes the challenge.
+// Only ticked days are counted. A challenge added with a start date in the past is credited the
+// days before it was added; those were never judged, so they move the finish line but are not
+// part of the run. A run that later ended in a missed day keeps the lengths it reached.
+export function challengeRunDays(input: {
+  challenge: ProgressChallenge;
+  mustDos: ProgressMustDo[];
+  ticks: ProgressTick[];
+  pauses: ProgressPause[];
+  today: string; // today's date in the challenge's own time zone
+}): Map<number, string> {
+  const { challenge, mustDos, pauses, today } = input;
+  const reached = new Map<number, string>();
+  const days = (from: string, to: string) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
+  const ended = challenge.ended_on !== null && challenge.ended_on <= today;
+  if (today < challenge.start_date && !ended) return reached;
 
+  // Days still to do before the challenge is complete, counted from the day tracking began.
+  let credit = Math.max(0, days(challenge.start_date, challenge.tracked_from));
+  if (!Number.isFinite(credit)) return reached;
+  if (credit >= challenge.length_days) return reached;
+
+  const ticked = new Set(input.ticks.map((t) => `${t.must_do_id}|${t.day}`));
+  const isPaused = (day: string) => pauses.some((p) => p.start_day <= day && (p.end_day === null || p.end_day >= day));
+  const isFull = (day: string) => {
+    const required = mustDos.filter((m) => isRequired(m, day));
+    return required.length === 0 ? null : required.every((m) => ticked.has(`${m.id}|${day}`));
+  };
+
+  let run = 0;
+  const lastDay = ended ? addDays(challenge.ended_on!, -1) : addDays(today, -1);
+  for (let day = challenge.tracked_from; day <= lastDay; day = addDays(day, 1)) {
+    if (isPaused(day)) continue;
+    const full = isFull(day);
+    if (full === null) continue;
+    if (full) {
+      run += 1;
+      if (!reached.has(run)) reached.set(run, day);
+      if (credit + run >= challenge.length_days) return reached;
+    } else {
+      // A missed day also throws away the credited days: the next run starts from day 1.
+      run = 0;
+      credit = 0;
+    }
+  }
+
+  // Today is not over, so it counts only as the day that completes the challenge.
+  if (!ended && !isPaused(today) && today >= challenge.tracked_from && isFull(today) === true && credit + run + 1 >= challenge.length_days) {
+    if (!reached.has(run + 1)) reached.set(run + 1, today);
+  }
+  return reached;
+}

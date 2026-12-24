@@ -43,10 +43,12 @@ badge in each group only, and words for every state.
   tasks done in one project; items added; Daily must-dos ticked; and full days in one challenge
   run without a reset.
 - **Days are the person's own days**, from the time zone HQ already keeps for them.
-- **The earned date** is the day the count first reached the target. The challenge group shows
-  "Earned" with no date, because a run's day count has no single day to point at. A challenge
-  run counts only days that were ticked: days credited to a challenge added with a start date
-  in the past do not count, and a run that later ended in a missed day keeps its length.
+- **The earned date** is the day the count first reached the target. For the challenge group that
+  is the day the run of full days reached the target, worked out by walking the challenge's
+  days the way the Daily day number does. A challenge run counts only days that were ticked:
+  days credited to a challenge added with a start date in the past do not count, and a run
+  that later ended in a missed day keeps its length. *Changed Dec 24 after the independent
+  check: these badges first showed "Earned" with no date, which P67 does not allow.*
 - **A badge can be taken back.** Deleting or reopening a task lowers the count, so the badge
   goes back to locked. This follows from storing nothing; see Open questions.
 - **Pictures** are small drawings in code (`src/components/badges/`), one per badge, with
@@ -59,7 +61,7 @@ badge in each group only, and words for every state.
 
 ## Checks
 
-- Unit: 17 tests on the catalog, every group's rule, dates in the person's time zone, a streak
+- Unit: 21 tests on the catalog, every group's rule, dates in the person's time zone, a streak
   across a month end and a clock change, a badge taken back, and that every badge has a
   picture with no inline styles, ids, text or embedded content.
 - Browser: a new account shows 0 of 112 with every badge locked in words; seeded finished
