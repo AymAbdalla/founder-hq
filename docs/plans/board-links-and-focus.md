@@ -349,6 +349,11 @@ three suggestions; the reason order (frees others, overdue, due today, started, 
 
 ### Tradeoffs
 
+- Dec 24, seen in the final screenshots: on a computer the Note button sits over the bottom
+  right corner of the page, so it can cover the last card of the last calendar or board column
+  until the column is scrolled. Kept, because the approved mockup puts it there and the spec
+  wants it on every page.
+
 - Dec 24, slice 42: every `Item` now carries `holdsUp`, loaded in the same request as
   `waitsOn` (one link query returns both ends). No extra trip to the database.
 - Dec 24, slice 43: titles in a box are cut at 24 characters with the full title as a tooltip
