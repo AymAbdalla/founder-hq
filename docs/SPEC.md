@@ -1,6 +1,6 @@
 # Founder HQ: product spec
 
-Status: **approved by Aym on Nov 1, 2026, including all proposals P1 to P50** ("approve all"). Written Nov 1 and revised the same day after a three-angle helper review (faithfulness, acceptance checks, completeness). Revised Nov 2, 2026 with Aym's approval ("approved"): purpose, audience, "waiting on", AI tools in general, and the look of Today and Projects. Revised Dec 21, 2026 with Aym's approval ("Yes, go"): item priority (P51, P52, checks 64 to 67). Revised Dec 22, 2026 with Aym's approval ("spec is fine", then "Yes, add the seven new features"): item state, the item reference, the board, the calendar view, plan import, ticking on a merged pull request and the demo (P53 to P59, checks 68 to 81). The open items in section 8 are still open.
+Status: **approved by Aym on Nov 1, 2026, including all proposals P1 to P50** ("approve all"). Written Nov 1 and revised the same day after a three-angle helper review (faithfulness, acceptance checks, completeness). Revised Nov 2, 2026 with Aym's approval ("approved"): purpose, audience, "waiting on", AI tools in general, and the look of Today and Projects. Revised Dec 21, 2026 with Aym's approval ("Yes, go"): item priority (P51, P52, checks 64 to 67). Revised Dec 22, 2026 with Aym's approval ("spec is fine", then "Yes, add the seven new features"): item state, the item reference, the board, the calendar view, plan import, ticking on a merged pull request and the demo (P53 to P59, checks 68 to 81). Revised Dec 24, 2026 with Aym's approval (given with the request for the work): more ways to sign in (P2), agent levels (P41), an owner on every item (P71) and an activity list (P72), with checks 95 to 110. The open items in section 8 are still open.
 
 This spec says what the public product does, not how it is built. Technology, hosting, name, web address and running cost are chosen in the plan (see Open items). Each subsection of section 3 has two lists:
 
@@ -31,8 +31,8 @@ People who build, run and grow projects (apps, side projects, businesses) have m
 
 **Proposed, not agreed:**
 - P1. Each account's data is private to that account. Nothing from one account appears in another account's views, search, export, notifications or AI tool responses. *Reason: a basic promise for any public product.*
-- P2. Sign-in by emailed link or with a GitHub account, with no passwords. A GitHub sign-in whose verified email matches an existing account joins that account. A GitHub email that is not verified never joins an existing account; it gets a separate one. *(Changed Nov 2 by Aym: use Supabase's standard account linking, instead of asking before two sign-ins are merged.)* *Reason: nothing to store or reset, and GitHub sign-in suits the audience.*
-- P3. A new account starts empty. A first-run screen gives three next steps: add a project, connect GitHub, add a first item.
+- P2. Sign-in with GitHub, with Claude, with Google, by an emailed code or link, or with an email and a password. All of them are on one page that serves both sign-up and login, and a provider that is switched off is not shown. An account is joined only on a verified email: a provider sign-in whose verified email matches an existing account joins that account, and one whose email is not verified never joins it and is not signed in. Signing up with a password for an address that already has an account changes nothing on that account. A password has at least 10 characters, is checked against a list of passwords known from leaks without the password leaving HQ, and is reset by an emailed code. Settings lists the account's sign-in methods and can add one; the last one can never be removed. *(Changed Nov 2 by Aym: use Supabase's standard account linking. Changed Dec 24 by Aym from "emailed link or GitHub, with no passwords".)* *Reason: people expect to sign in the way they already do elsewhere.*
+- P3. A new account starts empty. A first-run screen asks for a project's name, then offers two optional steps: connect GitHub and connect an agent. *(Changed Dec 24 from three next steps: add a project, connect GitHub, add a first item.)*
 - P4. A user can download all their data as a file, and can delete their account. Deletion removes everything: projects, items, repo facts, GitHub connection, helper and AI tool connections, and notification sign-ups. Backups are cleared within a stated period (see Open items). *Reason: users expect this from a public product holding their data, and it is often a legal requirement.*
 - P5. Security: a list of signed-in devices with "sign out everywhere"; an email notice when a new helper or AI tool is connected.
 
@@ -200,12 +200,16 @@ The earlier personal-page ideas of a morning digest and calendar events are not 
 
 **Proposed, not agreed:**
 - P40. What a tool can read: projects, a project's open items, notes, repo facts and plan documents.
-- P41. When connecting, the user picks "read only" or "read and add". "Tick done and edit" is a third, separate permission.
+- P41. When connecting, the user picks one of three levels: "read only"; "read and add" (the default); or "work on tasks", which also lets the tool take items assigned to it, edit them and hand them back (P71). Ticking an item done is a separate switch, off by default. HQ keeps the level in its own records and never reads it from the tool. *(Changed Dec 24 from "read only" or "read and add", with "tick done and edit" as a third permission.)*
 - P42. Tools cannot delete projects or items in version 1. *Reason: limits damage from a mistaken or misled tool.*
 - P43. The user approves each connection, sees the list of connected tools with when each was last used, and can disconnect any of them. A disconnected tool's next request is refused.
 - P44. Items added or edited by a tool are marked with the tool's name. The user can see a history of tool changes and undo any of them.
 - P45. A tool asking to add to an archived or deleted project gets a clear refusal.
 - P46. A cap on how many changes a tool can make per minute, with a plain message when it is reached.
+
+**Agreed Dec 24:**
+- **P71. Owner:** Every item has an owner: the user, or one of their connected agents. New items belong to the user. The user sets the owner. An item owned by an agent shows the agent's name as a word badge in lists and on the board. Tools from the same maker count as one agent, even though each connects separately. A tool with the "work on tasks" level can take an item assigned to its agent, edit it while it holds it, and hand it back with a note or a question; handing back makes the user the owner again. Only one session holds an item at a time, and a hold ends by itself after 4 hours without an action from the holder. Today shows the user's own items first, then a "Ready for you" group of items handed back, then a closed group of items with an agent. An item can be started in Claude from its page: HQ opens Claude with a prompt and the project's repository filled in. HQ never runs an agent itself and never stores an AI provider's key.
+- **P72. Activity:** Every item has an activity list: who added it, each change with who made it and when, notes added to it, and when an agent took it or handed it back. Changes by the user and by agents are both listed. An agent's change can be undone from the list.
 
 ### 3.10 Safety, errors and limits
 
@@ -375,6 +379,25 @@ Checks are done from the outside, in a browser, on a phone, or with an AI tool. 
 93. **(P68)** At 390px wide the page does not scroll sideways, in light and dark, and loads with no content-policy violation.
 94. **(P70)** In the frame, the settings icon is two sliders and the theme switch is a sun or a moon.
 
+**Added Dec 24 (sign-in, agents, owner, activity)**
+
+95. **(P2)** The sign-in page shows, in this order: GitHub, Claude, Google, the emailed code, "Use a password instead", and the demo. With a provider switched off, its button is absent.
+96. **(P2)** For each of GitHub, Claude and Google: a sign-in whose verified email matches an existing account opens that account, and one whose matching email is not verified is not signed in and joins nothing.
+97. **(P2)** Sign up with an email and a 12-character password: a code is emailed, and the account opens only after the code is entered. A 9-character password and a password known from leaks are each refused in words. Signing up with a password for an address that already has an account leaves that account as it was.
+98. **(P2)** Ask for a password reset: a code is emailed, and after entering it with a new password the old password no longer works and the new one does.
+99. **(P2)** Settings lists the account's sign-in methods. Add a provider: it shows as on. With one method left, removing it is refused in words.
+100. **(P3)** A new account is asked to name a project. After naming one, it is offered Connect GitHub and Connect an agent, and can skip both.
+101. **(P41, P43)** Connecting a tool opens HQ's approval page, which names the tool, shows the address the user is sent to afterwards, and offers the three levels with "read and add" chosen and the tick switch off. Denying connects nothing.
+102. **(P41)** A tool's own key cannot read, change or delete any table or run any database function directly, at any level.
+103. **(P41)** A changed return address, a one-time code used twice, a tool raising its own level, a key made for another service, and a disconnected tool are each refused.
+104. **(P41)** With "read only", adding is refused. With "read and add", taking and editing are refused. With "work on tasks" and the tick switch off, ticking an item done is refused.
+105. **(P44, P72)** An item a tool added shows the tool's agent in its activity list. A change by the user shows too. Undoing an agent's change restores the earlier text; undoing an item the agent added removes it.
+106. **(P46, P47)** Text from a tool shows as plain text, a title over 200 characters is refused, and the 21st change within a minute is refused with a plain message.
+107. **(P71)** Assign an item to an agent: lists and the board show the agent's name on it, Today's cards no longer count it, and it is in the closed "with an agent" group.
+108. **(P71)** The agent's tool takes the item; a second session asking for it is refused; after 4 hours without an action the second session can take it.
+109. **(P71)** The tool hands the item back with a question: the item is the user's again, the question shows in its activity list, and it is in "Ready for you" on Today.
+110. **(P71)** "Start in Claude" on an item opens Claude's new-session page with a prompt that names the item's reference and asks for it in the pull request title, and with the project's repository when it has one.
+
 ## 6. Terms
 
 | Term | Meaning |
@@ -394,6 +417,9 @@ Checks are done from the outside, in a browser, on a phone, or with an AI tool. 
 | Plan import | Turning the unticked checkbox lines of a pasted or chosen plan into items. |
 | Webhook | An address and secret that let GitHub tell HQ a pull request merged. |
 | Demo account | A throwaway account with invented sample data, deleted after 24 hours. |
+| Owner | Who an item is with: the user, or one of their connected agents. |
+| Hold | One agent session working on an item. It ends when the item is handed back, or after 4 quiet hours. |
+| Activity list | What happened to an item, who did it and when. |
 | MCP | Model Context Protocol: the standard way AI tools call another app's actions, such as "list projects" or "add item". |
 | Installable | The website can be added to a Home Screen or Dock and opens like an app. |
 
@@ -433,6 +459,11 @@ All decisions were made by Aym in chat on Nov 1, 2026 and recorded in docs/PLAN.
 | P14 and P56 changed, checks 72 and 73 changed, P60 to P65 and checks 82 to 88 added to this spec | Chat Dec 22: "Update docs/SPEC.md to match what's built" |
 | Achievements: about 110 badges, earned from existing tasks and Daily ticks with no database change, each with its own picture drawn in code, on its own page opened from a card on Today and the side menu; a clearer settings icon | Chat Dec 24: "create achievements in founder hq", "figure out over 100 achievers and create them. and create cute images/badges for them as well", "fix the settings button gear icon it looks too similar to the day time/night time button icon", then the four numbered choices |
 | P66 to P70 and checks 89 to 94 added to this spec | Chat Dec 24: "Add the achievements point and its acceptance checks to docs/SPEC.md as you listed them" |
+| Sign-in with GitHub, Claude, Google, an emailed code, or an email and password; accounts join only on a verified email (P2 changed) | Chat Dec 24, the request for batch 1: "P2: sign-in by GitHub, Claude, Google, emailed code, or email and password. Accounts join only on a verified email." |
+| Agent levels: read only; read and add (default); work on tasks; ticking done a separate switch, off by default (P41 changed) | Chat Dec 24, the same request |
+| Every item has an owner, the user or a connected agent, and an agent can hand an item back with a note or a question (P71) | Chat Dec 24, the same request |
+| Every item has an activity list (P72) | Chat Dec 24, the same request |
+| First run asks for a project's name, then offers Connect GitHub and Connect an agent (P3 changed) | Chat Dec 24, the slice 1 instruction: "First run: name a project, then optional Connect GitHub and Connect an agent." Not on the first list of spec changes; Aym confirmed the wording on Dec 24. Connect an agent stays hidden until the agent connection works (plan slice 39). |
 
 ## 8. Open items
 
