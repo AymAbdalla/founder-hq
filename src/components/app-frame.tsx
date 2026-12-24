@@ -4,6 +4,7 @@ import { listProjects } from "@/lib/projects/data";
 import { DemoBanner } from "./demo-banner";
 import { FrameMark, FrameMarkProvider, NavLinks, NotificationsLink, RailProjects, SettingsLink } from "./frame-nav";
 import { Brand } from "./icons";
+import { QuickNote } from "./note-box";
 import { ThemeSwitch } from "./theme-switch";
 import { TimeZoneSync } from "./time-zone-sync";
 import { ViewportSync } from "./viewport-sync";
@@ -63,6 +64,7 @@ export async function Frame({ children }: { children: React.ReactNode }) {
         <nav className="tabbar" aria-label="Main">
           <NavLinks place="tabs" />
         </nav>
+        <QuickNote />
         <TimeZoneSync />
         <ViewportSync />
       </div>

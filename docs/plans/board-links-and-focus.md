@@ -321,6 +321,12 @@ three suggestions; the reason order (frees others, overdue, due today, started, 
   the name of the day being read stays at the top of the screen.
 - Dec 24, slice 46: on the calendar Waiting and Ready are worked out from the tasks on screen
   plus the links loaded with the page, the same way the board does it.
+- Dec 24, slice 47: a note made into a task becomes a to-do whose title is the note's first
+  line (cut to 200 characters); the whole note goes in the task's notes when the title does not
+  say it all. The scratch pad shows the newest 300 notes.
+- Dec 24, slice 47: the Note button sits at the bottom right of every page (above the tabs on
+  a phone) and opens a small panel; before the page's code loads it goes to the scratch pad.
+  Deleting a note asks first. A demo account holds at most 200 notes.
 
 ### Deviations
 
@@ -340,6 +346,12 @@ three suggestions; the reason order (frees others, overdue, due today, started, 
   the board's page small with many cards. "Open task" shows everything.
 
 ### Open questions
+
+- Dec 24, found in slice 47: on the board a card moves on screen at once and is saved a moment
+  later. A reload in that same instant can show the old column (not checked: whether the move
+  is then lost or only late). The board worked this way before this branch too; the browser
+  test now waits for the save before it reloads. A fix would be to show "Saving" until the
+  save lands. Not built; Aym to say if it is wanted.
 
 - Dec 24, slice 45: check 23 says an idea with no date is absent from Today; check 115 says
   All open tasks lists every open item of the project. Built to check 115: an undated idea is

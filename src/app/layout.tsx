@@ -5,6 +5,7 @@ import "./styles/views.css";
 import "./styles/board.css";
 import "./styles/calendar.css";
 import "./styles/flow.css";
+import "./styles/notes.css";
 import "./styles/import.css";
 import "./styles/github.css";
 import "./styles/demo.css";

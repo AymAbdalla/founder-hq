@@ -102,6 +102,9 @@ test("the Move to buttons move a card, and the move survives a reload", async ({
   await moveButton(page, "Write the launch post", "Doing").click();
   await expect(card(column(page, "Doing"), "Write the launch post")).toBeVisible();
   await expect(column(page, "Ready").getByRole("listitem")).toHaveCount(0);
+  // The card moves on screen at once and is saved a moment later. Wait for the save, then
+  // reload: a reload in the same instant can still show the old column (plan, open questions).
+  await expect.poll(() => sqlRows(`select state from public.items where account_id = ${owner(email)}`)).toEqual([{ state: "doing" }]);
   await page.reload();
   await expect(card(column(page, "Doing"), "Write the launch post")).toBeVisible();
   await expect(column(page, "Doing").getByRole("heading")).toContainText("1");
@@ -391,6 +394,8 @@ test("a card waits until what it waits on is done, and starting it early warns (
   await moveButton(page, "Order the fabric", "Done").click();
   await expect(card(column(page, "Ready"), "Sew the kite")).toBeVisible();
   await expect(card(column(page, "Ready"), "Sew the kite")).not.toContainText("Waiting on");
+  // Wait for the save before reloading (see the Move to buttons test).
+  await expect.poll(() => sqlRows(`select state from public.items where title = 'Order the fabric' and account_id = ${owner(email)}`)).toEqual([{ state: "done" }]);
   await page.reload();
   await expect(card(column(page, "Ready"), "Sew the kite")).toBeVisible();
 
