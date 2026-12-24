@@ -1,0 +1,191 @@
+# Sign-in, the agent connection, activity and assigning items (slices 38 to 41)
+
+Status: **asked for by Aym in chat on Dec 24, 2026**, as batch 1 of the next work. Built on the
+local branch `agent-connection-and-sign-in`, cut from `build-public-hq` at `fcd48cd`, without a
+stop between slices. Local commits are allowed. Pushing, merging, deploying, any change to the
+hosted database or its settings, and adding keys each wait for Aym's yes.
+
+The four spec changes Aym agreed to by sending the request are in [SPEC.md](../SPEC.md): P2
+(more ways to sign in), P41 (three levels and a separate "tick done" switch), P71 (owner and
+hand back) and P72 (activity list), with checks 95 to 110. P3 (first run) was reworded to match
+the slice 1 instruction; that one was not on Aym's list, so it is flagged under Open questions.
+
+## Goal
+
+1. **Slice 38, sign-in.** One page to sign up or log in: GitHub, Claude, Google, an emailed
+   code, a password, or the demo. Settings lists the ways an account can sign in.
+2. **Slice 39, agent connection proof.** An MCP server inside HQ with one tool, approved on
+   HQ's own page, using Supabase's OAuth server. This is the risky slice: it is attacked
+   before anything is built on it.
+3. **Slice 40, agent tools and activity.** Five tools, an activity list on every item, limits,
+   and undo.
+4. **Slice 41, assign and hand back.** An owner on every item, three more tools, a hold that
+   one session keeps, and "Start in Claude".
+
+Terms used below: **MCP** (Model Context Protocol) is the standard way an AI tool calls another
+app's actions. **OAuth** is the standard "this app asks, you approve, it gets a key" exchange.
+**OIDC** is OAuth plus a signed note saying who signed in. **Row-level security** is the
+database refusing rows that are not the caller's own. A **restrictive policy** is a database
+rule that can only take access away, whatever other rules allow.
+
+## Reference patterns (Mobbin, Dec 24)
+
+Looked at for patterns only; the pages are HQ's own look and nothing is copied.
+
+- Sign-in (Pi, Superhuman Docs, Going, Luma, Spellbook): provider buttons stacked first, a
+  thin "or" rule, then email. A second method is one quiet link ("Email sign-in code"), not a
+  second form on show.
+- Approval pages (Superhuman Docs, Dropbox, Canva, Slack): the asking app's name in the
+  heading, a short list of what it may do, the address it returns to in small type, and Allow
+  beside Cancel with equal weight.
+- Assigning (Plane, Bonsai, incident.io, Fabric): the owner is a small named badge at the end
+  of the row, and a "your work" view comes first.
+
+What HQ takes: buttons first and the password behind one link; an approval page that names the
+tool, shows the full return address and makes the level a choice of three; a word badge for
+the owner (never a color or a picture alone).
+
+## Slice 38: sign-in
+
+- **Order on the page:** Continue with GitHub, Continue with Claude, Continue with Google, the
+  emailed-code form, "Use a password instead", then the demo. A provider button is hidden when
+  that provider is off on this copy of HQ, as the GitHub button already is.
+- **Claude** is a custom OIDC provider in Supabase named `custom:claude`, with the issuer
+  `https://identity.anthropic.com/users` and the scopes `openid email profile`, as Supabase's
+  "Sign in with Claude" guide says. The button uses Anthropic's own HTML, colors, sizes and
+  logo; its CSS lives in HQ's style sheet because HQ's content policy has no inline styles.
+  Only its light or dark style follows HQ's theme.
+- **Google** is Supabase's built-in Google provider.
+- **Passwords:** at least 10 characters. A new password is checked against Have I Been Pwned
+  from HQ's server by partial hash: HQ sends the first 5 characters of the password's SHA-1
+  hash, gets back every known ending, and compares on its own side, so the password never
+  leaves HQ. If that service cannot be reached the password is accepted and the miss is
+  logged, so a third party being down never locks people out. A forgotten password is reset by
+  an emailed 6-digit code. Password tries share the existing limit of five tries per address
+  per 15 minutes.
+- **Joining rule (P2):** every way in joins an existing account only when the email is
+  verified. A provider email that is not verified gets no session and never joins. Signing up
+  with a password for an address that already has an account changes nothing on that account.
+- **Settings, "Sign-in methods":** lists the email code, the password, GitHub, Claude and
+  Google, each as on or not added. A provider can be added (Supabase's "link identity", which
+  needs manual linking switched on) and removed. The last remaining method can never be
+  removed. A password can be added or changed; it cannot be removed in this slice.
+- **First run:** name a project, then two optional steps: Connect GitHub and Connect an agent.
+- **Tests with the stand-in.** Supabase refuses a custom provider that is not on HTTPS at a
+  public address (checked Dec 24: the admin API, the table and the discovery fetch all refuse
+  a local address). So the tests cannot point `custom:claude` at the stand-in. With
+  `HQ_TEST_SIGN_IN_STANDINS=1`, set only by the test server, HQ's Claude button uses Supabase's
+  built-in Keycloak provider and its Google button uses the built-in GitLab provider, both
+  pointed at the tests' stand-in (the same fake that plays GitHub). This proves HQ's buttons,
+  routes and messages and Supabase's verified-email joining rule for each button. It does not
+  exercise Supabase's custom-OIDC code or its Google code; see Not checked.
+
+## Slice 39: agent connection proof
+
+**Shape.** `POST /mcp` is the MCP server. It is written by hand (JSON-RPC over HTTP, no session
+state) so no package is added. `/.well-known/oauth-protected-resource` tells a tool that
+Supabase's sign-in service is the approver. Supabase's OAuth server does the OAuth part:
+discovery, tool registration, the one-time code with PKCE, and tokens. HQ's page
+`/oauth/consent` is the approval page. HQ writes no OAuth code of its own.
+
+**The rule that comes first.** A token Supabase gives a tool is an ordinary signed-in token
+plus a `client_id`, so the normal "own rows" rules would let the tool read and write the
+account's tables directly, skipping HQ's levels. Before any tool exists:
+
+- every table in the `public` schema gets a restrictive policy `no agent tokens` that refuses
+  any token carrying a `client_id`, for reading and writing;
+- a check that runs before every database API request (`pgrst.db_pre_request`) refuses such
+  tokens outright, which covers functions as well as tables;
+- a test lists every `public` table and fails if one has row-level security off or lacks the
+  policy, so a table added later cannot be forgotten.
+
+**How a tool's request runs.** `/mcp` checks the token's signature, issuer, audience and
+expiry, and requires a `client_id`. It then calls one of HQ's own database functions, which
+only HQ's server can run. Each function looks up HQ's own record of that connection
+(`agent_connections`: account, client, level, tick switch, revoked or not), refuses if there is
+none or it is revoked or the level is too low, and names the account in every statement. The
+level is never read from the token or from the request.
+
+**Approval page.** Shows the signed-in account, the name the tool gives itself (as plain text,
+marked as the tool's own claim), the full address the person is sent to afterwards, and the
+level: read only; read and add (the default); work on tasks. "Can tick items done" is a
+separate switch, off by default. Approve writes HQ's record first, then asks Supabase to finish.
+Deny writes nothing.
+
+**Disconnecting.** Settings lists connected tools with their level and last use. Disconnect
+marks HQ's record revoked (the next request is refused at once) and asks Supabase to revoke
+the grant, which ends the tool's stored sign-in.
+
+**Attacks that must be refused (each is a test):** reading and deleting tables directly with a
+tool's token; calling a database function directly; a changed return address; a one-time code
+used twice; a level raised by the tool itself; a token from another issuer, an ordinary
+browser token, and a token for a client HQ never approved; a disconnected tool; a tool's token
+used against the sign-in service to change the account's password or email.
+
+**Stop rule.** If Supabase's service cannot meet any of these, work stops and Aym is told.
+
+## Slice 40: agent tools and activity
+
+- **Tools:** `list_projects`, `find_items`, `get_item`, `add_item` (title, kind, project, due
+  date, priority, notes), `add_note`. There is no delete tool.
+- **Activity (P72).** A new table `item_activity` records what happened to an item: who (me,
+  or the agent), what kind (added, changed, note, took, handed back, undone) and the before
+  and after values of changed fields. A database trigger writes it for every change, so it
+  cannot be skipped. The item page shows the list, newest first.
+- **Agent text is data.** Titles, notes and note text from a tool are stored and shown as plain
+  text. Control characters are removed. Limits: title 200 characters, notes 2,000, a note
+  2,000. Text handed to a tool is wrapped and labelled as data from the person's list, not
+  instructions.
+- **Limit:** 20 changes a minute per connection, with a plain message when reached.
+- **Undo.** An agent's change can be undone from the item's activity list: a change goes back
+  to its earlier values, a note is removed, and an item the agent added is deleted.
+
+## Slice 41: assign and hand back
+
+- **Owner (P71).** Every item has an owner: `me` or an agent. Lists and the board show a word
+  badge when the owner is an agent. The owner is set on the item page.
+- **One agent per maker.** A connection's agent is the first word of the name the tool gives,
+  in lower case, so "Claude Code" and "Claude" (the app) are both the agent Claude, though
+  they connect separately.
+- **Today:** my items first (the cards count only mine), then "Ready for you" for items an
+  agent handed back, then a closed group "With an agent".
+- **Tools:** `take_item` (needs "work on tasks", and the item must be assigned to that agent),
+  `hand_back` (with a note or a question; the owner becomes me again), `edit_item` (only the
+  session holding the item; ticking done needs the tick switch).
+- **Hold.** One session holds an item at a time. A second session is refused. A hold ends by
+  itself 4 hours after the holder's last action on the item.
+- **Start in Claude.** A link to `https://claude.ai/code/new` with a prompt and the project's
+  repository filled in. The prompt asks for the item's reference (`HQ-12`) in the pull request
+  title, which the existing merge webhook (P58) uses to tick the item. Projects gain an
+  optional repository field (`owner/name`) for this.
+- **Scheduled task prompt.** Settings shows a prompt to paste into an hourly scheduled task.
+- **HQ never runs an agent and never stores an AI key.** A test fails if an AI provider's key
+  name appears in HQ's settings or code.
+
+## Dependencies
+
+| Dependency | Exists now? | If missing |
+| --- | --- | --- |
+| Local Supabase with the OAuth server and custom providers | Yes (auth v2.197, checked Dec 24) | — |
+| A Claude OAuth app (client id and secret) and the `custom:claude` provider on the hosted project | No; Aym's step, needs a yes | The Claude button stays hidden |
+| A Google OAuth client on the hosted project | No; Aym's step | The Google button stays hidden |
+| Hosted settings: OAuth server on, approval path, tool registration, manual linking, password length 10 | No; Aym's step | Hosted copy keeps today's behavior |
+| Claude Code with HQ added as an MCP server | Tool yes; adding it is Aym's step unless it can be done in a scratch folder | The proof uses a scripted MCP client and says so |
+
+## Security
+
+What is worth protecting: an account's items and projects, the account itself (email,
+password, sign-in methods), and the levels the person chose. Who can reach it: any tool the
+person approves, any program that registers itself as a tool, and text other people get into a
+tool's context. What stops misuse is listed under slice 39 and tested there; slices 40 and 41
+add only functions behind the same gate.
+
+## Not done
+
+- Removing a password (it can be changed).
+- Tools for repo facts and plans (plan slice 13).
+- An email when a new tool is connected (P5).
+
+## Open questions
+
+Filled in during the build.
