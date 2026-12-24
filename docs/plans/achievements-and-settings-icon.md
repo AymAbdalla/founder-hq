@@ -79,10 +79,9 @@ badge in each group only, and words for every state.
 
 - Should an earned badge stay earned after its tasks are deleted or reopened? That needs a
   stored record, which means a database change.
-- The spec (`docs/SPEC.md`) does not mention achievements or the new icon yet.
 
 ## Needs Aym
 
-- A yes to add achievements to `docs/SPEC.md`.
+- Done Dec 24, with Aym's yes: P66 to P70 and checks 89 to 94 are in `docs/SPEC.md`.
 - An independent check in a fresh chat.
 - A yes before any push, pull request, merge or deploy. There is no database step.
