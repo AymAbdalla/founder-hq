@@ -23,13 +23,13 @@ async function addItem(page: Page, item: NewItem) {
   await expect(box.getByRole("status")).toContainText(`Added “${item.title}”`);
 }
 
-// Today is cards (plan slice 33): this opens Today, then the card named `name`, with its
-// "No date" group open.
+// Today is cards (plan slice 33): this opens Today, then the card named `name`, with its closed
+// group open ("All open tasks" on a project card since slice 45, "No date" on the No project card).
 async function openCard(page: Page, name: string) {
   await page.goto("/");
   await page.getByRole("link", { name: new RegExp(`^${name}:`) }).click();
   await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
-  const fold = page.locator("details.tc-fold", { hasText: "No date" });
+  const fold = page.locator("details.tc-fold", { hasText: /No date|All open tasks/ });
   if ((await fold.count()) > 0) await fold.locator("summary").click();
 }
 
@@ -77,8 +77,10 @@ test("a to-do with project, date and time shows under its project and in Today (
   await expect(page.getByRole("region", { name: "Projects" })).not.toContainText("Price a second trailer");
   await card.click();
   await expect(page.getByRole("heading", { level: 1, name: "Weekend Hauling" })).toBeVisible();
-  await expect(row(group(page, "Today"), "Call the dump about rates")).toContainText("14:00");
-  await expect(row(group(page, "Today"), "Price a second trailer")).toHaveCount(0);
+  // A project card opens on Start here (slice 45): the item due today, with its reason.
+  await expect(row(group(page, "Start here"), "Call the dump about rates")).toContainText("14:00");
+  await expect(row(group(page, "Start here"), "Call the dump about rates")).toContainText("Due today");
+  await expect(row(group(page, "Start here"), "Price a second trailer")).toHaveCount(0);
 
   await page.goto(projectPage);
   const todos = group(page, "To-dos and reminders");
@@ -197,7 +199,7 @@ test("an item waiting on another stays out of Today until that one is done (chec
   await addItem(page, { title: "Pick up the keys", project: "Weekend Hauling", date: today });
 
   await openCard(page, "Weekend Hauling");
-  await openItem(page, group(page, "Today"), "Load the truck");
+  await openItem(page, group(page, "Start here"), "Load the truck");
   const waits = page.getByRole("region", { name: "Waiting on" });
   await expect(waits).toContainText("Not waiting on anything.");
   await waits.getByLabel("Item to wait on").selectOption({ label: "Pick up the keys" });
@@ -205,18 +207,18 @@ test("an item waiting on another stays out of Today until that one is done (chec
   await expect(page.getByText("Waiting on: Pick up the keys")).toBeVisible();
 
   await openCard(page, "Weekend Hauling");
-  await expect(row(group(page, "Today"), "Load the truck")).toHaveCount(0);
-  await expect(row(group(page, "Today"), "Pick up the keys")).toBeVisible();
+  await expect(row(group(page, "Start here"), "Load the truck")).toHaveCount(0);
+  await expect(row(group(page, "Start here"), "Pick up the keys")).toBeVisible();
 
   await page.getByRole("navigation", { name: "Your projects" }).getByRole("link", { name: "Weekend Hauling" }).click();
   await expect(row(group(page, "To-dos and reminders"), "Load the truck")).toContainText("Waiting on: Pick up the keys");
 
   await openCard(page, "Weekend Hauling");
-  await tick(page, "Pick up the keys").check();
-  await expect(row(group(page, "Today"), "Load the truck")).toBeVisible();
+  await group(page, "Start here").getByRole("checkbox", { name: "Done: Pick up the keys" }).check();
+  await expect(row(group(page, "Start here"), "Load the truck")).toBeVisible();
   await page.reload();
-  await expect(row(group(page, "Today"), "Load the truck")).toBeVisible();
-  await expect(row(group(page, "Today"), "Load the truck")).not.toContainText("Waiting on");
+  await expect(row(group(page, "Start here"), "Load the truck")).toBeVisible();
+  await expect(row(group(page, "Start here"), "Load the truck")).not.toContainText("Waiting on");
 });
 
 test("two items can't wait on each other", async ({ page }) => {

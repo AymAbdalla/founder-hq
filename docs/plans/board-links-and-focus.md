@@ -310,6 +310,12 @@ three suggestions; the reason order (frees others, overdue, due today, started, 
   (amber, and read out) and in the side panel. The side panel's button says "Start anyway".
 - Dec 24, slice 44: on a phone the page scrolls and the four column buttons stay at the top.
   On a computer each column scrolls inside itself, as tall as the window allows.
+- Dec 24, slice 45: the new layout is on real project cards only. The No project card and the
+  two priority cards keep their date groups, because P14 says "a project card".
+- Dec 24, slice 45: the order under Start here is the task that frees the most others first
+  (check 115), then the more urgent: overdue, due today, started, high priority. A task with
+  no reason to give is not suggested, so Start here can hold fewer than three.
+- Dec 24, slice 45: "Frees N" counts tasks in other projects too.
 
 ### Deviations
 
@@ -329,3 +335,8 @@ three suggestions; the reason order (frees others, overdue, due today, started, 
   the board's page small with many cards. "Open task" shows everything.
 
 ### Open questions
+
+- Dec 24, slice 45: check 23 says an idea with no date is absent from Today; check 115 says
+  All open tasks lists every open item of the project. Built to check 115: an undated idea is
+  not on the card, not counted and not suggested, but it is inside the closed All open tasks
+  group on the project card's page. Aym to confirm, or say ideas stay out of that group.

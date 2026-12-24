@@ -43,7 +43,7 @@ test("1,001 items, waiting links and projects all show; none are silently left o
   const card = page.getByRole("link", { name: "Big Project: 1001 with no date" });
   await expect(card).toContainText("1001 no date");
   await card.click();
-  const undated = page.locator("details.tc-fold", { hasText: "No date" });
+  const undated = page.locator("details.tc-fold", { hasText: "All open tasks" });
   await expect(undated.locator("summary")).toContainText("1001");
   await undated.locator("summary").click();
   await expect(undated.getByRole("listitem")).toHaveCount(1001);

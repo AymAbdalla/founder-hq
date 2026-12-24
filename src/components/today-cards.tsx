@@ -8,6 +8,7 @@ import type { ProjectColor } from "@/lib/projects/colors";
 import type { ProjectStatus } from "@/lib/projects/input";
 import type { Item } from "@/lib/items/data";
 import type { ProjectSummary } from "@/lib/activity";
+import type { CardFocus } from "@/lib/items/today-focus";
 
 // "1 overdue · 2 today · 4 no date", zero counts left out. Overdue is red and also a word.
 function CountWords({ counts }: { counts: Counts }) {
@@ -157,7 +158,7 @@ export function MasterCardLink({ target, label, counts }: { target: CardTarget; 
 }
 
 // A group that starts closed: its summary has the title and the count.
-function FoldedGroup({ title, items, today, hideProject }: { title: string; items: Item[]; today: string; hideProject?: boolean }) {
+function FoldedGroup({ title, items, today, hideProject, extra }: { title: string; items: Item[]; today: string; hideProject?: boolean; extra?: (item: Item) => React.ReactNode }) {
   if (items.length === 0) return null;
   return (
     <details className="tc-fold">
@@ -166,10 +167,42 @@ function FoldedGroup({ title, items, today, hideProject }: { title: string; item
       </summary>
       <ul className="rows">
         {items.map((item) => (
-          <ItemRow key={item.id} item={item} today={today} hideProject={hideProject} />
+          <ItemRow key={item.id} item={item} today={today} hideProject={hideProject} extra={extra?.(item)} />
         ))}
       </ul>
     </details>
+  );
+}
+
+// A project card's page (spec P14): where to start and why, what else is due today, then two
+// closed groups: what holds other tasks up, and every open task.
+export function CardFocusGroups({ focus, today }: { focus: CardFocus<Item>; today: string }) {
+  const hideProject = true;
+  const why = new Map(focus.start.map((s) => [s.item.id, s.reasons]));
+  const freeing = new Map(focus.holding.map((h) => [h.item.id, h.frees]));
+  return (
+    <>
+      <ItemGroup
+        title="Start here"
+        items={focus.start.map((s) => s.item)}
+        today={today}
+        hideProject={hideProject}
+        empty={focus.all.length === 0 ? "Nothing open here." : "Nothing stands out right now. Everything open is under All open tasks."}
+        extra={(item) => <span className="tc-why">{(why.get(item.id) ?? []).join(" · ")}</span>}
+      />
+      <ItemGroup title="Also today" items={focus.also} today={today} hideProject={hideProject} />
+      <FoldedGroup
+        title="Holding others up"
+        items={focus.holding.map((h) => h.item)}
+        today={today}
+        hideProject={hideProject}
+        extra={(item) => {
+          const n = freeing.get(item.id) ?? 0;
+          return <span className="tc-why">{`Frees ${n} ${n === 1 ? "task" : "tasks"}`}</span>;
+        }}
+      />
+      <FoldedGroup title="All open tasks" items={focus.all} today={today} hideProject={hideProject} />
+    </>
   );
 }
 

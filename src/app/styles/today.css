@@ -72,3 +72,7 @@
 .tc-latest > span { flex: none; }
 .tc-latest .tc-latest-title { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--text); }
 .tc-extra .strip { flex: none; }
+
+/* Why a task is suggested, on a project card's page (spec P14). Words, never colour alone. */
+.tc-why { font-size: 13px; color: var(--green); white-space: nowrap; }
+@media (max-width: 760px) { .tc-why { flex-basis: 100%; white-space: normal; padding-left: 34px; } }

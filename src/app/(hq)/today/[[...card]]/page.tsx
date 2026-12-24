@@ -5,11 +5,12 @@ import { AppFrame } from "@/components/app-frame";
 import { pickerProjects } from "@/components/items";
 import { requireSignedIn } from "@/components/signed-in";
 import { SortSwitch } from "@/components/sort-switch";
-import { CardCrumbs, CardGroups, CardNotFound } from "@/components/today-cards";
+import { CardCrumbs, CardFocusGroups, CardGroups, CardNotFound } from "@/components/today-cards";
 import { todayIn } from "@/lib/dates";
 import { listItems } from "@/lib/items/data";
 import { currentSort } from "@/lib/items/sort";
 import { cardPageGroups, parseCardAddress, type CardPageGroups } from "@/lib/items/today-cards";
+import { cardFocus } from "@/lib/items/today-focus";
 import { orderItems } from "@/lib/items/views";
 import { listProjects } from "@/lib/projects/data";
 import { currentTimeZone } from "@/lib/time-zone";
@@ -43,7 +44,10 @@ export default async function TodayCardPage({ params }: { params: Promise<{ card
     upcoming: orderItems(raw.upcoming, sort),
     undated: orderItems(raw.undated, sort),
   };
-  const total = groups.overdue.length + groups.today.length + groups.upcoming.length + groups.undated.length;
+  // A project card opens on what to start, not on a date list. The No project card and the two
+  // priority cards keep their date groups.
+  const focus = target.kind === "project" ? cardFocus(orderItems(items, sort), today, target.id) : null;
+  const total = focus ? focus.all.length : groups.overdue.length + groups.today.length + groups.upcoming.length + groups.undated.length;
   const name = project ? project.name : target.kind === "high" ? "High priority" : target.kind === "rest" ? "Medium and low" : "No project";
 
   return (
@@ -65,7 +69,7 @@ export default async function TodayCardPage({ params }: { params: Promise<{ card
         </p>
       )}
       {total > 1 && <SortSwitch sort={sort} />}
-      <CardGroups groups={groups} today={today} target={target} />
+      {focus ? <CardFocusGroups focus={focus} today={today} /> : <CardGroups groups={groups} today={today} target={target} />}
     </AppFrame>
   );
 }
