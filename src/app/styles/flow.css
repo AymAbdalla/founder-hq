@@ -15,3 +15,4 @@
 .flow-node:hover rect, .flow-node:focus-visible rect { stroke: var(--green); stroke-width: 2; }
 .flow-node:focus-visible { outline: none; }
 .flow-list .flow-after { font-size: 13px; color: var(--text-3); margin-left: 8px; }
+.flow-list h2 .n { margin-left: 8px; font-weight: 400; color: var(--text-3); font-variant-numeric: tabular-nums; }
