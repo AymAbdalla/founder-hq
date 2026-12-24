@@ -407,6 +407,8 @@ test("a card waits until what it waits on is done, and starting it early warns (
 });
 
 test("a long column scrolls by itself while its name and the other columns stay put; Done stays short (check 113)", async ({ page }) => {
+  // Forty rows are seeded one statement at a time, which is slow beside other tests.
+  test.setTimeout(90_000);
   const email = await signInNewAccount(page, "board-scroll");
   seedItems(email, [
     ...Array.from({ length: 30 }, (_, i) => ({ title: `Ready card ${String(i + 1).padStart(2, "0")}` })),

@@ -724,6 +724,8 @@ test("signed-out visits go to sign-in", async ({ page }) => {
 
 // Plan slice 46 (spec P56, check 116): frozen day names, state words, and the board's side panel.
 test("the day names stay put while the days scroll; a state set in the calendar's panel shows on the board, and back (check 116)", async ({ page }) => {
+  // Forty rows are seeded one statement at a time, which is slow beside other tests.
+  test.setTimeout(90_000);
   const email = await signInNewAccount(page, "cal-panel");
   seed(email, [
     ...Array.from({ length: 30 }, (_, i) => ({ title: `Busy day task ${String(i + 1).padStart(2, "0")}`, date: WED })),
