@@ -15,7 +15,7 @@
 @media (min-width: 761px) {
   /* Folded: a tab on the right edge, reading top to bottom. */
   .pad-opener { right: 0; top: 50%; translate: 0 -50%; writing-mode: vertical-rl; padding: 14px 7px; border-radius: 12px 0 0 12px; }
-  .pad-opener svg.i, .pad-opener-phone, .pad-close { display: none; }
+  .pad-opener svg.i, .pad-opener-phone, .pad .pad-close { display: none; }
 }
 /* A wide screen gives the pad its own column. It starts at 1460px so the page beside it keeps
    at least 888px, more than every page's own narrow-screen rule expects (the widest is 1100px
@@ -35,7 +35,7 @@
   .pad[data-sheet] + .pad-opener { display: none; }
   /* The Note button, above the bottom tabs. */
   .pad-opener { right: 14px; bottom: calc(84px + env(safe-area-inset-bottom)); height: 44px; padding: 0 18px; border-radius: var(--r-pill); font-size: 14px; }
-  .pad-opener-wide, .pad-fold { display: none; }
+  .pad-opener-wide, .pad .pad-fold { display: none; }
 }
 
 /* The Scratch pad page: the list and the open note side by side. */
@@ -49,18 +49,7 @@
   .pad-wide > .pad-list { border-right: 0; }
   .pad-wide[data-editing] > .pad-list, .pad-wide > .pad-pick { display: none; }
   .pad-wide .pad-editor > .pad-head > .pad-icon:first-child { display: inline-grid; }
-  .pad-wide .pad-title { width: 100%; padding: 4px 18px 8px; border: 0; outline: 0; background: none; color: var(--text); font: inherit; font-size: 18px; line-height: 26px; font-weight: 650; letter-spacing: -0.01em; }
-.pad-title::placeholder { color: var(--text-3); font-weight: 500; }
-.pad-title:focus-visible { box-shadow: inset 2px 0 0 var(--focus); }
-.pad-tools { display: flex; gap: 2px; padding: 3px 10px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
-.pad-tools .pad-icon { width: 32px; height: 32px; font-size: 14px; }
-.pad-tool-bold { font-weight: 750; }
-.pad-tool-mark { padding: 0 5px; border-radius: 4px; background: var(--mark); color: var(--text); font-weight: 650; line-height: 20px; }
-.pad-words { flex: 1; min-height: 140px; width: 100%; padding: 12px 18px; overflow-y: auto; outline: 0; color: var(--text); font-size: 14px; line-height: 22px; white-space: pre-wrap; overflow-wrap: anywhere; }
-.pad-words[data-empty]::before { content: attr(data-placeholder); color: var(--text-3); pointer-events: none; float: left; height: 0; }
-.pad-words ul, .note-text ul { margin: 4px 0; padding-left: 20px; }
-.pad-words mark, .note-text mark { padding: 0 2px; border-radius: 3px; background: var(--mark); color: inherit; }
-.note-text p { margin: 0; min-height: 1lh; }
+  .pad-wide .pad-words { min-height: 40vh; }
 }
 
 /* A project's page: its own notes from the pad. */
@@ -86,7 +75,7 @@
 .pad-editor > .pad-head { padding-left: 8px; }
 .pad-icon { display: inline-grid; place-items: center; flex: none; width: 34px; height: 34px; border: 0; border-radius: 10px; background: none; color: var(--text-2); cursor: pointer; }
 .pad-icon:hover { background: var(--ground-2); color: var(--text); }
-.pad-icon:focus-visible, .pad-note:focus-visible, .pad-words:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.pad-icon:focus-visible, .pad-note:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .pad-icon svg.i { width: 16px; height: 16px; }
 .pad-status { flex: 1; min-width: 0; margin: 0; font-size: 12px; line-height: 18px; color: var(--text-3); }
 
@@ -126,7 +115,18 @@
 .pad-tags select:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .pad-foot-note { margin: 0; padding: 8px 16px; border-top: 1px solid var(--line); font-size: 12px; line-height: 18px; color: var(--text-3); }
 
-.pad-words { flex: 1; min-height: 140px; width: 100%; padding: 12px 18px; border: 0; resize: none; background: none; color: var(--text); font: inherit; font-size: 14px; line-height: 22px; overflow-wrap: anywhere; }
+.pad .pad-title, .pad-wide .pad-title { width: 100%; height: auto; margin: 0; padding: 4px 18px 8px; border: 0; border-radius: 0; outline: 0; background: none; box-shadow: none; color: var(--text); font: inherit; font-size: 18px; line-height: 26px; font-weight: 650; letter-spacing: -0.01em; }
+.pad-title::placeholder { color: var(--text-3); font-weight: 500; }
+.pad .pad-title:focus-visible, .pad-wide .pad-title:focus-visible { outline: 0; box-shadow: inset 3px 0 0 var(--focus); }
+.pad-tools { display: flex; gap: 2px; padding: 3px 10px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.pad-tools .pad-icon { width: 32px; height: 32px; font-size: 14px; }
+.pad-tool-bold { font-weight: 750; }
+.pad-tool-mark { padding: 0 5px; border-radius: 4px; background: var(--mark); color: var(--text); font-weight: 650; line-height: 20px; }
+.pad-words { flex: 1; min-height: 140px; width: 100%; padding: 12px 18px; overflow-y: auto; outline: 0; color: var(--text); font-size: 14px; line-height: 22px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.pad-words[data-empty]::before { content: attr(data-placeholder); color: var(--text-3); pointer-events: none; float: left; height: 0; }
+.pad-words ul, .note-text ul { margin: 4px 0; padding-left: 20px; }
+.pad-words mark, .note-text mark { padding: 0 2px; border-radius: 3px; background: var(--mark); color: inherit; }
+.note-text p { margin: 0; min-height: 1lh; }
 .pad-count { margin: 0; padding: 0 18px 6px; font-size: 12px; color: var(--text-3); font-variant-numeric: tabular-nums; }
 .pad-count[data-over] { color: var(--red); font-weight: 600; }
 .pad-problem { margin: 0 14px 8px; padding: 6px 10px; border: 1px solid var(--red); border-radius: 10px; font-size: 13px; line-height: 19px; color: var(--text); }
