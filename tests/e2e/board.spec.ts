@@ -513,3 +513,39 @@ test("choosing a card opens the side panel; filters change the counts and the ba
   await page.goto("/board?q=zebra");
   await expect(page.getByText("Nothing matches these filters.")).toBeVisible();
 });
+
+// Fixes after the first independent check of slices 42 to 48.
+test("a move says Saving until the server has it, then stops saying it", async ({ page }) => {
+  const email = await signInNewAccount(page, "board-saving");
+  seedItems(email, [{ title: "Write the launch post" }]);
+  await openBoard(page);
+  await expect(page.getByText("Saving", { exact: true })).toHaveCount(0);
+  // Hold the save back for a moment, as a slow connection would.
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/board*", async (route) => {
+    if (route.request().method() === "POST") await held;
+    await route.continue();
+  });
+  await moveButton(page, "Write the launch post", "Doing").click();
+  await expect(card(column(page, "Doing"), "Write the launch post")).toBeVisible();
+  await expect(page.getByText("Saving", { exact: true })).toBeVisible();
+  expect(sqlRows(`select state from public.items where account_id = ${owner(email)}`)).toEqual([{ state: "todo" }]);
+  release();
+  await expect(page.getByText("Saving", { exact: true })).toHaveCount(0);
+  expect(sqlRows(`select state from public.items where account_id = ${owner(email)}`)).toEqual([{ state: "doing" }]);
+  await expect(card(column(page, "Doing"), "Write the launch post")).toBeVisible();
+});
+
+test("a board left open shows a change made elsewhere when its tab is returned to (spec P56)", async ({ page }) => {
+  const email = await signInNewAccount(page, "board-return");
+  seedItems(email, [{ title: "Write the launch post" }]);
+  await openBoard(page);
+  await expect(card(column(page, "Ready"), "Write the launch post")).toBeVisible();
+  // The change is made somewhere else (another tab, the calendar, an agent).
+  localSql(`update public.items set state = 'doing' where account_id = ${owner(email)}`);
+  // Coming back to the tab is a visibilitychange while the page is visible.
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await expect(card(column(page, "Doing"), "Write the launch post")).toBeVisible();
+  await expect(column(page, "Ready").getByRole("listitem")).toHaveCount(0);
+});

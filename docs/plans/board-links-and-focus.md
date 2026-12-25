@@ -286,6 +286,39 @@ three suggestions; the reason order (frees others, overdue, due today, started, 
 118. **(P74)** Save a note from the board and from a project page: both are on the scratch pad. Make one into a to-do: it is in the chosen project and the note says which item it became. Account B sees none of A's notes.
 119. **(P75)** With a seeded account, each of the five stats shows the expected number and its text version agrees with its chart.
 
+## Going live (slices 42 to 48)
+
+Nothing here has been done. Each step needs Aym's yes at the time; none of it is covered by
+the approval to build. The order matters: `src/lib/items/data.ts` reads `items.doing_since`
+in every item list (Today, the board, the calendar, a project's page, Stats), so the new code
+shows an error on all of those pages if it is deployed before the column exists.
+
+1. **Independent check passed** on the commit to be merged, and Aym says "merge".
+2. **Look at what the hosted database already has**: list its migrations and compare with
+   `supabase/migrations/`. Any earlier file that is missing there (for example the sign-in
+   ones from another branch) goes first, in file-name order, under that branch's own go-live
+   list.
+3. **Apply the two new migrations to the hosted database, before any deploy**, in this order:
+   1. `20261224170000_notes.sql` (the `notes` table, own-rows rules, a 200-note cap for the
+      demo account).
+   2. `20261224180000_items_doing_since.sql` (the `items.doing_since` column, filled from
+      `updated_at` for tasks already in Doing, and the trigger that keeps it).
+   Both only add things. The code that is live at that moment does not know about them and
+   keeps working, so there is no gap for people using the site.
+4. **Confirm they are in place** on the hosted database: `notes` exists with row-level
+   security on and its policies; `items.doing_since` exists; the trigger `items_set_doing_since`
+   is on `items`; every task in Doing has a `doing_since`.
+5. **Only then merge and deploy the code.** If merging to `main` deploys by itself, the merge
+   waits for step 4.
+6. **Look at the live site signed in**: Today, the board, the calendar, a project's flow
+   chart, the scratch pad (save a note, make it a task, delete it) and Stats all open, and a
+   board move survives a reload.
+7. **If something is wrong, go back by redeploying the earlier build.** The two migrations
+   stay: the earlier code ignores them, and removing `notes` would delete people's notes.
+
+If slices 39 to 41 land first, their "no agent tokens" rule must be added to `notes` in a new
+migration before step 3 (see What is risky).
+
 ## Decisions during build
 
 ### Interpretations
@@ -340,6 +373,17 @@ three suggestions; the reason order (frees others, overdue, due today, started, 
   was added start from their last change, the best that is known.
 - Dec 24, slice 48: on a phone Stats is reached from a line under the cards on Today (a third
   card would not fit the two-card row), and the Today tab stays marked.
+- Dec 24, fixes after the first independent check (Aym: "Fix all of them"):
+  - "Saving" is shown beside the board's move message from the click until the server has
+    answered, in the same place on a computer and a phone. It is hidden from screen readers,
+    which already hear the move and, if the save fails, the alert. It does not stop a tab
+    being closed mid-save; it tells the person the save is not finished.
+  - "Returned to" (P56) is read as: the tab becomes visible again, or the page is brought
+    back by the browser's Back button. The board and the calendar then ask the server for
+    their data again. They wait if a move of their own is still saving, because that save
+    redraws the page when it lands. Nothing refreshes on a timer.
+  - On the Stats page a row's name keeps at least 45% of the row and a long right-hand text
+    wraps in the rest; this applies to all four lists, not only Going quiet.
 
 ### Deviations
 
@@ -365,11 +409,10 @@ three suggestions; the reason order (frees others, overdue, due today, started, 
 
 ### Open questions
 
-- Dec 24, found in slice 47: on the board a card moves on screen at once and is saved a moment
-  later. A reload in that same instant can show the old column (not checked: whether the move
-  is then lost or only late). The board worked this way before this branch too; the browser
-  test now waits for the save before it reloads. A fix would be to show "Saving" until the
-  save lands. Not built; Aym to say if it is wanted.
+- Dec 24, found in slice 47, answered Dec 24: on the board a card moves on screen at once and
+  is saved a moment later. The independent check found that a move followed by a reload is
+  saved but can show the old column, and that closing the tab within about 5 ms of the click
+  can lose it. Aym: show "Saving" until the move lands. Built (see Interpretations).
 
 - Dec 24, slice 45: check 23 says an idea with no date is absent from Today; check 115 says
   All open tasks lists every open item of the project. Built to check 115: an undated idea is

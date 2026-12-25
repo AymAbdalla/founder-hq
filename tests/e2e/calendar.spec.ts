@@ -772,6 +772,8 @@ test("the day names stay put while the days scroll; a state set in the calendar'
   // And the other way round: finish the blocker on the board, and the calendar says Done.
   await page.getByRole("button", { name: "Move “Order the fabric” to Done", exact: true }).click();
   await expect(page.getByRole("region", { name: /^Done/ }).getByRole("listitem").filter({ hasText: "Order the fabric" })).toBeVisible();
+  // The board says Saving until the move has landed; leave once it stops saying so.
+  await expect(page.getByText("Saving", { exact: true })).toHaveCount(0);
   await page.goto(WEEK);
   await expect(blockIn(page, "Order the fabric")).toContainText("Done");
   await expect(blockIn(page, "Sew the kite")).toContainText("Doing");
@@ -789,4 +791,17 @@ test("on a phone the name of the day being read stays at the top while the page 
   await expect(name).toBeInViewport();
   expect((await name.boundingBox())!.y).toBeLessThan(5);
   await noSideways(page, 390, "phone calendar");
+});
+
+// Fix after the first independent check of slices 42 to 48.
+test("a calendar left open shows a change made elsewhere when its tab is returned to (spec P56)", async ({ page }) => {
+  const email = await signInNewAccount(page, "cal-return");
+  seed(email, [{ title: "Order the fabric", date: "2031-03-11" }]);
+  await page.goto(WEEK);
+  await settle(page);
+  await expect(blockIn(page, "Order the fabric")).toContainText("Ready");
+  localSql(`update public.items set state = 'doing', due_date = '2031-03-13' where account_id = ${owner(email)}`);
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await expect(day(page, "2031-03-13").locator(".cal-block").filter({ hasText: "Order the fabric" })).toContainText("Doing");
+  await expect(day(page, "2031-03-11").locator(".cal-block")).toHaveCount(0);
 });

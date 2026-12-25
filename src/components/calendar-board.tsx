@@ -26,6 +26,7 @@ import {
 } from "@/lib/calendar";
 import { CalendarBlock, type CalendarCard } from "./calendar-block";
 import { TaskPanel } from "./task-panel";
+import { useRefreshOnReturn } from "./use-refresh-on-return";
 
 const PRIORITY_WORD = { high: "High", medium: "Medium", low: "Low" } as const;
 
@@ -67,7 +68,8 @@ export function CalendarBoard({
     () => true,
     () => false,
   );
-  const [, startTransition] = useTransition();
+  const [saving, startTransition] = useTransition();
+  useRefreshOnReturn(saving);
   const refocus = useRef<string | null>(null);
   const root = useRef<HTMLDivElement>(null);
 

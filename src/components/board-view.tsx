@@ -7,6 +7,7 @@ import { ITEM_STATES, STATE_LABEL, type ItemState } from "@/lib/items/input";
 import { FLOW_LABEL, FLOW_STATUSES, linkWords, type FlowStatus } from "@/lib/items/links";
 import { AppLink } from "./app-link";
 import { TaskPanel } from "./task-panel";
+import { useRefreshOnReturn } from "./use-refresh-on-return";
 
 // One card, as plain text the server worked out (so no database types reach the browser).
 export type BoardCard = FlowCard & {
@@ -52,7 +53,9 @@ export function BoardView({ cards }: { cards: BoardCard[] }) {
     () => true,
     () => false,
   );
-  const [, startTransition] = useTransition();
+  // True from a move until the server has answered it: the board says Saving meanwhile.
+  const [saving, startTransition] = useTransition();
+  useRefreshOnReturn(saving);
   const refocus = useRef<string | null>(null);
   const root = useRef<HTMLDivElement>(null);
 
@@ -222,6 +225,11 @@ export function BoardView({ cards }: { cards: BoardCard[] }) {
       </div>
       <p role="status" className="board-status" data-warn={announcement.includes("still waits") ? "true" : undefined}>
         {announcement}
+        {saving && (
+          <span className="board-saving" aria-hidden="true">
+            Saving
+          </span>
+        )}
       </p>
       {problem && (
         <p role="alert" className="board-alert">

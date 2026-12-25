@@ -147,3 +147,22 @@ test("on a phone Stats is reached from Today, the Today tab stays marked, and no
   const boxes = await page.locator(".stat").evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().left)));
   expect(new Set(boxes).size).toBe(1);
 });
+
+// Fix after the first independent check of slices 42 to 48.
+test("on a phone a long right-hand text in Going quiet leaves the project's name readable", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const email = await signInNewAccount(page, "stats-squeeze");
+  const name = "Weekend Hauling and Removals";
+  localSql(`insert into public.projects (account_id, name, status) values (${owner(email)}, ${sqlText(name)}, 'active')`);
+  // Never finished anything, so the row carries the longest text there is.
+  seed(email, Array.from({ length: 12 }, (_, i) => ({ title: `Haul job ${i + 1}`, project: name, addedDaysAgo: 120 })));
+  await page.goto("/stats");
+  const row = rowsOf(stat(page, "Going quiet")).first();
+  await expect(row.locator(".stat-num")).toHaveText("12 open · nothing done yet, first task 120 days ago");
+  const box = (await row.locator(".stat-name").boundingBox())!;
+  // The name gets at least 40% of the row, and wraps to no more than two lines of 19px.
+  const rowWidth = (await row.boundingBox())!.width;
+  expect(box.width).toBeGreaterThanOrEqual(rowWidth * 0.4);
+  expect(box.height).toBeLessThanOrEqual(2 * 19 + 2);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});
