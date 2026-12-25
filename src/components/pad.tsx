@@ -4,8 +4,8 @@ import { usePathname } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { deleteNoteAction, makeTaskAction, savePadNoteAction } from "@/app/(hq)/notes/actions";
 import type { Note } from "@/lib/notes/data";
-import { editedLabel } from "@/lib/notes/days";
-import { NOTE_MAX, noteHeading, parsePadNote } from "@/lib/notes/input";
+import { dayLabel, editedLabel, groupByDay } from "@/lib/notes/days";
+import { KIND_LABEL, NOTE_KINDS, NOTE_MAX, noteHeading, parsePadNote } from "@/lib/notes/input";
 import { AppLink } from "./app-link";
 import { Icon } from "./icons";
 
@@ -279,6 +279,14 @@ export function PadWide() {
   );
 }
 
+// The project whose page is open, when it is one a note can be tagged with.
+const PROJECT_PAGE = /^\/projects\/([0-9a-f-]{36})(?:\/|$)/;
+function useHereProject(): string {
+  const { projects } = usePad();
+  const id = PROJECT_PAGE.exec(usePathname())?.[1] ?? "";
+  return projects.some((p) => p.id === id) ? id : "";
+}
+
 function CloseButtons({ onClose }: { onClose?: () => void }) {
   if (!onClose) return null;
   return (
@@ -295,25 +303,30 @@ function CloseButtons({ onClose }: { onClose?: () => void }) {
 
 function List({ onClose }: { onClose?: () => void }) {
   const pad = usePad();
+  const here = useHereProject();
   const { notes } = pad;
+  const days = groupByDay(notes, pad.zone).map((g) => ({ label: dayLabel(g.day, pad.today), notes: g.notes }));
   return (
     <div className="pad-list">
       <div className="pad-head">
         <h2>Scratch pad</h2>
-        <button type="button" className="btn btn-primary btn-small" onClick={() => pad.startNote()}>
+        <button type="button" className="btn btn-primary btn-small" onClick={() => pad.startNote(here)}>
           New note
         </button>
         <CloseButtons onClose={onClose} />
       </div>
       <div className="pad-scroll">
         {notes.length === 0 && <p className="pad-empty">No notes yet. Press New note and start typing: it saves by itself.</p>}
-        {notes.length > 0 && (
-          <ul className="pad-notes" aria-label="Notes, last edited first">
-            {notes.map((note) => (
-              <NoteRow key={note.id} note={note} />
-            ))}
-          </ul>
-        )}
+        {days.map((group) => (
+          <section key={group.label}>
+            <h3 className="pad-day">{group.label}</h3>
+            <ul className="pad-notes" aria-label={`Notes, ${group.label}`}>
+              {group.notes.map((note) => (
+                <NoteRow key={note.id} note={note} />
+              ))}
+            </ul>
+          </section>
+        ))}
       </div>
       <p className="pad-foot-note">{notes.length === 1 ? "1 note" : `${notes.length.toLocaleString("en-US")} notes`}</p>
     </div>
@@ -323,12 +336,20 @@ function List({ onClose }: { onClose?: () => void }) {
 function NoteRow({ note }: { note: Note }) {
   const pad = usePad();
   const heading = noteHeading(note);
+  const project = pad.projects.find((p) => p.id === note.project_id);
   return (
     <li>
       <button type="button" className="pad-note" aria-current={pad.draft?.id === note.id ? "true" : undefined} onClick={() => pad.openNote(note)}>
         <span className="pad-note-title">{heading}</span>
         {note.title !== null && note.body.trim() !== "" && <span className="pad-note-words">{note.body}</span>}
         <span className="pad-note-meta">
+          {project && (
+            <span className="pad-pill">
+              <span className="pc-dot" data-pc={project.color ?? undefined} aria-hidden="true" />
+              {project.name}
+            </span>
+          )}
+          {note.kind && <span className="pad-pill pad-pill-kind">{KIND_LABEL[note.kind]}</span>}
           {note.item && <span className="pad-pill pad-pill-task">Task: {note.item.title}</span>}
           <span className="pad-when">{editedLabel(note.updated_at, pad.zone, pad.today)}</span>
         </span>
@@ -364,6 +385,25 @@ function Editor({ onClose }: { onClose?: () => void }) {
           {pad.status.state === "problem" ? "Not saved" : said}
         </p>
         <CloseButtons onClose={onClose} />
+      </div>
+      <div className="pad-tags">
+        <select aria-label="Project" value={draft.project} onChange={(e) => pad.edit({ project: e.target.value })}>
+          <option value="">No project</option>
+          {pad.projects.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}
+            </option>
+          ))}
+          {draft.project !== "" && !pad.projects.some((p) => p.id === draft.project) && <option value={draft.project}>A project that is not active</option>}
+        </select>
+        <select aria-label="Type" value={draft.kind} onChange={(e) => pad.edit({ kind: e.target.value })}>
+          <option value="">No type</option>
+          {NOTE_KINDS.map((k) => (
+            <option key={k} value={k}>
+              {KIND_LABEL[k]}
+            </option>
+          ))}
+        </select>
       </div>
       <textarea
         ref={box}

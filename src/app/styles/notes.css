@@ -72,6 +72,13 @@
 .pad-when { margin-left: auto; font-variant-numeric: tabular-nums; }
 .pad-pill { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; padding: 1px 9px; border-radius: var(--r-pill); background: var(--ground-2); color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pad-note:hover .pad-pill-task, .pad-note[aria-current] .pad-pill-task { background: var(--ground-3); }
+.pad-list .pad-day { margin: 14px 10px 2px; height: auto; border: 0; font-size: 11px; line-height: 16px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); }
+.pad-list section:first-child .pad-day { margin-top: 4px; }
+.pad-pill-kind { background: var(--green-tint); color: var(--green); }
+.pad-pill .pc-dot { width: 8px; height: 8px; }
+.pad-tags { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 16px 10px; }
+.pad-tags select { height: 30px; max-width: 100%; min-width: 0; padding: 0 8px; border: 0; border-radius: var(--r-pill); background: var(--ground-2); color: var(--text); font: inherit; font-size: 13px; }
+.pad-tags select:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .pad-foot-note { margin: 0; padding: 8px 16px; border-top: 1px solid var(--line); font-size: 12px; line-height: 18px; color: var(--text-3); }
 
 .pad-words { flex: 1; min-height: 140px; width: 100%; padding: 12px 18px; border: 0; resize: none; background: none; color: var(--text); font: inherit; font-size: 14px; line-height: 22px; overflow-wrap: anywhere; }
@@ -96,6 +103,7 @@
 @media (max-width: 760px) {
   .pad-head { padding-top: calc(12px + env(safe-area-inset-top)); }
   .pad-words { font-size: 16px; line-height: 24px; }
+  .pad-tags select { height: 40px; font-size: 16px; }
   .pad-icon, .pad-make select, .pad-delete summary { width: auto; min-width: 40px; height: 40px; min-height: 40px; }
   .pad-actions .btn, .pad-head .btn { height: 40px; }
   .pad-actions { padding-bottom: calc(10px + env(safe-area-inset-bottom)); }

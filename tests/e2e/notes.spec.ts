@@ -203,3 +203,270 @@ test.describe("slice 61: always there", () => {
     expect((await wide.boundingBox())!.width).toBeGreaterThan(700);
   });
 });
+
+const tagsOf = (page: Page) => ({ project: pad(page).getByLabel("Project", { exact: true }), kind: pad(page).getByLabel("Type", { exact: true }) });
+const group = (page: Page, day: string) => pad(page).getByRole("list", { name: `Notes, ${day}`, exact: true }).getByRole("listitem");
+// A note written some days ago, straight into the local database.
+const oldNote = (email: string, body: string, daysAgo: number, more = "") =>
+  localSql(`insert into public.notes (account_id, body, created_at ${more ? ", " + more.split("=")[0] : ""}) values (${owner(email)}, ${sqlText(body)}, now() - interval '${daysAgo} days' ${more ? ", " + more.split("=")[1] : ""})`);
+
+test.describe("slice 62: tags and dates", () => {
+  test("a note takes a project, a type, both or neither; one started on a project page carries that project", async ({ page }) => {
+    const email = await signInNewAccount(page, "pad-tags");
+    addProject(email, "Kite Shop");
+    addProject(email, "Night Bakery");
+    const kite = projectId(email, "Kite Shop");
+    await page.goto(`/projects/${kite}`);
+    await pad(page).getByRole("button", { name: "New note" }).click();
+    await expect(tagsOf(page).project).toHaveValue(kite);
+    await expect(tagsOf(page).kind).toHaveValue("");
+    await words(page).fill("Sell repair kits too");
+    await tagsOf(page).kind.selectOption({ label: "Idea" });
+    await saved(page);
+    expect(stored(email)).toMatchObject([{ body: "Sell repair kits too", kind: "idea", project_id: kite }]);
+
+    // On a page that is not a project, a new note starts with neither.
+    await rail(page, "Board").click();
+    await back(page);
+    await write(page, "Plain thought");
+    await expect(tagsOf(page).project).toHaveValue("");
+    // Tags can be changed and taken away again, and that saves too.
+    await tagsOf(page).project.selectOption({ label: "Night Bakery" });
+    await tagsOf(page).kind.selectOption({ label: "Later" });
+    await saved(page);
+    expect(stored(email)[1]).toMatchObject({ kind: "later", project_id: projectId(email, "Night Bakery") });
+    await tagsOf(page).project.selectOption({ label: "No project" });
+    await tagsOf(page).kind.selectOption({ label: "No type" });
+    await saved(page);
+    expect(stored(email)[1]).toMatchObject({ kind: null, project_id: null });
+
+    // The list shows each note's tags.
+    await back(page);
+    const kit = listed(page).filter({ hasText: "Sell repair kits too" });
+    await expect(kit.locator(".pad-pill")).toHaveText(["Kite Shop", "Idea"]);
+    await expect(listed(page).filter({ hasText: "Plain thought" }).locator(".pad-pill")).toHaveCount(0);
+  });
+
+  test("notes are grouped by the day they were last edited, newest day first, each with when it was edited", async ({ page }) => {
+    const email = await signInNewAccount(page, "pad-days");
+    oldNote(email, "From yesterday", 1);
+    oldNote(email, "From last week", 6);
+    oldNote(email, "Also from last week", 6);
+    await page.goto("/board");
+    await write(page, "From today");
+    await back(page);
+    const heads = pad(page).locator(".pad-day");
+    await expect(heads).toHaveCount(3);
+    await expect(heads.nth(0)).toHaveText("Today");
+    await expect(heads.nth(1)).toHaveText("Yesterday");
+    await expect(heads.nth(2)).toHaveText(/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun), [A-Z][a-z]{2} \d{1,2}(, \d{4})?$/);
+    await expect(group(page, "Today")).toHaveText([/From today/]);
+    await expect(group(page, "Today").locator(".pad-when")).toHaveText(/^\d{1,2}:\d{2} (AM|PM)$/);
+    await expect(group(page, "Yesterday")).toHaveText([/From yesterday/]);
+    await expect(group(page, "Yesterday").locator(".pad-when")).toHaveText(/^[A-Z][a-z]{2} \d{1,2}(, \d{4})?$/);
+    // Editing an old note moves it to Today.
+    await listed(page).filter({ hasText: "From yesterday" }).getByRole("button").click();
+    await words(page).pressSequentially(" and more");
+    await saved(page);
+    await back(page);
+    await expect(heads).toHaveText(["Today", /,/]);
+    await expect(group(page, "Today")).toHaveCount(2);
+  });
+});
+
+test.describe("slice 63: finding things", () => {
+  test("search and the two filters narrow the list together, and say so when nothing matches", async ({ page }) => {
+    const email = await signInNewAccount(page, "pad-find");
+    addProject(email, "Kite Shop");
+    const kite = projectId(email, "Kite Shop");
+    localSql(`insert into public.notes (account_id, body, kind, project_id) values
+      (${owner(email)}, 'Sell repair kits', 'idea', ${sqlText(kite)}),
+      (${owner(email)}, 'Kite festival dates', 'note', ${sqlText(kite)}),
+      (${owner(email)}, 'Repair the bakery sign', 'idea', null),
+      (${owner(email)}, 'Podcast, some day', 'later', null)`);
+    await page.goto("/board");
+    await expect(listed(page)).toHaveCount(4);
+    await expect(pad(page).locator(".pad-foot-note")).toHaveText("4 notes");
+
+    const search = pad(page).getByRole("searchbox", { name: "Search notes" });
+    await search.fill("REPAIR");
+    await expect(listed(page)).toHaveCount(2);
+    await expect(pad(page).locator(".pad-foot-note")).toHaveText("2 of 4 notes");
+    const kinds = pad(page).getByRole("group", { name: "Type" });
+    await expect(kinds.getByRole("button", { name: "All" })).toHaveAttribute("aria-pressed", "true");
+    await kinds.getByRole("button", { name: "Ideas" }).click();
+    await expect(listed(page)).toHaveCount(2);
+    await pad(page).getByLabel("Project", { exact: true }).selectOption({ label: "Kite Shop" });
+    await expect(listed(page)).toHaveText([/Sell repair kits/]);
+    await pad(page).getByLabel("Project", { exact: true }).selectOption({ label: "No project" });
+    await expect(listed(page)).toHaveText([/Repair the bakery sign/]);
+    await search.fill("zebra");
+    await expect(listed(page)).toHaveCount(0);
+    await expect(pad(page)).toContainText("Nothing matches. Clear the search or the filters.");
+    // The filters are still set after opening a note and coming back, and after changing page.
+    await search.fill("");
+    await kinds.getByRole("button", { name: "Later" }).click();
+    await pad(page).getByLabel("Project", { exact: true }).selectOption({ label: "All projects" });
+    await listed(page).getByRole("button").click();
+    await rail(page, "Today").click();
+    await back(page);
+    await expect(kinds.getByRole("button", { name: "Later" })).toHaveAttribute("aria-pressed", "true");
+    await expect(listed(page)).toHaveText([/Podcast, some day/]);
+  });
+
+  test("a pinned note stays at the top under Pinned, whatever its date, and can be unpinned", async ({ page }) => {
+    const email = await signInNewAccount(page, "pad-pin");
+    oldNote(email, "Old but important", 9);
+    await page.goto("/board");
+    await write(page, "Newer note");
+    await back(page);
+    await expect(listed(page)).toHaveText([/Newer note/, /Old but important/]);
+    await listed(page).filter({ hasText: "Old but important" }).getByRole("button").click();
+    const pin = pad(page).getByRole("button", { name: "Pin this note" });
+    await expect(pin).toHaveAttribute("aria-pressed", "false");
+    await pin.click();
+    await expect(pin).toHaveAttribute("aria-pressed", "true");
+    await expect.poll(() => stored(email).find((n) => n.body === "Old but important")?.pinned).toBe(true);
+    await back(page);
+    await expect(pad(page).locator(".pad-day").first()).toHaveText("Pinned");
+    await expect(group(page, "Pinned")).toHaveText([/Old but important/]);
+    await expect(listed(page)).toHaveText([/Old but important/, /Newer note/]);
+    // Pinning is not an edit: the note keeps its old date.
+    await expect(group(page, "Pinned").locator(".pad-when")).toHaveText(/^[A-Z][a-z]{2} \d{1,2}(, \d{4})?$/);
+    await page.reload();
+    await expect(group(page, "Pinned")).toHaveCount(1);
+    await group(page, "Pinned").getByRole("button").click();
+    await pad(page).getByRole("button", { name: "Pin this note" }).click();
+    await back(page);
+    await expect(pad(page).locator(".pad-day")).not.toContainText(["Pinned"]);
+    await expect(listed(page)).toHaveText([/Newer note/, /Old but important/]);
+  });
+});
+
+test.describe("slice 64: writing", () => {
+  test("a note has an optional title; bold, highlight and bullets are kept, and shown without any raw HTML", async ({ page }) => {
+    const email = await signInNewAccount(page, "pad-write");
+    await page.goto("/board");
+    await pad(page).getByRole("button", { name: "New note" }).click();
+    const title = pad(page).getByRole("textbox", { name: "Title" });
+    await title.fill("Pricing call");
+    await saved(page);
+    expect(stored(email)).toMatchObject([{ title: "Pricing call", body: "" }]);
+
+    // Type a line, select a word, make it bold; select another, highlight it.
+    const tools = pad(page).getByRole("toolbar", { name: "Formatting" });
+    await words(page).click();
+    await page.keyboard.type("She hates monthly fees");
+    for (let i = 0; i < 4; i++) await page.keyboard.press("Shift+ArrowLeft");
+    await tools.getByRole("button", { name: "Bold" }).click();
+    await page.keyboard.press("Home");
+    for (let i = 0; i < 3; i++) await page.keyboard.press("Shift+ArrowRight");
+    await tools.getByRole("button", { name: "Highlight" }).click();
+    await saved(page);
+    expect(stored(email)).toMatchObject([{ body: "==She== hates monthly **fees**" }]);
+    await expect(words(page).locator("b, strong")).toHaveText("fees");
+    await expect(words(page).locator("mark")).toHaveText("She");
+
+    // A bullet list on the next lines.
+    await page.keyboard.press("End");
+    await page.keyboard.press("Enter");
+    await tools.getByRole("button", { name: "Bullet list" }).click();
+    await page.keyboard.type("Flat price per 100 orders");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("Invoices as PDF");
+    await saved(page);
+    expect(stored(email)).toMatchObject([{ body: "==She== hates monthly **fees**\n- Flat price per 100 orders\n- Invoices as PDF" }]);
+
+    // After a reload the title and the three kinds of formatting are drawn again.
+    await page.reload();
+    await expect(listed(page).locator(".pad-note-title")).toHaveText("Pricing call");
+    await expect(listed(page).locator(".pad-note-words")).toHaveText("She hates monthly fees · Flat price per 100 orders · Invoices as PDF");
+    await listed(page).getByRole("button").click();
+    await expect(title).toHaveValue("Pricing call");
+    await expect(words(page).locator("b, strong")).toHaveText("fees");
+    await expect(words(page).locator("mark")).toHaveText("She");
+    await expect(words(page).locator("li")).toHaveText(["Flat price per 100 orders", "Invoices as PDF"]);
+
+    // Highlight again on a highlighted word takes the highlight off.
+    await words(page).locator("mark").dblclick();
+    await tools.getByRole("button", { name: "Highlight" }).click();
+    await saved(page);
+    expect(String(stored(email)[0].body)).toMatch(/^She hates monthly \*\*fees\*\*\n/);
+  });
+
+  test("typed or pasted HTML is kept as words, never run or drawn as HTML", async ({ page, context }) => {
+    const email = await signInNewAccount(page, "pad-html");
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.goto("/board");
+    await pad(page).getByRole("button", { name: "New note" }).click();
+    await words(page).click();
+    await page.keyboard.type("<b>Bold idea</b> <img src=x onerror=alert(1)>");
+    await saved(page);
+    expect(stored(email)).toMatchObject([{ body: "<b>Bold idea</b> <img src=x onerror=alert(1)>" }]);
+    await expect(words(page).locator("b, img")).toHaveCount(0);
+    // Pasting rich text from another page brings only its words.
+    await page.evaluate(async () => {
+      const html = new Blob(['<h1 style="color:red">Big <i>pasted</i> heading</h1><script>window.pwned = 1</script>'], { type: "text/html" });
+      const text = new Blob(["Big pasted heading"], { type: "text/plain" });
+      await navigator.clipboard.write([new ClipboardItem({ "text/html": html, "text/plain": text })]);
+    });
+    await page.keyboard.press("End");
+    await page.keyboard.type(" ");
+    await page.keyboard.press("ControlOrMeta+V");
+    await saved(page);
+    expect(stored(email)).toMatchObject([{ body: "<b>Bold idea</b> <img src=x onerror=alert(1)> Big pasted heading" }]);
+    await expect(words(page).locator("h1, i, script, img, [style]")).toHaveCount(0);
+    await page.reload();
+    await listed(page).getByRole("button").click();
+    await expect(words(page)).toHaveText("<b>Bold idea</b> <img src=x onerror=alert(1)> Big pasted heading");
+    await expect(words(page).locator("b, img, h1")).toHaveCount(0);
+    expect(await page.evaluate(() => (window as unknown as { pwned?: number }).pwned)).toBeUndefined();
+  });
+});
+
+test.describe("slice 65: project pages", () => {
+  test("a project's page shows its own notes, opens one in the pad, and starts a new one tagged with it", async ({ page }) => {
+    const email = await signInNewAccount(page, "pad-project");
+    addProject(email, "Kite Shop");
+    addProject(email, "Night Bakery");
+    const kite = projectId(email, "Kite Shop");
+    localSql(`insert into public.notes (account_id, title, body, kind, project_id) values
+      (${owner(email)}, 'Repair kits', 'Sell **repair** kits\n- Spars\n- Line', 'idea', ${sqlText(kite)}),
+      (${owner(email)}, null, 'Bakery sign is crooked', null, ${sqlText(projectId(email, "Night Bakery"))}),
+      (${owner(email)}, null, 'No project at all', 'later', null)`);
+    await page.goto(`/projects/${kite}`);
+    const section = page.getByRole("region", { name: "Notes" });
+    const cards = section.getByRole("listitem");
+    await expect(cards).toHaveCount(1);
+    await expect(cards).toContainText("Repair kits");
+    await expect(cards.locator("strong")).toHaveText("repair");
+    await expect(cards.locator("li")).toHaveText(["Spars", "Line"]);
+    await expect(cards).toContainText("Idea");
+
+    // Opening it shows it in the pad.
+    await cards.getByRole("button", { name: /Repair kits/ }).click();
+    await expect(pad(page).getByRole("textbox", { name: "Title" })).toHaveValue("Repair kits");
+    // A new note from here is tagged with the project and appears in the section once it has words.
+    await section.getByRole("button", { name: "New note here" }).click();
+    await expect(tagsOf(page).project).toHaveValue(kite);
+    await words(page).fill("Ask about bulk ripstop");
+    await saved(page);
+    await expect(cards).toHaveCount(2);
+    // Making it a task offers this project first.
+    await expect(pad(page).getByLabel("Where the task goes")).toHaveValue(kite);
+    // Moving the note to another project takes it off this page.
+    await tagsOf(page).project.selectOption({ label: "Night Bakery" });
+    await saved(page);
+    await expect(cards).toHaveCount(1);
+    await expect(pad(page).getByLabel("Where the task goes")).toHaveValue(projectId(email, "Night Bakery"));
+
+    // A project with no notes says so, and with the pad folded the button opens it.
+    addProject(email, "Empty Shelf");
+    await page.goto(`/projects/${projectId(email, "Empty Shelf")}`);
+    await expect(page.getByRole("region", { name: "Notes" })).toContainText("No notes for this project yet.");
+    await pad(page).getByRole("button", { name: "Fold the scratch pad away" }).click();
+    await page.getByRole("region", { name: "Notes" }).getByRole("button", { name: "New note here" }).click();
+    await expect(pad(page)).toBeVisible();
+    await expect(tagsOf(page).project).toHaveValue(projectId(email, "Empty Shelf"));
+  });
+});
