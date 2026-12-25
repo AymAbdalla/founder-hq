@@ -531,14 +531,17 @@ test.describe("nothing typed is lost", () => {
     await back(page);
     await expect(listed(page)).toHaveText([/First words and more/]);
 
-    // Try again does the same by hand, and the person can still choose to leave without saving.
+    // Try again sends it by hand, and the person can still choose to leave without saving.
     await listed(page).getByRole("button").click();
     await context.setOffline(true);
     await words(page).pressSequentially(" then this");
     await expect(pad(page).getByRole("status")).toHaveText("Not saved");
     await back(page);
-    await context.setOffline(false);
+    // Still unreachable: Try again says so and the note stays open with its words.
     await pad(page).getByRole("button", { name: "Try again" }).click();
+    await expect(pad(page).getByRole("alert")).toContainText("This note is not saved yet, so it stays open.");
+    await expect(words(page)).toHaveText("First words and more then this");
+    await offline(context, page, false);
     await saved(page);
     expect(stored(email)).toMatchObject([{ body: "First words and more then this" }]);
     await context.setOffline(true);
