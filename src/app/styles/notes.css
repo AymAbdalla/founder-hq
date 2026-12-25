@@ -47,7 +47,18 @@
   .pad-wide > .pad-list { border-right: 0; }
   .pad-wide[data-editing] > .pad-list, .pad-wide > .pad-pick { display: none; }
   .pad-wide .pad-editor > .pad-head > .pad-icon:first-child { display: inline-grid; }
-  .pad-wide .pad-words { min-height: 40vh; }
+  .pad-wide .pad-title { width: 100%; padding: 4px 18px 8px; border: 0; outline: 0; background: none; color: var(--text); font: inherit; font-size: 18px; line-height: 26px; font-weight: 650; letter-spacing: -0.01em; }
+.pad-title::placeholder { color: var(--text-3); font-weight: 500; }
+.pad-title:focus-visible { box-shadow: inset 2px 0 0 var(--focus); }
+.pad-tools { display: flex; gap: 2px; padding: 3px 10px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.pad-tools .pad-icon { width: 32px; height: 32px; font-size: 14px; }
+.pad-tool-bold { font-weight: 750; }
+.pad-tool-mark { padding: 0 5px; border-radius: 4px; background: var(--mark); color: var(--text); font-weight: 650; line-height: 20px; }
+.pad-words { flex: 1; min-height: 140px; width: 100%; padding: 12px 18px; overflow-y: auto; outline: 0; color: var(--text); font-size: 14px; line-height: 22px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.pad-words[data-empty]::before { content: attr(data-placeholder); color: var(--text-3); pointer-events: none; float: left; height: 0; }
+.pad-words ul, .note-text ul { margin: 4px 0; padding-left: 20px; }
+.pad-words mark, .note-text mark { padding: 0 2px; border-radius: 3px; background: var(--mark); color: inherit; }
+.note-text p { margin: 0; min-height: 1lh; }
 }
 
 /* Inside the pad. */

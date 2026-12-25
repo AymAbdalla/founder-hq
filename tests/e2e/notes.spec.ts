@@ -44,10 +44,10 @@ test.describe("slice 61: always there", () => {
     await rail(page, "Today").click();
     await expect(page).toHaveURL(/\/$/);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-    await expect(words(page)).toHaveValue("Ask the supplier about ripstop nylon and thread");
+    await expect(words(page)).toHaveText("Ask the supplier about ripstop nylon and thread");
     await rail(page, "Inbox").click();
     await expect(page).toHaveURL(/\/inbox$/);
-    await expect(words(page)).toHaveValue("Ask the supplier about ripstop nylon and thread");
+    await expect(words(page)).toHaveText("Ask the supplier about ripstop nylon and thread");
     await saved(page);
     expect(stored(email)).toMatchObject([{ body: "Ask the supplier about ripstop nylon and thread" }]);
 
@@ -62,7 +62,7 @@ test.describe("slice 61: always there", () => {
     await back(page);
     await expect(listed(page)).toHaveCount(2);
     await listed(page).filter({ hasText: "ripstop" }).getByRole("button").click();
-    await expect(words(page)).toHaveValue("Ask the supplier about ripstop nylon and thread");
+    await expect(words(page)).toHaveText("Ask the supplier about ripstop nylon and thread");
 
     // Another account sees none of these notes.
     const other = await browser.newContext();
@@ -137,7 +137,7 @@ test.describe("slice 61: always there", () => {
     await words(page).fill(long);
     await expect(pad(page).getByRole("alert")).toHaveText("Keep the note to 10,000 characters or fewer. This one has 10,001.");
     await expect(pad(page)).toContainText("10,001 of 10,000 characters");
-    await expect(words(page)).toHaveValue(long);
+    await expect(words(page)).toHaveText(long);
     expect(stored(email)).toEqual([]);
     // One character fewer is saved.
     await words(page).press("Backspace");
@@ -198,7 +198,7 @@ test.describe("slice 61: always there", () => {
     await expect(page.getByRole("complementary", { name: "Scratch pad" })).toHaveCount(0);
     const wide = page.getByRole("region", { name: "Scratch pad" });
     // The note that was open beside the board is still open here, next to the list.
-    await expect(wide.getByRole("textbox", { name: "Note", exact: true })).toHaveValue("Written beside the board");
+    await expect(wide.getByRole("textbox", { name: "Note", exact: true })).toHaveText("Written beside the board");
     await expect(wide.getByRole("list", { name: /^Notes/ }).getByRole("listitem")).toHaveCount(1);
     expect((await wide.boundingBox())!.width).toBeGreaterThan(700);
   });
@@ -357,14 +357,16 @@ test.describe("slice 64: writing", () => {
     const tools = pad(page).getByRole("toolbar", { name: "Formatting" });
     await words(page).click();
     await page.keyboard.type("She hates monthly fees");
-    for (let i = 0; i < 4; i++) await page.keyboard.press("Shift+ArrowLeft");
+    await page.keyboard.press("Home");
+    for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowRight");
+    for (let i = 0; i < 5; i++) await page.keyboard.press("Shift+ArrowRight");
     await tools.getByRole("button", { name: "Bold" }).click();
     await page.keyboard.press("Home");
     for (let i = 0; i < 3; i++) await page.keyboard.press("Shift+ArrowRight");
     await tools.getByRole("button", { name: "Highlight" }).click();
     await saved(page);
-    expect(stored(email)).toMatchObject([{ body: "==She== hates monthly **fees**" }]);
-    await expect(words(page).locator("b, strong")).toHaveText("fees");
+    expect(stored(email)).toMatchObject([{ body: "==She== **hates** monthly fees" }]);
+    await expect(words(page).locator("b, strong")).toHaveText("hates");
     await expect(words(page).locator("mark")).toHaveText("She");
 
     // A bullet list on the next lines.
@@ -375,7 +377,7 @@ test.describe("slice 64: writing", () => {
     await page.keyboard.press("Enter");
     await page.keyboard.type("Invoices as PDF");
     await saved(page);
-    expect(stored(email)).toMatchObject([{ body: "==She== hates monthly **fees**\n- Flat price per 100 orders\n- Invoices as PDF" }]);
+    expect(stored(email)).toMatchObject([{ body: "==She== **hates** monthly fees\n- Flat price per 100 orders\n- Invoices as PDF" }]);
 
     // After a reload the title and the three kinds of formatting are drawn again.
     await page.reload();
@@ -383,7 +385,7 @@ test.describe("slice 64: writing", () => {
     await expect(listed(page).locator(".pad-note-words")).toHaveText("She hates monthly fees · Flat price per 100 orders · Invoices as PDF");
     await listed(page).getByRole("button").click();
     await expect(title).toHaveValue("Pricing call");
-    await expect(words(page).locator("b, strong")).toHaveText("fees");
+    await expect(words(page).locator("b, strong")).toHaveText("hates");
     await expect(words(page).locator("mark")).toHaveText("She");
     await expect(words(page).locator("li")).toHaveText(["Flat price per 100 orders", "Invoices as PDF"]);
 
@@ -391,7 +393,7 @@ test.describe("slice 64: writing", () => {
     await words(page).locator("mark").dblclick();
     await tools.getByRole("button", { name: "Highlight" }).click();
     await saved(page);
-    expect(String(stored(email)[0].body)).toMatch(/^She hates monthly \*\*fees\*\*\n/);
+    expect(String(stored(email)[0].body)).toMatch(/^She \*\*hates\*\* monthly fees\n/);
   });
 
   test("typed or pasted HTML is kept as words, never run or drawn as HTML", async ({ page, context }) => {

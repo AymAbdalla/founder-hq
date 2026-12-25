@@ -1,5 +1,6 @@
 import { TITLE_MAX } from "@/lib/items/input";
 import { isProjectId } from "@/lib/projects/input";
+import { plainText, withoutInlineMarks } from "./marks";
 
 // Scratch pad (spec P74, plan slices 60 to 65): a note is an optional title, up to 10,000
 // characters of words, an optional project and an optional type. Pure, so the browser and the
@@ -38,14 +39,15 @@ const firstLine = (body: string) => body.split("\n").map((line) => line.trim()).
 
 // What a note is called in a list: its title, or else its first line with words.
 export function noteHeading(note: { title: string | null; body: string }): string {
-  return note.title ?? firstLine(note.body);
+  return note.title ?? plainText(firstLine(note.body));
 }
 
 // The to-do a note becomes: its title (or its first line with words, cut to fit), and the
 // words are kept in the to-do's notes whenever the title does not already say all of them.
 export function noteTask(note: { title: string | null; body: string }): { title: string; notes: string | null } {
-  const text = note.body.trim();
-  const first = note.title ?? firstLine(text);
+  // A task's notes are plain text, so bold and highlight marks are taken out; bullets stay as dashes.
+  const text = withoutInlineMarks(note.body).trim();
+  const first = note.title ?? plainText(firstLine(text));
   const title = first.length > TITLE_MAX ? `${first.slice(0, TITLE_MAX - 1)}…` : first;
   return { title, notes: text === "" || title === text ? null : text };
 }

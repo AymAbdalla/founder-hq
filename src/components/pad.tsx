@@ -5,9 +5,11 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { deleteNoteAction, makeTaskAction, pinNoteAction, savePadNoteAction } from "@/app/(hq)/notes/actions";
 import type { Note } from "@/lib/notes/data";
 import { dayLabel, editedLabel, groupByDay } from "@/lib/notes/days";
-import { KIND_LABEL, NOTE_KINDS, NOTE_MAX, noteHeading, parsePadNote } from "@/lib/notes/input";
+import { KIND_LABEL, NOTE_KINDS, NOTE_MAX, NOTE_TITLE_MAX, noteHeading, parsePadNote } from "@/lib/notes/input";
+import { plainText } from "@/lib/notes/marks";
 import { AppLink } from "./app-link";
 import { Icon } from "./icons";
+import { Words, type WordsHandle } from "./pad-words";
 
 // The scratch pad (spec P74, plan slices 61 to 65). It lives in the signed-in frame, so it
 // stays on screen with whatever is being typed while the page beside it changes. A computer
@@ -406,7 +408,7 @@ function NoteRow({ note }: { note: Note }) {
           {note.pinned && <Icon name="pin" />}
           <span>{heading}</span>
         </span>
-        {note.title !== null && note.body.trim() !== "" && <span className="pad-note-words">{note.body}</span>}
+        {note.title !== null && note.body.trim() !== "" && <span className="pad-note-words">{plainText(note.body)}</span>}
         <span className="pad-note-meta">
           {project && (
             <span className="pad-pill">
@@ -427,7 +429,7 @@ function Editor({ onClose }: { onClose?: () => void }) {
   const pad = usePad();
   const draft = pad.draft!;
   const note = draft.id ? pad.notes.find((n) => n.id === draft.id) : undefined;
-  const box = useRef<HTMLTextAreaElement>(null);
+  const box = useRef<WordsHandle>(null);
   // A note that has just been opened or started is ready to type in.
   useEffect(() => {
     box.current?.focus();
@@ -456,6 +458,7 @@ function Editor({ onClose }: { onClose?: () => void }) {
         )}
         <CloseButtons onClose={onClose} />
       </div>
+      <input className="pad-title" aria-label="Title" placeholder="Title (optional)" maxLength={NOTE_TITLE_MAX} value={draft.title} onChange={(e) => pad.edit({ title: e.target.value })} />
       <div className="pad-tags">
         <select aria-label="Project" value={draft.project} onChange={(e) => pad.edit({ project: e.target.value })}>
           <option value="">No project</option>
@@ -475,14 +478,7 @@ function Editor({ onClose }: { onClose?: () => void }) {
           ))}
         </select>
       </div>
-      <textarea
-        ref={box}
-        className="pad-words"
-        aria-label="Note"
-        placeholder="Write anything. It saves as you type."
-        value={draft.body}
-        onChange={(e) => pad.edit({ body: e.target.value })}
-      />
+      <Words key={draft.key} ref={box} first={draft.body} onChange={(body) => pad.edit({ body })} />
       {length > NOTE_MAX * 0.9 && (
         <p className="pad-count" data-over={length > NOTE_MAX || undefined}>
           {length.toLocaleString("en-US")} of 10,000 characters

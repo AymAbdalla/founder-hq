@@ -82,6 +82,10 @@ describe("noteTask", () => {
     expect(made.title).toHaveLength(200);
     expect(made.notes).toBe(long);
   });
+  it("takes bold and highlight marks out of the task, and keeps bullets as dashes", () => {
+    expect(noteTask({ title: null, body: "==Call== the **printer**\n- matte\n- **A3**" })).toEqual({ title: "Call the printer", notes: "Call the printer\n- matte\n- A3" });
+    expect(noteHeading({ title: null, body: "- **First** bullet" })).toBe("First bullet");
+  });
   it("uses the note's own title when it has one, and keeps the words as the task's notes", () => {
     expect(noteTask({ title: "Stall fee", body: "Ask Dana\nand the van" })).toEqual({ title: "Stall fee", notes: "Ask Dana\nand the van" });
     expect(noteTask({ title: "Stall fee", body: "" })).toEqual({ title: "Stall fee", notes: null });
