@@ -11,7 +11,6 @@ import { FrameMark, FrameMarkProvider, NavLinks, NotificationsLink, RailProjects
 import { Brand } from "./icons";
 import { PadColumn, PadProvider } from "./pad";
 import { SignOutForm } from "./sign-out";
-import { ThemeSwitch } from "./theme-switch";
 import { TimeZoneSync } from "./time-zone-sync";
 import { ViewportSync } from "./viewport-sync";
 
@@ -52,7 +51,6 @@ export async function Frame({ children }: { children: React.ReactNode }) {
             <div className="foot-actions">
               <NotificationsLink />
               <SettingsLink />
-              <ThemeSwitch />
               <SignOut />
             </div>
           </div>
@@ -63,7 +61,6 @@ export async function Frame({ children }: { children: React.ReactNode }) {
             <div className="foot-actions">
               <NotificationsLink />
               <SettingsLink />
-              <ThemeSwitch />
               <SignOut />
             </div>
           </header>

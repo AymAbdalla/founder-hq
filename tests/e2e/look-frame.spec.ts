@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { signInNewAccount } from "../support/session";
 
 // Plan step 2b: the app frame (side rail on a computer, top bar and bottom tabs on a
-// phone), light and dark mode with a switch, and the placeholder views.
+// phone), light and dark mode and the colour themes (both chosen in Settings), and the placeholder views.
 
 const VIEWS = [
   { path: "/", name: "Today" },
@@ -26,8 +26,9 @@ const SIGNED_IN_ONLY = VIEWS.slice(1);
 // while one of them is open. The scratch pad is reached from the Note button on every page.
 // Stats is reached from a link on Today.
 const TABS = VIEWS.filter((v) => !["/board", "/calendar", "/daily", "/achievements", "/notes", "/stats"].includes(v.path));
-const DARK_GROUND = "rgb(12, 15, 21)";
-const LIGHT_GROUND = "rgb(241, 244, 249)";
+const DARK_GROUND = "rgb(18, 19, 21)";
+const LIGHT_GROUND = "rgb(245, 245, 242)";
+const railColor = (page: Page) => page.evaluate(() => getComputedStyle(document.querySelector(".rail") as HTMLElement).backgroundColor);
 
 async function watchPolicyViolations(page: Page) {
   await page.addInitScript(() => {
@@ -101,25 +102,90 @@ test.describe("dark mode follows the device", () => {
   });
 });
 
+test.describe("dark device", () => {
+  test.use({ colorScheme: "dark" });
+  test("signed in, the page follows the device until Settings says light", async ({ page }) => {
+    await signInNewAccount(page, "frame-theme-dark");
+    await page.goto("/settings");
+    const mode = page.getByRole("group", { name: "Light or dark" });
+    await expect(mode.getByRole("radio", { name: "Follow my device" })).toBeChecked();
+    expect(await background(page)).toBe(DARK_GROUND);
+    await mode.getByRole("radio", { name: "Light", exact: true }).check();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+    expect(await background(page)).toBe(LIGHT_GROUND);
+    await page.reload();
+    await expect(mode.getByRole("radio", { name: "Light", exact: true })).toBeChecked();
+    expect(await background(page)).toBe(LIGHT_GROUND);
+  });
+});
+
 test.describe("light device", () => {
   test.use({ colorScheme: "light" });
 
-  test("the theme switch flips the theme and the choice survives a reload", async ({ page }) => {
+  test("Settings: dark can be chosen and survives a reload; Follow my device hands the choice back", async ({ page }) => {
     await signInNewAccount(page, "frame-theme");
+    await page.goto("/settings");
+    const mode = page.getByRole("group", { name: "Light or dark" });
+    await expect(mode.getByRole("radio")).toHaveCount(3);
+    await expect(mode.getByRole("radio", { name: "Follow my device" })).toBeChecked();
+    await expect(page.locator("html")).not.toHaveAttribute("data-theme");
     expect(await background(page)).toBe(LIGHT_GROUND);
 
-    await page.getByRole("button", { name: /theme|dark mode|light mode/i }).first().click();
+    await mode.getByRole("radio", { name: "Dark", exact: true }).check();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
     expect(await background(page)).toBe(DARK_GROUND);
 
     await page.reload();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    await expect(mode.getByRole("radio", { name: "Dark", exact: true })).toBeChecked();
     expect(await background(page)).toBe(DARK_GROUND);
 
-    await page.getByRole("button", { name: /theme|dark mode|light mode/i }).first().click();
-    await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
-    await page.reload();
+    await mode.getByRole("radio", { name: "Follow my device" }).check();
+    await expect(page.locator("html")).not.toHaveAttribute("data-theme");
     expect(await background(page)).toBe(LIGHT_GROUND);
+    await page.reload();
+    await expect(page.locator("html")).not.toHaveAttribute("data-theme");
+    await expect(mode.getByRole("radio", { name: "Follow my device" })).toBeChecked();
+  });
+
+  test("Settings: four themes, Graphite and yellow unless another is chosen; the choice shows at once and survives a reload", async ({ page }) => {
+    await signInNewAccount(page, "frame-scheme");
+    await page.goto("/settings");
+    const themes = page.getByRole("group", { name: "Theme" });
+    await expect(themes.getByRole("radio")).toHaveCount(4);
+    for (const name of ["Graphite and yellow", "Paper and ink", "Forest and amber", "Berry"]) await expect(themes.getByRole("radio", { name })).toBeVisible();
+    await expect(themes.getByRole("radio", { name: "Graphite and yellow" })).toBeChecked();
+    expect(await railColor(page)).toBe("rgb(235, 235, 230)");
+
+    await themes.getByRole("radio", { name: "Forest and amber" }).check();
+    await expect(page.locator("html")).toHaveAttribute("data-scheme", "forest");
+    expect(await railColor(page)).toBe("rgb(20, 52, 43)");
+    await page.reload();
+    await expect(themes.getByRole("radio", { name: "Forest and amber" })).toBeChecked();
+    expect(await railColor(page)).toBe("rgb(20, 52, 43)");
+    // The theme and the light or dark choice are separate: dark Forest is still Forest.
+    await page.getByRole("group", { name: "Light or dark" }).getByRole("radio", { name: "Dark", exact: true }).check();
+    await expect(page.locator("html")).toHaveAttribute("data-scheme", "forest");
+    expect(await railColor(page)).toBe("rgb(10, 17, 14)");
+    await page.goto("/");
+    expect(await railColor(page)).toBe("rgb(10, 17, 14)");
+  });
+
+  test("a light or dark choice made before Settings held it is kept", async ({ page, baseURL }) => {
+    await signInNewAccount(page, "frame-theme-kept");
+    await page.context().addCookies([{ name: "hq-theme", value: "dark", url: String(baseURL) }]);
+    await page.goto("/settings");
+    await expect(page.getByRole("group", { name: "Light or dark" }).getByRole("radio", { name: "Dark", exact: true })).toBeChecked();
+    expect(await background(page)).toBe(DARK_GROUND);
+  });
+
+  test("the side menu and the phone's top bar hold no light or dark button", async ({ page }) => {
+    await signInNewAccount(page, "frame-no-switch");
+    await page.goto("/inbox");
+    await expect(page.getByRole("link", { name: "Settings" }).first()).toBeVisible();
+    await expect(page.getByRole("button", { name: /light and dark|dark mode|light mode/i })).toHaveCount(0);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(page.getByRole("button", { name: /light and dark|dark mode|light mode/i })).toHaveCount(0);
   });
 });
 
@@ -150,10 +216,15 @@ test("the frame pages run under the content policy without violations", async ({
     await watchPolicyViolations(page);
     await page.goto(view.path);
     await page.waitForLoadState("networkidle");
-    // Press the theme switch too: it must not need an inline script or style.
-    await page.getByRole("button", { name: /theme|dark mode|light mode/i }).first().click();
     expect(await violations(page), `${view.path} violations`).toEqual([]);
   }
+  // Choosing a theme and dark in Settings must not need an inline script or style.
+  await watchPolicyViolations(page);
+  await page.goto("/settings");
+  await page.getByRole("group", { name: "Theme" }).getByRole("radio", { name: "Berry" }).check();
+  await page.getByRole("group", { name: "Light or dark" }).getByRole("radio", { name: "Dark", exact: true }).check();
+  await expect(page.locator("html")).toHaveAttribute("data-scheme", "berry");
+  expect(await violations(page), "/settings violations").toEqual([]);
   await page.context().clearCookies();
   await watchPolicyViolations(page);
   await page.goto("/sign-in");

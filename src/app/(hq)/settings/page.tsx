@@ -1,15 +1,19 @@
+import { cookies } from "next/headers";
 import { connection } from "next/server";
+import { Appearance } from "@/components/appearance";
+import { MODE_COOKIE, SCHEME_COOKIE, modeFrom, schemeFrom } from "@/lib/appearance";
 import { AppFrame } from "@/components/app-frame";
 import { AppLink } from "@/components/app-link";
 import { requireSignedIn } from "@/components/signed-in";
 
 export const metadata = { title: "Settings · Founder HQ" };
 
-// Where the account's connections and tools are set up. More sections arrive with later steps.
+// Where the account's connections and tools are set up, and how HQ looks on this device.
 export default async function SettingsPage() {
   // Render per request so each page gets its own CSP nonce (security rule S1).
   await connection();
   await requireSignedIn();
+  const jar = await cookies();
   return (
     <AppFrame current="/settings">
       <div className="page-head">
@@ -33,6 +37,7 @@ export default async function SettingsPage() {
           <span>Phone and computer notifications for reminders.</span>
         </li>
       </ul>
+      <Appearance scheme={schemeFrom(jar.get(SCHEME_COOKIE)?.value)} mode={modeFrom(jar.get(MODE_COOKIE)?.value)} />
     </AppFrame>
   );
 }

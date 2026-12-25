@@ -27,7 +27,7 @@
 .cal-overdue { margin: 0 0 14px; border-radius: var(--r-tile); background: var(--ground); box-shadow: var(--tile-shadow); }
 .cal-overdue summary { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 16px; cursor: pointer; font-size: 13px; }
 .cal-overdue summary:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; border-radius: var(--r-tile); }
-.cal-overdue-word { color: var(--red); font-weight: 650; }
+.cal-overdue-word { color: var(--late); font-weight: 650; }
 .cal-count { font-variant-numeric: tabular-nums; color: var(--text-2); }
 .cal-overdue .cal-blocks { padding: 0 12px 12px; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); align-items: start; }
 

@@ -12,7 +12,7 @@
 .focus-chip:hover { filter: brightness(1.12); }
 .focus-chip[data-phase="idle"] { background: transparent; color: var(--rail-text-2); }
 .focus-chip[data-phase="idle"]:hover { background: var(--rail-2); color: var(--rail-text); filter: none; }
-.focus-chip[data-asking], .focus-chip[data-phase="breakdone"] { border-color: #8aa8ff; }
+.focus-chip[data-asking], .focus-chip[data-phase="breakdone"] { border-color: var(--rail-mark); }
 .focus-o-label { font-weight: 600; white-space: nowrap; }
 .focus-o-clock { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
 .focus-chip .focus-o-sub { display: block; grid-column: 2 / -1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--rail-text-2); font-size: 12px; }
@@ -24,8 +24,8 @@
 .focus-bar::-webkit-progress-value { background: var(--green); }
 .focus-bar::-moz-progress-bar { background: var(--green); }
 .focus-chip .focus-bar, .focus-chip .focus-bar::-webkit-progress-bar { background: var(--rail-line); }
-.focus-chip .focus-bar::-webkit-progress-value { background: #8aa8ff; }
-.focus-chip .focus-bar::-moz-progress-bar { background: #8aa8ff; }
+.focus-chip .focus-bar::-webkit-progress-value { background: var(--rail-mark); }
+.focus-chip .focus-bar::-moz-progress-bar { background: var(--rail-mark); }
 
 /* The phone's button. Hidden on a computer. */
 .focus-pill { display: none; }

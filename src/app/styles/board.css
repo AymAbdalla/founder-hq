@@ -53,7 +53,7 @@
 .board-meta:empty { display: none; }
 .board-proj { display: inline-flex; align-items: center; gap: 5px; }
 .board-proj .pc-dot { width: 8px; height: 8px; border-radius: 3px; }
-.board-meta .due.late { color: var(--red); }
+.board-meta .due.late { color: var(--late); }
 .board-meta .due.soon { color: var(--amber); }
 .board-meta .board-waits { color: var(--amber); }
 .board-meta .board-holds { color: var(--green); }
@@ -95,7 +95,7 @@
 .tp-close { margin-left: auto; min-height: 32px; padding: 4px 8px; }
 .tp-title { margin: 12px 0 4px; font-size: 17px; line-height: 24px; font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
 .tp-meta { margin: 0; display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 13px; color: var(--text-2); }
-.tp-meta .due.late { color: var(--red); }
+.tp-meta .due.late { color: var(--late); }
 .tp-meta .due.soon { color: var(--amber); }
 .tp-warn { margin: 12px 0 0; padding: 8px 10px; border: 1px solid var(--amber); border-radius: 10px; background: var(--amber-tint); color: var(--amber); font-size: 13px; }
 .tp-moves { margin: 14px 0 4px; display: flex; flex-wrap: wrap; gap: 8px; }

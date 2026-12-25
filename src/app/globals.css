@@ -1,143 +1,219 @@
-/* Founder HQ look D, "Fjord Soft" (docs/plans/look-d-fjord-soft.md): navy rail, cobalt accent,
-   white tiles (--ground) on a lightly tinted page (--page). The accent tokens keep the name
-   --green from the first look. Plain CSS, no inline styles needed.
-   Dark mode follows the device unless the theme switch has set data-theme on <html>. */
+/* Founder HQ, the friendly look (docs/plans/friendly-look.md). Four colour themes, each in light
+   and dark: Graphite and yellow (the one a page gets when none is chosen), Paper and ink, Forest
+   and amber, Berry. Settings stores the theme in the hq-scheme cookie and the light or dark choice
+   in hq-theme; the root layout puts them on <html> as data-scheme and data-theme. With no
+   data-theme the device decides. Every colour is written once as light-dark(<light>, <dark>).
+   The accent tokens keep the name --green from the first look. Plain CSS, no inline styles. */
 :root {
-  color-scheme: light;
-  --page: #f1f4f9;
-  --ground: #ffffff;
-  --ground-2: #e6ebf3;
-  --ground-3: #dbe2ed;
-  --line: #dde3ed;
-  --line-strong: #75808f;
-  --text: #131722;
-  --text-2: #4a5364;
-  --text-3: #59637a;
-  --rail: #101a33;
-  --rail-2: #1c2a4d;
-  --rail-line: #24335a;
-  --rail-text: #e6ebf5;
-  --rail-text-2: #a3b0c9;
-  --green: #2348c5;
-  --green-ink: #ffffff;
-  --green-ink-2: #dbe4ff;
-  --green-tint: #e3eafc;
-  --red: #b42318;
-  --amber: #855000;
-  --amber-tint: #fdf3e2;
-  --mark: #ffe9a8;
-  --c0: #e3e8f1;
-  --c1: #c5d3f6;
-  --c2: #8ea8ee;
-  --c3: #4d72dd;
-  --c4: #2348c5;
-  --focus: #2348c5;
-  --pc-blue: #2563c9;
-  --pc-violet: #7a4fd0;
-  --pc-pink: #c2337f;
-  --pc-orange: #b85a00;
-  --pc-teal: #0b7c86;
-  --pc-gold: #8a6d00;
-  --pc-brown: #8a5a44;
-  --pc-slate: #55657a;
-  --shadow: 0 8px 24px rgb(16 26 51 / 0.14), 0 1px 3px rgb(16 26 51 / 0.10);
+  color-scheme: light dark;
   --r-tile: 16px;
   --r-field: 10px;
   --r-pill: 999px;
-  --tile-shadow: 0 1px 2px rgb(16 26 51 / 0.05), 0 6px 20px rgb(16 26 51 / 0.05);
-  --seg-shadow: 0 1px 3px rgb(16 26 51 / 0.14);
-  --seg-on: #ffffff;
-  --bar-shadow: 0 2px 6px rgb(16 26 51 / 0.10), 0 12px 32px rgb(16 26 51 / 0.16);
+  --head: var(--font-head), "Avenir Next", "Trebuchet MS", system-ui, sans-serif;
+  --shadow: 0 8px 24px light-dark(rgb(20 22 26 / 0.14), rgb(0 0 0 / 0.5)), 0 1px 3px light-dark(rgb(20 22 26 / 0.10), rgb(0 0 0 / 0.4));
+  --tile-shadow: 0 0 0 1.5px var(--line);
+  /* Late and overdue take the theme's signal colour, always beside the word. */
+  --late: var(--signal-line);
+  --seg-shadow: 0 1px 2px light-dark(rgb(20 22 26 / 0.14), transparent);
+  --bar-shadow: 0 0 0 1px var(--line), 0 12px 32px light-dark(rgb(20 22 26 / 0.16), transparent);
 }
-:root[data-theme="dark"] {
-  color-scheme: dark;
-  --page: #0c0f15;
-  --ground: #161a23;
-  --ground-2: #1e232e;
-  --ground-3: #262c39;
-  --line: #2a3140;
-  --line-strong: #6f7a8c;
-  --text: #e8ebf1;
-  --text-2: #b1b9c7;
-  --text-3: #98a2b3;
-  --rail: #0b1020;
-  --rail-2: #18223f;
-  --rail-line: #1d2947;
-  --rail-text: #e6ebf5;
-  --rail-text-2: #97a5c0;
-  --green: #8aa8ff;
-  --green-ink: #0a1230;
-  --green-ink-2: #1c2c5c;
-  --green-tint: #1b2646;
-  --red: #ff8b7c;
-  --amber: #f1b45c;
-  --amber-tint: #2a2112;
-  --mark: #5a4a12;
-  --c0: #222835;
-  --c1: #1c2c5c;
-  --c2: #2a448f;
-  --c3: #4b6fd8;
-  --c4: #8aa8ff;
-  --focus: #8aa8ff;
-  --pc-blue: #6aa5ff;
-  --pc-violet: #a98bf5;
-  --pc-pink: #f27bb5;
-  --pc-orange: #f5964a;
-  --pc-teal: #45c4cf;
-  --pc-gold: #d9b93b;
-  --pc-brown: #c99a82;
-  --pc-slate: #9fb0c4;
-  --shadow: 0 8px 24px rgb(0 0 0 / 0.5), 0 1px 3px rgb(0 0 0 / 0.4);
-  --tile-shadow: none;
-  --seg-shadow: none;
-  --seg-on: #3a4356;
-  --bar-shadow: 0 0 0 1px var(--line);
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+:root, [data-scheme="graphite"] {
+  --page: light-dark(#f5f5f2, #121315);
+  --ground: light-dark(#ffffff, #1b1d20);
+  --ground-2: light-dark(#e9e9e4, #27292d);
+  --ground-3: light-dark(#dcdcd6, #33363b);
+  --line: light-dark(#d6d6cf, #383b40);
+  --line-strong: light-dark(#74746c, #8d9096);
+  --text: light-dark(#1a1c1f, #f4f4f0);
+  --text-2: light-dark(#4d5055, #b9bbb8);
+  --text-3: light-dark(#5c5f64, #a3a5a3);
+  --rail: light-dark(#ebebe6, #0b0c0d);
+  --rail-2: light-dark(#ffffff, #27292d);
+  --rail-line: light-dark(#cfcfc7, #2a2c30);
+  --rail-text: light-dark(#1a1c1f, #f4f4f0);
+  --rail-text-2: light-dark(#4d5055, #b1b3b0);
+  --rail-edge: light-dark(#cfcfc7, #2a2c30);
+  --rail-mark: light-dark(#1a1c1f, #ffd43b);
+  --green: light-dark(#1a1c1f, #f4f4f0);
+  --green-ink: light-dark(#ffffff, #121315);
+  --green-ink-2: light-dark(#d9dadb, #3a3d42);
+  --green-tint: light-dark(#e9e9e4, #2f3236);
+  --red: light-dark(#b42318, #ff8b7c);
+  --amber: light-dark(#6f5300, #ffd43b);
+  --amber-tint: light-dark(#fff3c4, #3b3210);
+  --signal: light-dark(#ffd43b, #ffd43b);
+  --signal-ink: light-dark(#1a1c1f, #1a1c1f);
+  --signal-line: light-dark(#6f5300, #ffd43b);
+  --signal-tint: light-dark(#fff3c4, #3b3210);
+  --good: light-dark(#1c6b48, #7fd1a6);
+  --good-tint: light-dark(#dcefe2, #1c3a2e);
+  --mark: light-dark(#ffe9a8, #5a4a12);
+  --c0: light-dark(#e9e9e4, #27292d);
+  --c1: light-dark(#c9cac6, #3d4045);
+  --c2: light-dark(#94969a, #6b6e74);
+  --c3: light-dark(#55585d, #a9aba9);
+  --c4: light-dark(#1a1c1f, #f4f4f0);
+  --focus: light-dark(#1a1c1f, #f4f4f0);
+  --logo-a: light-dark(#9a9c9f, #6c6e72);
+  --logo-b: light-dark(#1a1c1f, #ffd43b);
+  --seg-on: light-dark(#ffffff, #3f4248);
+  --pc-blue: light-dark(#2563c9, #6aa5ff);
+  --pc-violet: light-dark(#7a4fd0, #a98bf5);
+  --pc-pink: light-dark(#c2337f, #f27bb5);
+  --pc-orange: light-dark(#b85a00, #f5964a);
+  --pc-teal: light-dark(#0b7c86, #45c4cf);
+  --pc-gold: light-dark(#8a6d00, #d9b93b);
+  --pc-brown: light-dark(#8a5a44, #c99a82);
+  --pc-slate: light-dark(#55657a, #9fb0c4);
 }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    color-scheme: dark;
-    --page: #0c0f15;
-    --ground: #161a23;
-    --ground-2: #1e232e;
-    --ground-3: #262c39;
-    --line: #2a3140;
-    --line-strong: #6f7a8c;
-    --text: #e8ebf1;
-    --text-2: #b1b9c7;
-    --text-3: #98a2b3;
-    --rail: #0b1020;
-    --rail-2: #18223f;
-    --rail-line: #1d2947;
-    --rail-text: #e6ebf5;
-    --rail-text-2: #97a5c0;
-    --green: #8aa8ff;
-    --green-ink: #0a1230;
-    --green-ink-2: #1c2c5c;
-    --green-tint: #1b2646;
-    --red: #ff8b7c;
-    --amber: #f1b45c;
-    --amber-tint: #2a2112;
-    --mark: #5a4a12;
-    --c0: #222835;
-    --c1: #1c2c5c;
-    --c2: #2a448f;
-    --c3: #4b6fd8;
-    --c4: #8aa8ff;
-    --focus: #8aa8ff;
-    --pc-blue: #6aa5ff;
-    --pc-violet: #a98bf5;
-    --pc-pink: #f27bb5;
-    --pc-orange: #f5964a;
-    --pc-teal: #45c4cf;
-    --pc-gold: #d9b93b;
-    --pc-brown: #c99a82;
-    --pc-slate: #9fb0c4;
-    --shadow: 0 8px 24px rgb(0 0 0 / 0.5), 0 1px 3px rgb(0 0 0 / 0.4);
-    --tile-shadow: none;
-    --seg-shadow: none;
-    --seg-on: #3a4356;
-    --bar-shadow: 0 0 0 1px var(--line);
-  }
+[data-scheme="ink"] {
+  --page: light-dark(#f4f0e6, #161a24);
+  --ground: light-dark(#fbf9f2, #1e2330);
+  --ground-2: light-dark(#e9e4d5, #2a3040);
+  --ground-3: light-dark(#ddd7c6, #353c4f);
+  --line: light-dark(#d5cfbd, #394055);
+  --line-strong: light-dark(#737a90, #8b93a8);
+  --text: light-dark(#14213d, #f1ede2);
+  --text-2: light-dark(#3a4560, #b8bdcb);
+  --text-3: light-dark(#4b5672, #a2a8b8);
+  --rail: light-dark(#fbf9f2, #11141c);
+  --rail-2: light-dark(#dfe7f6, #26314d);
+  --rail-line: light-dark(#d5cfbd, #333a4d);
+  --rail-text: light-dark(#14213d, #f1ede2);
+  --rail-text-2: light-dark(#3a4560, #aab0c0);
+  --rail-edge: light-dark(#d5cfbd, #333a4d);
+  --rail-mark: light-dark(#b82c12, #ff8f73);
+  --green: light-dark(#1f4a96, #9fb8f0);
+  --green-ink: light-dark(#ffffff, #10182b);
+  --green-ink-2: light-dark(#dbe4f7, #2a3a63);
+  --green-tint: light-dark(#dfe7f6, #26314d);
+  --red: light-dark(#b82c12, #ff8f73);
+  --amber: light-dark(#7a4a00, #f1b45c);
+  --amber-tint: light-dark(#f6ead0, #2a2112);
+  --signal: light-dark(#b82c12, #ff8f73);
+  --signal-ink: light-dark(#ffffff, #2b0f07);
+  --signal-line: light-dark(#b82c12, #ff8f73);
+  --signal-tint: light-dark(#f9e3da, #45231b);
+  --good: light-dark(#1c6b48, #7fd1a6);
+  --good-tint: light-dark(#dcefe2, #1c3a2e);
+  --mark: light-dark(#ffe9a8, #5a4a12);
+  --c0: light-dark(#e9e4d5, #2a3040);
+  --c1: light-dark(#c5d2ec, #2c3d66);
+  --c2: light-dark(#8ea6d8, #40589a);
+  --c3: light-dark(#4f73bd, #6f8fd6);
+  --c4: light-dark(#1f4a96, #9fb8f0);
+  --focus: light-dark(#1f4a96, #9fb8f0);
+  --logo-a: light-dark(#8a96b8, #6a7797);
+  --logo-b: light-dark(#1f4a96, #9fb8f0);
+  --seg-on: light-dark(#fbf9f2, #424a60);
+  --pc-blue: light-dark(#2563c9, #6aa5ff);
+  --pc-violet: light-dark(#7a4fd0, #a98bf5);
+  --pc-pink: light-dark(#c2337f, #f27bb5);
+  --pc-orange: light-dark(#b85a00, #f5964a);
+  --pc-teal: light-dark(#0b7c86, #45c4cf);
+  --pc-gold: light-dark(#8a6d00, #d9b93b);
+  --pc-brown: light-dark(#8a5a44, #c99a82);
+  --pc-slate: light-dark(#55657a, #9fb0c4);
+}
+[data-scheme="forest"] {
+  --page: light-dark(#f2f4ec, #0f1714);
+  --ground: light-dark(#fcfdf8, #17211d);
+  --ground-2: light-dark(#e4e9dc, #22302a);
+  --ground-3: light-dark(#d7ddcd, #2c3c35);
+  --line: light-dark(#cfd6c4, #30423a);
+  --line-strong: light-dark(#6f7a6c, #839488);
+  --text: light-dark(#17261f, #eef4ee);
+  --text-2: light-dark(#44534a, #b1c2b7);
+  --text-3: light-dark(#55645b, #9aaba0);
+  --rail: light-dark(#14342b, #0a110e);
+  --rail-2: light-dark(#24493e, #1d3a2e);
+  --rail-line: light-dark(#2c5145, #26352e);
+  --rail-text: light-dark(#eef4ee, #eef4ee);
+  --rail-text-2: light-dark(#a9c0b3, #a3b5aa);
+  --rail-edge: light-dark(#14342b, #26352e);
+  --rail-mark: light-dark(#f0b429, #f5c04a);
+  --green: light-dark(#1f6b4f, #7fd1a6);
+  --green-ink: light-dark(#ffffff, #0b1f17);
+  --green-ink-2: light-dark(#d5eadf, #1f4a38);
+  --green-tint: light-dark(#dcefe3, #1d3a2e);
+  --red: light-dark(#b42318, #ff8b7c);
+  --amber: light-dark(#7d5200, #f5c04a);
+  --amber-tint: light-dark(#fbecc4, #3d3010);
+  --signal: light-dark(#f0b429, #f5c04a);
+  --signal-ink: light-dark(#2a1c00, #2a1c00);
+  --signal-line: light-dark(#7d5200, #f5c04a);
+  --signal-tint: light-dark(#fbecc4, #3d3010);
+  --good: light-dark(#1f6b4f, #7fd1a6);
+  --good-tint: light-dark(#dcefe3, #1d3a2e);
+  --mark: light-dark(#ffe9a8, #5a4a12);
+  --c0: light-dark(#e4e9dc, #22302a);
+  --c1: light-dark(#bfe0cc, #1f4a38);
+  --c2: light-dark(#86c3a2, #2f7355);
+  --c3: light-dark(#3f9470, #52a57e);
+  --c4: light-dark(#1f6b4f, #7fd1a6);
+  --focus: light-dark(#1f6b4f, #7fd1a6);
+  --logo-a: light-dark(#5f8a79, #4f7565);
+  --logo-b: light-dark(#f0b429, #f5c04a);
+  --seg-on: light-dark(#fcfdf8, #384a42);
+  --pc-blue: light-dark(#2563c9, #6aa5ff);
+  --pc-violet: light-dark(#7a4fd0, #a98bf5);
+  --pc-pink: light-dark(#c2337f, #f27bb5);
+  --pc-orange: light-dark(#b85a00, #f5964a);
+  --pc-teal: light-dark(#0b7c86, #45c4cf);
+  --pc-gold: light-dark(#8a6d00, #d9b93b);
+  --pc-brown: light-dark(#8a5a44, #c99a82);
+  --pc-slate: light-dark(#55657a, #9fb0c4);
+}
+[data-scheme="berry"] {
+  --page: light-dark(#f7f3f6, #17111c);
+  --ground: light-dark(#fffdfe, #211927);
+  --ground-2: light-dark(#ece4ea, #2e2436);
+  --ground-3: light-dark(#e0d5dd, #3a2f43);
+  --line: light-dark(#dccfd8, #413449);
+  --line-strong: light-dark(#7d7080, #9a8ba1);
+  --text: light-dark(#241a2b, #f6eef8);
+  --text-2: light-dark(#55485c, #c4b6cb);
+  --text-3: light-dark(#645769, #ad9fb4);
+  --rail: light-dark(#2a1838, #100b14);
+  --rail-2: light-dark(#3f2853, #3a2548);
+  --rail-line: light-dark(#47305a, #33273b);
+  --rail-text: light-dark(#f6eef8, #f6eef8);
+  --rail-text-2: light-dark(#bfaec9, #b3a4bb);
+  --rail-edge: light-dark(#2a1838, #33273b);
+  --rail-mark: light-dark(#ff8fb0, #ff8fb0);
+  --green: light-dark(#6b2f8a, #d0a3ea);
+  --green-ink: light-dark(#ffffff, #25102f);
+  --green-ink-2: light-dark(#ead9f3, #4a2e5c);
+  --green-tint: light-dark(#efe2f5, #3a2548);
+  --red: light-dark(#b42318, #ff8b7c);
+  --amber: light-dark(#855000, #f1b45c);
+  --amber-tint: light-dark(#fdf3e2, #2a2112);
+  --signal: light-dark(#c2255c, #ff8fb0);
+  --signal-ink: light-dark(#ffffff, #3a0a1c);
+  --signal-line: light-dark(#b01f52, #ff8fb0);
+  --signal-tint: light-dark(#fbe1ea, #47202e);
+  --good: light-dark(#1c6b48, #7fd1a6);
+  --good-tint: light-dark(#dcefe2, #1c3a2e);
+  --mark: light-dark(#ffe9a8, #5a4a12);
+  --c0: light-dark(#ece4ea, #2e2436);
+  --c1: light-dark(#dcc3e8, #4a2e5c);
+  --c2: light-dark(#b98bd0, #74479a);
+  --c3: light-dark(#8c4fae, #a877cc);
+  --c4: light-dark(#6b2f8a, #d0a3ea);
+  --focus: light-dark(#6b2f8a, #d0a3ea);
+  --logo-a: light-dark(#7d6291, #6b5579);
+  --logo-b: light-dark(#ff8fb0, #ff8fb0);
+  --seg-on: light-dark(#fffdfe, #4a3d54);
+  --pc-blue: light-dark(#2563c9, #6aa5ff);
+  --pc-violet: light-dark(#7a4fd0, #a98bf5);
+  --pc-pink: light-dark(#c2337f, #f27bb5);
+  --pc-orange: light-dark(#b85a00, #f5964a);
+  --pc-teal: light-dark(#0b7c86, #45c4cf);
+  --pc-gold: light-dark(#8a6d00, #d9b93b);
+  --pc-brown: light-dark(#8a5a44, #c99a82);
+  --pc-slate: light-dark(#55657a, #9fb0c4);
 }
 
 * { box-sizing: border-box; }
@@ -145,7 +221,7 @@ html, body { margin: 0; }
 body {
   background: var(--page);
   color: var(--text);
-  font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
   font-variant-numeric: tabular-nums;
 }
@@ -158,25 +234,25 @@ svg.i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor;
 
 /* Brand mark: four squares, one lit */
 .mark { width: 18px; height: 18px; flex: none; }
-.mark .m-dim { fill: var(--mark-dim, #7f8db0); }
-.mark .m-on { fill: #8aa8ff; }
-.rail, .topbar { --mark-dim: #3a4a73; }
-.brand { display: flex; align-items: center; gap: 10px; padding: 4px 8px; font-weight: 600; font-size: 14px; }
+.mark .m-dim { fill: var(--logo-a); }
+.mark .m-on { fill: var(--logo-b); }
+.brand { display: flex; align-items: center; gap: 10px; padding: 4px 8px; font: 700 17px/1.3 var(--head); }
 
 /* App frame */
-.app { display: grid; grid-template-columns: 232px 1fr; min-height: 100vh; }
+.app { display: grid; grid-template-columns: 244px 1fr; min-height: 100vh; }
 .rail {
   background: var(--rail); color: var(--rail-text);
   display: flex; flex-direction: column; gap: 20px;
-  padding: 14px 10px; position: sticky; top: 0; height: 100vh;
+  padding: 16px 12px 12px; position: sticky; top: 0; height: 100vh; border-right: 1.5px solid var(--rail-edge);
 }
 .nav { display: flex; flex-direction: column; gap: 1px; }
 .nav a {
-  display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 8px;
-  border-radius: 10px; text-decoration: none; color: var(--rail-text-2);
+  display: flex; align-items: center; gap: 11px; height: 36px; padding: 0 10px;
+  border-radius: 9px; font-size: 14.5px; text-decoration: none; color: var(--rail-text-2);
 }
 .nav a:hover, .nav a[aria-current="page"] { background: var(--rail-2); color: var(--rail-text); }
-.rail :focus-visible, .topbar :focus-visible { outline-color: #8aa8ff; }
+.nav a[aria-current="page"] { font-weight: 600; }
+.rail :focus-visible, .topbar :focus-visible { outline-color: var(--rail-text); }
 .rail-foot {
   margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 8px;
   padding: 8px; border-top: 1px solid var(--rail-line); font-size: 13px; color: var(--rail-text-2);
@@ -191,20 +267,12 @@ svg.i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor;
   border: 0; background: transparent; cursor: pointer; color: inherit; height: 32px; padding: 0 10px; border-radius: var(--r-pill); font-size: 13px;
 }
 .text-btn:hover { background: var(--rail-2); color: var(--rail-text); }
-.theme-btn .i-sun { display: none; }
-:root[data-theme="dark"] .theme-btn .i-sun { display: inline; }
-:root[data-theme="dark"] .theme-btn .i-moon { display: none; }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .theme-btn .i-sun { display: inline; }
-  :root:not([data-theme="light"]) .theme-btn .i-moon { display: none; }
-}
-
 .main { min-width: 0; }
 .topbar { display: none; }
 .page { max-width: 1220px; margin: 0 auto; padding: 28px 40px 80px; }
-.page-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 18px; }
-.page-head h1 { font-size: 20px; line-height: 28px; font-weight: 650; margin: 0; letter-spacing: -0.01em; }
-.page h2 { font-size: 13px; font-weight: 600; color: var(--text-2); margin: 24px 0 0; height: 30px; display: flex; align-items: center; border-bottom: 1px solid var(--line); }
+.page-head { display: flex; align-items: baseline; gap: 14px; margin-bottom: 20px; }
+.page-head h1 { font: 800 34px/1.1 var(--head); margin: 0; letter-spacing: -0.02em; }
+.page h2 { font: 700 17px/1.3 var(--head); color: var(--text); margin: 26px 0 0; min-height: 30px; display: flex; align-items: center; }
 .lede { color: var(--text-2); margin: 0 0 8px; max-width: 60ch; }
 .muted { color: var(--text-3); }
 
@@ -296,7 +364,7 @@ svg.status .bars { stroke: var(--text-3); stroke-width: 1.5; stroke-linecap: rou
 /* Signed-out pages: centered column, no rail */
 .auth { max-width: 380px; margin: 0 auto; padding: 72px 16px 48px; }
 .auth .brand { padding: 0; margin-bottom: 28px; }
-.auth h1 { font-size: 20px; line-height: 28px; font-weight: 650; margin: 0 0 16px; letter-spacing: -0.01em; }
+.auth h1 { font: 800 28px/1.15 var(--head); margin: 0 0 16px; letter-spacing: -0.02em; }
 .auth p { margin: 0 0 14px; color: var(--text-2); }
 .auth form { display: flex; flex-direction: column; gap: 10px; margin-top: 4px; }
 .auth form + form { margin-top: 14px; }
@@ -306,12 +374,14 @@ svg.status .bars { stroke: var(--text-3); stroke-width: 1.5; stroke-linecap: rou
 }
 .auth input:focus-visible { outline: none; border-color: var(--focus); box-shadow: 0 0 0 3px var(--green-tint); }
 .btn {
-  display: inline-flex; align-items: center; justify-content: center; height: 40px; padding: 0 18px; border-radius: var(--r-pill);
-  border: 1px solid var(--line-strong); background: var(--ground); color: var(--text); font-weight: 550; text-decoration: none; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; height: 40px; padding: 0 16px; border-radius: var(--r-field);
+  border: 1.5px solid var(--line-strong); background: var(--ground); color: var(--text); font-weight: 600; text-decoration: none; cursor: pointer;
 }
 .btn:hover { background: var(--ground-2); }
 .btn-primary { background: var(--green); border-color: var(--green); color: var(--green-ink); }
 .btn-primary:hover { background: var(--green); filter: brightness(1.08); }
+.btn-signal { background: var(--signal); border-color: var(--signal-line); color: var(--signal-ink); }
+.btn-signal:hover { background: var(--signal); filter: brightness(1.05); }
 .btn:disabled { opacity: 0.6; cursor: default; }
 .alert { color: var(--red); margin: 0; padding: 8px 0 0; }
 .auth p.alert { color: var(--red); }
@@ -342,7 +412,9 @@ svg.status .bars { stroke: var(--text-3); stroke-width: 1.5; stroke-linecap: rou
     font-size: 11px; color: var(--text-3); text-decoration: none; border-radius: var(--r-pill);
   }
   .tabbar a svg.i { width: 20px; height: 20px; }
-  .tabbar a[aria-current="page"] { color: var(--green); background: var(--green-tint); font-weight: 600; }
+  .tabbar a[aria-current="page"] { color: var(--text); background: var(--ground-2); font-weight: 600; }
+  .page-head h1 { font-size: 28px; }
+  .topbar { border-bottom: 1.5px solid var(--rail-edge); }
   .auth { padding-top: 40px; }
 }
 
@@ -386,12 +458,12 @@ svg.status .bars { stroke: var(--text-3); stroke-width: 1.5; stroke-linecap: rou
 .group { margin-bottom: 22px; }
 .page .group-head { margin-top: 0; gap: 8px; }
 .group-head .n { font-weight: 400; color: var(--text-3); }
-.page .group-head.overdue { color: var(--red); }
+.page .group-head.overdue { color: var(--late); }
 /* A list is one white tile; its rows are divided by fine lines. */
-.rows { list-style: none; margin: 8px 0 0; padding: 4px 14px; background: var(--ground); border-radius: var(--r-tile); box-shadow: var(--tile-shadow); }
+.rows { list-style: none; margin: 8px 0 0; padding: 4px 16px; background: var(--ground); border-radius: var(--r-tile); box-shadow: var(--tile-shadow); }
 .rows:empty { display: none; }
 .rows > .row:last-child { border-bottom: 0; }
-.row { display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 6px 2px; border-bottom: 1px solid var(--line); }
+.row { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 7px 2px; border-bottom: 1px solid var(--line); }
 .row:hover { background: var(--ground-2); }
 .row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .row .title { color: var(--text); text-decoration: none; overflow-wrap: anywhere; }
@@ -404,9 +476,9 @@ svg.status .bars { stroke: var(--text-3); stroke-width: 1.5; stroke-linecap: rou
 .row .proj { color: var(--text-3); font-size: 13px; text-decoration: none; white-space: nowrap; max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
 .row .proj:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
 .row .due { font-size: 13px; color: var(--text-3); min-width: 76px; text-align: right; white-space: nowrap; }
-.late { color: var(--red); }
+.late { color: var(--late); font-weight: 600; }
 .soon { color: var(--amber); }
-.row .due.late { color: var(--red); }
+.row .due.late { color: var(--late); }
 .row .due.soon { color: var(--amber); }
 /* Priority on a row (P51): a word chip with the browser's own drop-down laid invisibly over it.
    The word carries the level; the fill only backs it up. Red and amber stay for due dates. */
@@ -575,7 +647,7 @@ a.icon-btn { display: inline-grid; place-items: center; color: inherit; }
 .nav a:has([data-pending]) { background: var(--rail-2); color: var(--rail-text); }
 .nav:has([data-pending]) a[aria-current="page"]:not(:has([data-pending])) { background: none; color: var(--rail-text-2); }
 @media (max-width: 760px) {
-  .tabbar a:has([data-pending]) { color: var(--green); background: var(--green-tint); }
+  .tabbar a:has([data-pending]) { color: var(--text); background: var(--ground-2); }
   .tabbar:has([data-pending]) a[aria-current="page"]:not(:has([data-pending])) { color: var(--text-3); background: none; }
 }
 

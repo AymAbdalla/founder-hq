@@ -1,20 +1,27 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-// Plan step 2b: colour contrast is measured in both modes, from the real tokens in
+// Colour contrast is measured for every theme in light and in dark, from the real tokens in
 // src/app/globals.css. Thresholds are WCAG 2.2 AA: 4.5:1 for text, 3:1 for controls.
+// Each token is written once as light-dark(<light>, <dark>), so the dark colours are the same
+// whether dark was chosen in Settings or followed from the device.
 
 const css = readFileSync("src/app/globals.css", "utf8");
+const SCHEMES = ["graphite", "ink", "forest", "berry"] as const;
 
-// Returns the declarations inside the first block that starts with `selector`.
-function tokens(selector: string): Record<string, string> {
-  const start = css.indexOf(`${selector} {`);
-  if (start < 0) throw new Error(`No block for ${selector} in globals.css`);
+// Returns the light and the dark colours declared in the block for one theme.
+function tokens(scheme: string): { light: Record<string, string>; dark: Record<string, string> } {
+  const start = css.indexOf(`[data-scheme="${scheme}"] {`);
+  if (start < 0) throw new Error(`No block for the ${scheme} theme in globals.css`);
   const open = css.indexOf("{", start);
   const close = css.indexOf("}", open);
-  const found: Record<string, string> = {};
-  for (const m of css.slice(open + 1, close).matchAll(/--([a-z0-9-]+)\s*:\s*(#[0-9a-fA-F]{6})\s*;/g)) found[m[1]] = m[2];
-  return found;
+  const light: Record<string, string> = {};
+  const dark: Record<string, string> = {};
+  for (const m of css.slice(open + 1, close).matchAll(/--([a-z0-9-]+)\s*:\s*light-dark\(\s*(#[0-9a-fA-F]{6})\s*,\s*(#[0-9a-fA-F]{6})\s*\)\s*;/g)) {
+    light[m[1]] = m[2];
+    dark[m[1]] = m[3];
+  }
+  return { light, dark };
 }
 
 function luminance(hex: string): number {
@@ -30,11 +37,12 @@ function ratio(a: string, b: string): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-const modes: Record<string, Record<string, string>> = {
-  light: tokens(":root"),
-  "dark (chosen with the switch)": tokens(':root[data-theme="dark"]'),
-  "dark (follows the device)": tokens(':root:not([data-theme="light"])'),
-};
+const modes: Record<string, Record<string, string>> = {};
+for (const scheme of SCHEMES) {
+  const t = tokens(scheme);
+  modes[`${scheme} light`] = t.light;
+  modes[`${scheme} dark`] = t.dark;
+}
 
 for (const [mode, t] of Object.entries(modes)) {
   describe(`contrast, ${mode}`, () => {
@@ -49,7 +57,9 @@ for (const [mode, t] of Object.entries(modes)) {
       // text is measured on the page as well; small text on the accent fill has its own token.
       ["text", "page"], ["text-2", "page"], ["text-3", "page"],
       ["red", "page"], ["amber", "page"], ["green", "page"],
-      ["red", "ground-2"], ["green", "green-tint"], ["green-ink-2", "green"], ["text", "seg-on"], ["text", "green-tint"],
+      ["red", "ground-2"], ["green", "green-tint"],
+      // The friendly look: the signal colour (the Do next card and its button), the done chip.
+      ["signal-ink", "signal"], ["signal-line", "ground"], ["signal-line", "page"], ["signal-line", "ground-2"], ["amber", "signal-tint"], ["text", "signal-tint"], ["text-2", "signal-tint"], ["good", "good-tint"], ["good", "ground"], ["green-ink-2", "green"], ["text", "seg-on"], ["text", "green-tint"],
     ];
     for (const [fg, bg] of text) {
       it(`${fg} on ${bg} is at least 4.5:1`, () => {
@@ -61,7 +71,7 @@ for (const [mode, t] of Object.entries(modes)) {
 
     // Project colours are drawn as bars and dots (plan slice 32), on the page and on the rail.
     const projectColors = ["blue", "violet", "pink", "orange", "teal", "gold", "brown", "slate"].map((c) => [`pc-${c}`, "ground"]);
-    for (const [fg, bg] of [["line-strong", "ground"], ["green", "ground"], ["focus", "ground"], ["line-strong", "page"], ["focus", "page"], ...projectColors, ...projectColors.map(([fg]) => [fg, "ground-2"])]) {
+    for (const [fg, bg] of [["line-strong", "ground"], ["green", "ground"], ["focus", "ground"], ["line-strong", "page"], ["focus", "page"], ["signal-line", "ground"], ["signal-line", "page"], ["rail-mark", "rail"], ["green", "ground-2"], ...projectColors, ...projectColors.map(([fg]) => [fg, "ground-2"])]) {
       it(`${fg} (control border or fill) on ${bg} is at least 3:1`, () => {
         expect(t[fg], `--${fg}`).toBeDefined();
         expect(ratio(t[fg], t[bg])).toBeGreaterThanOrEqual(3);
@@ -70,20 +80,20 @@ for (const [mode, t] of Object.entries(modes)) {
   });
 }
 
-describe("the dark tokens", () => {
-  it("are the same whether chosen with the switch or followed from the device", () => {
-    expect(modes["dark (follows the device)"]).toEqual(modes["dark (chosen with the switch)"]);
+describe("the themes", () => {
+  it("every theme declares the same tokens", () => {
+    const names = Object.keys(modes["graphite light"]).sort();
+    expect(names.length).toBeGreaterThan(40);
+    for (const t of Object.values(modes)) expect(Object.keys(t).sort()).toEqual(names);
   });
-});
-
-// Look D "Fjord Soft" (docs/plans/look-d-fjord-soft.md): the values Aym picked from the mockup.
-describe("the look D colours", () => {
-  const light = modes.light;
-  const dark = modes["dark (chosen with the switch)"];
-  it("light: navy rail, cobalt accent, tinted page, white tiles", () => {
-    expect(light).toMatchObject({ rail: "#101a33", green: "#2348c5", page: "#f1f4f9", ground: "#ffffff", c4: "#2348c5" });
+  it("Graphite and yellow is the theme a page gets when none is chosen", () => {
+    expect(css).toMatch(/:root,\s*\[data-scheme="graphite"\] \{/);
+    expect(modes["graphite light"]).toMatchObject({ page: "#f5f5f2", ground: "#ffffff", green: "#1a1c1f", signal: "#ffd43b" });
+    expect(modes["graphite dark"]).toMatchObject({ page: "#121315", ground: "#1b1d20", green: "#f4f4f0", signal: "#ffd43b" });
   });
-  it("dark: the same family, lighter accent, tiles one step lighter than the page", () => {
-    expect(dark).toMatchObject({ rail: "#0b1020", green: "#8aa8ff", page: "#0c0f15", ground: "#161a23", c4: "#8aa8ff" });
+  it("the device decides light or dark unless Settings chose one", () => {
+    expect(css).toMatch(/:root \{[^}]*color-scheme: light dark;/);
+    expect(css).toMatch(/:root\[data-theme="light"\] \{ color-scheme: light; \}/);
+    expect(css).toMatch(/:root\[data-theme="dark"\] \{ color-scheme: dark; \}/);
   });
 });
