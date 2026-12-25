@@ -14,7 +14,7 @@ import { Icon, type IconName } from "./icons";
 // Calendar switch at the top of Today, and the Today tab stays marked while they are open.
 // Daily (challenges and standing rules, plan slice 35) is in the rail too; a phone reaches it
 // from its card on Today, and Achievements the same way. A card opened from Today (/today/...)
-// belongs to Today. The scratch pad (slice 47) is in the rail; a phone reaches it from the Note
+// belongs to Today. The scratch pad (slices 47 and 61) is in the rail; a phone reaches it from the Note
 // button, which is on every page. Stats (slice 48) is in the rail; a phone reaches it from a
 // link on Today, and the Today tab stays marked while it is open.
 export const VIEWS: { href: string; label: string; icon: IconName; railOnly?: boolean }[] = [

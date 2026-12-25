@@ -1,0 +1,440 @@
+"use client";
+
+import { usePathname } from "next/navigation";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { deleteNoteAction, makeTaskAction, savePadNoteAction } from "@/app/(hq)/notes/actions";
+import type { Note } from "@/lib/notes/data";
+import { editedLabel } from "@/lib/notes/days";
+import { NOTE_MAX, noteHeading, parsePadNote } from "@/lib/notes/input";
+import { AppLink } from "./app-link";
+import { Icon } from "./icons";
+
+// The scratch pad (spec P74, plan slices 61 to 65). It lives in the signed-in frame, so it
+// stays on screen with whatever is being typed while the page beside it changes. A computer
+// shows it as a column on the right that folds away to a tab; a phone opens it over the whole
+// screen from the Note button. The Scratch pad page shows the same pad at full width.
+
+export type PadProject = { id: string; name: string; color: string | null };
+// What is being typed. `key` tells one open note from the next, so a save that finishes late
+// is not mistaken for the note that is open now.
+type Draft = { key: number; id: string | null; title: string; body: string; project: string; kind: string };
+type Status = { state: "idle" } | { state: "saving" } | { state: "saved" } | { state: "problem"; message: string };
+
+type Pad = {
+  notes: Note[];
+  projects: PadProject[];
+  zone: string;
+  today: string;
+  draft: Draft | null;
+  status: Status;
+  open: boolean;
+  sheet: boolean;
+  setOpen: (open: boolean) => void;
+  setSheet: (sheet: boolean) => void;
+  startNote: (project?: string) => void;
+  openNote: (note: Note) => void;
+  closeNote: () => void;
+  edit: (patch: Partial<Omit<Draft, "key" | "id">>) => void;
+  removeNote: (id: string) => Promise<void>;
+  makeTask: (id: string, project: string) => Promise<void>;
+};
+
+const PadContext = createContext<Pad | null>(null);
+function usePad(): Pad {
+  const pad = useContext(PadContext);
+  if (!pad) throw new Error("The scratch pad is only available inside the signed-in frame.");
+  return pad;
+}
+
+const COOKIE = "hq-pad";
+const SAVE_AFTER_MS = 700;
+const OFFLINE = "HQ couldn't be reached. Your words are still here; they save when you type again.";
+const byEdited = (a: Note, b: Note) => (a.updated_at < b.updated_at ? 1 : a.updated_at > b.updated_at ? -1 : 0);
+const draftOf = (key: number, note: Note): Draft => ({ key, id: note.id, title: note.title ?? "", body: note.body, project: note.project_id ?? "", kind: note.kind ?? "" });
+
+export function PadProvider({
+  notes: fromServer,
+  projects,
+  zone,
+  today,
+  startOpen,
+  children,
+}: {
+  notes: Note[];
+  projects: PadProject[];
+  zone: string;
+  today: string;
+  startOpen: boolean;
+  children: React.ReactNode;
+}) {
+  const [notes, setNotes] = useState(fromServer);
+  // When the frame is drawn again (after a task is made, say) it brings a fresh list.
+  const [seen, setSeen] = useState(fromServer);
+  if (seen !== fromServer) {
+    setSeen(fromServer);
+    setNotes(fromServer);
+  }
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [status, setStatus] = useState<Status>({ state: "idle" });
+  const [open, setOpenState] = useState(startOpen);
+  const [sheet, setSheet] = useState(false);
+
+  // Saving runs outside rendering: the latest words, the wait before a save, the saves still
+  // on their way (one after another, so an older save never lands on top of a newer one), and
+  // the id a brand-new note was given by its first save.
+  const latest = useRef<Draft | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const queue = useRef<Promise<void>>(Promise.resolve());
+  const ids = useRef(new Map<number, string>());
+  const keys = useRef(0);
+
+  const put = useCallback((note: Note) => setNotes((list) => [note, ...list.filter((n) => n.id !== note.id)].sort(byEdited)), []);
+
+  const save = useCallback(
+    (snapshot: Draft) => {
+      queue.current = queue.current.then(async () => {
+        const id = snapshot.id ?? ids.current.get(snapshot.key) ?? null;
+        const current = () => latest.current?.key === snapshot.key;
+        try {
+          const result = await savePadNoteAction({ id, title: snapshot.title, body: snapshot.body, project: snapshot.project, kind: snapshot.kind });
+          if (!result.ok) {
+            if (current()) setStatus({ state: "problem", message: result.message });
+            return;
+          }
+          ids.current.set(snapshot.key, result.note.id);
+          put(result.note);
+          if (!current()) return;
+          if (latest.current && latest.current.id === null) {
+            latest.current = { ...latest.current, id: result.note.id };
+            setDraft((d) => (d && d.key === snapshot.key ? { ...d, id: result.note.id } : d));
+          }
+          // Still typing: the next save is already waiting, so it is not "saved" yet.
+          if (timer.current === null) setStatus({ state: "saved" });
+        } catch {
+          if (current()) setStatus({ state: "problem", message: OFFLINE });
+        }
+      });
+      return queue.current;
+    },
+    [put],
+  );
+
+  // Send what is typed now, without waiting. An empty note is never sent.
+  const flush = useCallback((): Promise<void> => {
+    if (timer.current !== null) clearTimeout(timer.current);
+    const pending = timer.current !== null;
+    timer.current = null;
+    const now = latest.current;
+    if (!now || !pending) return queue.current;
+    const checked = parsePadNote({ title: now.title, body: now.body, project: now.project, kind: now.kind });
+    if (!checked.ok) {
+      const everSaved = now.id !== null || ids.current.has(now.key);
+      const empty = now.title.trim() === "" && now.body.trim() === "";
+      setStatus(empty && !everSaved ? { state: "idle" } : { state: "problem", message: checked.message });
+      return queue.current;
+    }
+    return save(now);
+  }, [save]);
+
+  const edit = useCallback(
+    (patch: Partial<Omit<Draft, "key" | "id">>) => {
+      if (!latest.current) return;
+      const next = { ...latest.current, ...patch };
+      latest.current = next;
+      setDraft(next);
+      setStatus({ state: "saving" });
+      if (timer.current !== null) clearTimeout(timer.current);
+      timer.current = setTimeout(() => void flush(), SAVE_AFTER_MS);
+    },
+    [flush],
+  );
+
+  const show = useCallback(
+    (next: Draft | null) => {
+      void flush();
+      latest.current = next;
+      setDraft(next);
+      setStatus({ state: "idle" });
+    },
+    [flush],
+  );
+  const startNote = useCallback((project = "") => show({ key: ++keys.current, id: null, title: "", body: "", project, kind: "" }), [show]);
+  const openNote = useCallback((note: Note) => show(draftOf(++keys.current, note)), [show]);
+  const closeNote = useCallback(() => show(null), [show]);
+
+  const setOpen = useCallback(
+    (next: boolean) => {
+      if (!next) void flush();
+      setOpenState(next);
+      const secure = window.location.protocol === "https:" ? "; Secure" : "";
+      document.cookie = `${COOKIE}=${next ? "open" : "folded"}; Path=/; Max-Age=31536000; SameSite=Lax${secure}`;
+    },
+    [flush],
+  );
+
+  const removeNote = useCallback(async (id: string) => {
+    if (timer.current !== null) clearTimeout(timer.current);
+    timer.current = null;
+    await queue.current;
+    try {
+      const result = await deleteNoteAction(id);
+      if (!result.ok) return setStatus({ state: "problem", message: result.message });
+      setNotes((list) => list.filter((n) => n.id !== id));
+      latest.current = null;
+      setDraft(null);
+      setStatus({ state: "idle" });
+    } catch {
+      setStatus({ state: "problem", message: OFFLINE });
+    }
+  }, []);
+
+  const makeTask = useCallback(
+    async (id: string, project: string) => {
+      await flush();
+      try {
+        const result = await makeTaskAction(id, project);
+        if (!result.ok) return setStatus({ state: "problem", message: result.message });
+        put(result.note);
+        setStatus({ state: "saved" });
+      } catch {
+        setStatus({ state: "problem", message: OFFLINE });
+      }
+    },
+    [flush, put],
+  );
+
+  // Leaving the tab or closing it sends what is typed straight away.
+  useEffect(() => {
+    const onHide = () => {
+      if (document.visibilityState === "hidden") void flush();
+    };
+    document.addEventListener("visibilitychange", onHide);
+    return () => document.removeEventListener("visibilitychange", onHide);
+  }, [flush]);
+
+  const value = useMemo<Pad>(
+    () => ({ notes, projects, zone, today, draft, status, open, sheet, setOpen, setSheet, startNote, openNote, closeNote, edit, removeNote, makeTask }),
+    [notes, projects, zone, today, draft, status, open, sheet, setOpen, startNote, openNote, closeNote, edit, removeNote, makeTask],
+  );
+  return <PadContext.Provider value={value}>{children}</PadContext.Provider>;
+}
+
+// The pad in the frame: a column on a computer, the whole screen on a phone. On the Scratch
+// pad page the page itself shows the pad, so the frame's copy steps aside.
+export function PadColumn() {
+  const pad = usePad();
+  const path = usePathname();
+  const opener = useRef<HTMLButtonElement>(null);
+  const { sheet, setSheet } = pad;
+  // On a phone, Escape closes the pad.
+  useEffect(() => {
+    if (!sheet) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setSheet(false);
+      opener.current?.focus();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [sheet, setSheet]);
+  if (path === "/notes") return null;
+
+  const isPhone = () => window.matchMedia("(max-width: 760px)").matches;
+  const close = () => {
+    if (isPhone()) pad.setSheet(false);
+    else pad.setOpen(false);
+    // The button that opens it again is drawn once the pad has gone.
+    setTimeout(() => opener.current?.focus(), 0);
+  };
+  return (
+    <>
+      <aside className="pad" aria-label="Scratch pad" data-open={pad.open || undefined} data-sheet={pad.sheet || undefined}>
+        {pad.draft ? <Editor onClose={close} /> : <List onClose={close} />}
+      </aside>
+      <button
+        ref={opener}
+        type="button"
+        className="pad-opener"
+        onClick={() => {
+          if (isPhone()) pad.setSheet(true);
+          else pad.setOpen(true);
+        }}
+      >
+        <Icon name="plus" />
+        <span className="pad-opener-wide">Scratch pad</span>
+        <span className="pad-opener-phone">Note</span>
+      </button>
+    </>
+  );
+}
+
+// The same pad at full width, for the Scratch pad page: the list and the open note side by side.
+export function PadWide() {
+  const pad = usePad();
+  return (
+    <section className="pad-wide" aria-label="Scratch pad" data-editing={pad.draft ? "" : undefined}>
+      <List />
+      {pad.draft ? <Editor /> : <p className="pad-pick">Choose a note on the left, or start a new one.</p>}
+    </section>
+  );
+}
+
+function CloseButtons({ onClose }: { onClose?: () => void }) {
+  if (!onClose) return null;
+  return (
+    <>
+      <button type="button" className="pad-icon pad-fold" aria-label="Fold the scratch pad away" onClick={onClose}>
+        <Icon name="fold" />
+      </button>
+      <button type="button" className="pad-icon pad-close" aria-label="Close the scratch pad" onClick={onClose}>
+        <Icon name="close" />
+      </button>
+    </>
+  );
+}
+
+function List({ onClose }: { onClose?: () => void }) {
+  const pad = usePad();
+  const { notes } = pad;
+  return (
+    <div className="pad-list">
+      <div className="pad-head">
+        <h2>Scratch pad</h2>
+        <button type="button" className="btn btn-primary btn-small" onClick={() => pad.startNote()}>
+          New note
+        </button>
+        <CloseButtons onClose={onClose} />
+      </div>
+      <div className="pad-scroll">
+        {notes.length === 0 && <p className="pad-empty">No notes yet. Press New note and start typing: it saves by itself.</p>}
+        {notes.length > 0 && (
+          <ul className="pad-notes" aria-label="Notes, last edited first">
+            {notes.map((note) => (
+              <NoteRow key={note.id} note={note} />
+            ))}
+          </ul>
+        )}
+      </div>
+      <p className="pad-foot-note">{notes.length === 1 ? "1 note" : `${notes.length.toLocaleString("en-US")} notes`}</p>
+    </div>
+  );
+}
+
+function NoteRow({ note }: { note: Note }) {
+  const pad = usePad();
+  const heading = noteHeading(note);
+  return (
+    <li>
+      <button type="button" className="pad-note" aria-current={pad.draft?.id === note.id ? "true" : undefined} onClick={() => pad.openNote(note)}>
+        <span className="pad-note-title">{heading}</span>
+        {note.title !== null && note.body.trim() !== "" && <span className="pad-note-words">{note.body}</span>}
+        <span className="pad-note-meta">
+          {note.item && <span className="pad-pill pad-pill-task">Task: {note.item.title}</span>}
+          <span className="pad-when">{editedLabel(note.updated_at, pad.zone, pad.today)}</span>
+        </span>
+      </button>
+    </li>
+  );
+}
+
+function Editor({ onClose }: { onClose?: () => void }) {
+  const pad = usePad();
+  const draft = pad.draft!;
+  const note = draft.id ? pad.notes.find((n) => n.id === draft.id) : undefined;
+  const box = useRef<HTMLTextAreaElement>(null);
+  // A note that has just been opened or started is ready to type in.
+  useEffect(() => {
+    box.current?.focus();
+  }, [draft.key]);
+
+  const length = draft.body.length;
+  const said =
+    pad.status.state === "saving"
+      ? "Saving…"
+      : note
+        ? `${pad.status.state === "saved" ? "Saved · edited" : "Edited"} ${editedLabel(note.updated_at, pad.zone, pad.today)}`
+        : "Nothing to save yet";
+  return (
+    <div className="pad-editor">
+      <div className="pad-head">
+        <button type="button" className="pad-icon" aria-label="All notes" onClick={pad.closeNote}>
+          <Icon name="back" />
+        </button>
+        <p role="status" className="pad-status">
+          {pad.status.state === "problem" ? "Not saved" : said}
+        </p>
+        <CloseButtons onClose={onClose} />
+      </div>
+      <textarea
+        ref={box}
+        className="pad-words"
+        aria-label="Note"
+        placeholder="Write anything. It saves as you type."
+        value={draft.body}
+        onChange={(e) => pad.edit({ body: e.target.value })}
+      />
+      {length > NOTE_MAX * 0.9 && (
+        <p className="pad-count" data-over={length > NOTE_MAX || undefined}>
+          {length.toLocaleString("en-US")} of 10,000 characters
+        </p>
+      )}
+      {pad.status.state === "problem" && (
+        <p role="alert" className="pad-problem">
+          {pad.status.message}
+        </p>
+      )}
+      {note && <NoteActions key={note.id} note={note} />}
+    </div>
+  );
+}
+
+// What can be done with a saved note: make it a task (it stays, marked), or delete it.
+function NoteActions({ note }: { note: Note }) {
+  const pad = usePad();
+  const [where, setWhere] = useState("");
+  const [busy, setBusy] = useState(false);
+  const run = async (work: () => Promise<void>) => {
+    setBusy(true);
+    await work();
+    setBusy(false);
+  };
+  return (
+    <div className="pad-actions">
+      {note.item ? (
+        <p className="pad-made">
+          Made into a task:{" "}
+          <AppLink href={`/items/${note.item.id}`} onClick={() => pad.setSheet(false)}>
+            {note.item.title}
+          </AppLink>
+          {note.item.done ? " (done)" : ""}
+        </p>
+      ) : (
+        <div className="pad-make">
+          <label>
+            <span>Where the task goes</span>
+            <select value={where} onChange={(e) => setWhere(e.target.value)}>
+              <option value="">Inbox</option>
+              {pad.projects.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button type="button" className="btn btn-small" disabled={busy} onClick={() => run(() => pad.makeTask(note.id, where))}>
+            Make a task
+          </button>
+        </div>
+      )}
+      <details className="pad-delete">
+        <summary>Delete</summary>
+        <div>
+          <span>Delete this note for good?{note.item ? " The task stays." : ""}</span>
+          <button type="button" className="btn btn-small btn-danger" disabled={busy} onClick={() => run(() => pad.removeNote(note.id))}>
+            Delete note
+          </button>
+        </div>
+      </details>
+    </div>
+  );
+}

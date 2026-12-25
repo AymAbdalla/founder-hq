@@ -38,6 +38,9 @@ const PATHS = {
     </>
   ),
   plus: <path d="M8 3v10M3 8h10" />,
+  back: <path d="M10 3.5 5.5 8l4.5 4.5" />,
+  fold: <path d="m6 3.5 4.5 4.5L6 12.5" />,
+  close: <path d="m4 4 8 8M12 4l-8 8" />,
   tick: <path d="m3.5 8.3 2.9 2.9 6-6.4" />,
   bell: (
     <>
