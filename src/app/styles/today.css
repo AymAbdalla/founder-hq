@@ -1,28 +1,52 @@
-/* today: the cards on Today and the page a card opens (plan slice 33). Sharp tool: fine 1px
-   borders, small radii, no shadows, one accent. Tokens only, so light and dark both work. No
-   inline styles: the project colour comes from data-pc (globals.css sets --pc). */
+/* today: the cards on Today and the page a card opens (plan slices 33 and 56). Look D: white
+   tiles with round corners and a soft shadow, one accent. Tokens only, so light and dark both
+   work. No inline styles: the project colour comes from data-pc (globals.css sets --pc). */
 
-.tc-masters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 18px 0 12px; }
-.tc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; margin: 0 0 22px; }
+/* At computer width the work is on the left and Daily, Achievements and the Stats link are in a
+   side column. Narrower than that, everything is one column in the page's own order. */
+.page:has(> .today) { max-width: 1240px; }
+.today { display: grid; grid-template-columns: minmax(0, 1fr) 300px; column-gap: 20px; align-items: start; }
+.today-main { grid-column: 1; grid-row: 1; min-width: 0; }
+.today-side { grid-column: 2; grid-row: 1; min-width: 0; }
+.today-side .today-cards { grid-template-columns: minmax(0, 1fr); gap: 16px; margin-bottom: 14px; }
+.today-side .today-more { padding: 0 4px; }
+@media (max-width: 1000px) {
+  .today { display: block; }
+  .today-side .today-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
+}
+@media (max-width: 760px) {
+  .today-side .today-cards { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+}
+
+.tc-masters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 0 0 16px; }
+.tc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; margin: 0 0 22px; }
 
 .tc-master, .tc-card {
   display: flex; flex-direction: column; min-width: 0; min-height: 44px;
-  border: 1px solid var(--line); border-radius: 8px; background: var(--ground);
+  border-radius: var(--r-tile); background: var(--ground); box-shadow: var(--tile-shadow);
   color: var(--text); text-decoration: none;
 }
-.tc-master:hover, .tc-card:hover { border-color: var(--line-strong); background: var(--ground-2); }
-.tc-master:focus-visible, .tc-card:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 8px; }
+.tc-master:hover, .tc-card:hover { background: var(--ground-2); }
+.tc-master:focus-visible, .tc-card:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--r-tile); }
 
-.tc-master { padding: 14px 16px; gap: 2px; }
+.tc-master { padding: 18px 20px; gap: 2px; }
 .tc-master .tc-name { font-size: 13px; font-weight: 600; color: var(--text-2); }
 .tc-big { font-size: 34px; line-height: 40px; font-weight: 650; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .tc-sub { font-size: 13px; color: var(--text-2); }
 .tc-more { font-size: 13px; color: var(--text-3); min-height: 20px; }
 .tc-master[data-empty] .tc-big, .tc-master[data-empty] .tc-sub { color: var(--text-3); }
+/* The one filled tile: High priority (always the first of the two), while it has something in it. */
+.tc-masters > .tc-master:first-child:not([data-empty]) { background: var(--green); color: var(--green-ink); }
+.tc-masters > .tc-master:first-child:not([data-empty]):hover { background: var(--green); filter: brightness(1.08); }
+.tc-masters > .tc-master:first-child:not([data-empty]) .tc-sub { color: var(--green-ink); }
+.tc-masters > .tc-master:first-child:not([data-empty]) .tc-name,
+.tc-masters > .tc-master:first-child:not([data-empty]) .tc-more { color: var(--green-ink-2); }
+.tc-masters > .tc-master:first-child:not([data-empty]):focus-visible { outline-offset: 3px; }
 
-.tc-card { position: relative; padding: 12px 14px 12px 18px; gap: 4px; overflow: hidden; }
-.tc-card::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--pc, var(--line-strong)); }
+.tc-card { padding: 16px 18px; gap: 4px; }
 .tc-card .tc-name { font-weight: 600; overflow-wrap: anywhere; }
+/* The project's colour: a square beside its name (spec P60), the same mark the side menu uses. */
+.tc-card .tc-name::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 8px; border-radius: 3px; background: var(--pc, var(--line-strong)); }
 .tc-counts { display: flex; flex-wrap: wrap; gap: 2px 6px; font-size: 13px; color: var(--text-2); }
 .tc-counts > span + span::before { content: "·"; margin-right: 6px; color: var(--text-3); }
 .tc-counts .tc-late { color: var(--red); font-weight: 600; }
@@ -42,9 +66,9 @@
 .tc-done { margin-top: 6px; }
 
 @media (max-width: 760px) {
-  .tc-masters { gap: 8px; }
-  .tc-grid { grid-template-columns: minmax(0, 1fr); gap: 8px; }
-  .tc-master { padding: 12px; }
+  .tc-masters { gap: 10px; margin-bottom: 10px; }
+  .tc-grid { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .tc-master { padding: 14px; }
   .tc-big { font-size: 28px; line-height: 34px; }
   .tc-card { min-height: 64px; }
 }
@@ -53,16 +77,16 @@
 }
 
 /* The status word on a Projects-list card, beside the name. */
-.tc-status { margin-left: 8px; font-size: 12px; font-weight: 400; color: var(--text-2); border: 1px solid var(--line-strong); border-radius: 3px; padding: 0 5px; white-space: nowrap; }
+.tc-status { margin-left: 8px; font-size: 12px; font-weight: 400; color: var(--text-2); border: 1px solid var(--line-strong); border-radius: var(--r-pill); padding: 0 7px; white-space: nowrap; }
 
 /* Projects list: the "Show details" link, and the block it adds under each card (latest done and
    the last 7 days). The block is outside the card's link. */
 .tc-toggle { display: flex; justify-content: flex-end; margin: 0 0 10px; }
-.tc-wrap { display: flex; flex-direction: column; min-width: 0; }
-.tc-wrap .tc-card { flex: 1; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.tc-wrap { display: flex; flex-direction: column; min-width: 0; border-radius: var(--r-tile); box-shadow: var(--tile-shadow); }
+.tc-wrap .tc-card { flex: 1; border-bottom-left-radius: 0; border-bottom-right-radius: 0; box-shadow: none; }
 .tc-extra {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; min-width: 0;
-  padding: 8px 14px 8px 18px; border: 1px solid var(--line); border-top: 0; border-radius: 0 0 8px 8px;
+  padding: 10px 18px; border-top: 1px solid var(--line); border-radius: 0 0 var(--r-tile) var(--r-tile);
   font-size: 13px; color: var(--text-2); background: var(--ground);
 }
 /* The latest-done line asks for 22em. Where the card is narrower than that plus the date and the
