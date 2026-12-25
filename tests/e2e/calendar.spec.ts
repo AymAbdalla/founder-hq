@@ -805,3 +805,18 @@ test("a calendar left open shows a change made elsewhere when its tab is returne
   await expect(day(page, "2031-03-13").locator(".cal-block").filter({ hasText: "Order the fabric" })).toContainText("Doing");
   await expect(day(page, "2031-03-11").locator(".cal-block")).toHaveCount(0);
 });
+
+// Fix after the recheck: Back must not show the calendar as it was.
+test("going back to the calendar with the Back button shows a change made elsewhere", async ({ page }) => {
+  const email = await signInNewAccount(page, "cal-back");
+  seed(email, [{ title: "Order the fabric", date: "2031-03-11" }]);
+  await page.goto(WEEK);
+  await settle(page);
+  await blockIn(page, "Order the fabric").getByRole("link", { name: "Order the fabric" }).click();
+  await page.getByRole("complementary", { name: "Task details: Order the fabric" }).getByRole("link", { name: "Open task" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Order the fabric" })).toBeVisible();
+  localSql(`update public.items set state = 'doing', due_date = '2031-03-13' where account_id = ${owner(email)}`);
+  await page.goBack();
+  await expect(day(page, "2031-03-13").locator(".cal-block").filter({ hasText: "Order the fabric" })).toContainText("Doing");
+  await expect(day(page, "2031-03-11").locator(".cal-block")).toHaveCount(0);
+});

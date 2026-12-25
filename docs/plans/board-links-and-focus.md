@@ -382,6 +382,11 @@ migration before step 3 (see What is risky).
     back by the browser's Back button. The board and the calendar then ask the server for
     their data again. They wait if a move of their own is still saving, because that save
     redraws the page when it lands. Nothing refreshes on a timer.
+  - Dec 24, after the recheck (Aym: "Fix Back first"): the board and the calendar also ask
+    the server again every time they are shown through a link or the Back button, because the
+    app remembers a page for 30 seconds and Back always uses the remembered copy. Only the
+    first showing after a full load of that address is skipped, since the server has just
+    drawn it. Cost: one extra request each time either page is opened from inside the app.
   - On the Stats page a row's name keeps at least 45% of the row and a long right-hand text
     wraps in the rest; this applies to all four lists, not only Going quiet.
 

@@ -549,3 +549,26 @@ test("a board left open shows a change made elsewhere when its tab is returned t
   await expect(card(column(page, "Doing"), "Write the launch post")).toBeVisible();
   await expect(column(page, "Ready").getByRole("listitem")).toHaveCount(0);
 });
+
+// Fix after the recheck: Back, and a remembered page, must not show the board as it was.
+test("going back to the board, by the Back button or by its menu link, shows a change made elsewhere", async ({ page }) => {
+  const email = await signInNewAccount(page, "board-back");
+  seedItems(email, [{ title: "Write the launch post" }, { title: "Book the venue" }]);
+  await openBoard(page);
+  await openTask(page, "Write the launch post");
+  // Changed somewhere else while the task's page is open.
+  localSql(`update public.items set state = 'doing' where account_id = ${owner(email)} and title = 'Write the launch post'`);
+  await page.goBack();
+  await expect(page.getByRole("heading", { level: 1, name: "Board" })).toBeVisible();
+  await expect(card(column(page, "Doing"), "Write the launch post")).toBeVisible();
+  await expect(card(column(page, "Ready"), "Write the launch post")).toHaveCount(0);
+
+  // The same through a link, inside the 30 seconds a page is remembered for.
+  await page.getByRole("navigation", { name: "Main" }).first().getByRole("link", { name: "Inbox", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Inbox" })).toBeVisible();
+  localSql(`update public.items set state = 'done', done_at = now() where account_id = ${owner(email)} and title = 'Book the venue'`);
+  await page.getByRole("navigation", { name: "Main" }).first().getByRole("link", { name: "Board", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Board" })).toBeVisible();
+  await expect(card(column(page, "Done"), "Book the venue")).toBeVisible();
+  await expect(card(column(page, "Ready"), "Book the venue")).toHaveCount(0);
+});
