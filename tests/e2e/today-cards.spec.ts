@@ -160,6 +160,8 @@ test.describe("Today cards", () => {
     const rest = card(page, "Medium and low");
     await expect(high).toHaveAttribute("aria-label", "High priority: 2 need you now, 1 more upcoming or undated");
     await expect(high.locator(".tc-big")).toHaveText("2");
+    // Look D: the High priority tile is filled with the accent while something needs you now.
+    await expect(high).toHaveCSS("background-color", "rgb(35, 72, 197)");
     await expect(high).toContainText("1 more upcoming or undated");
     await expect(rest).toHaveAttribute("aria-label", "Medium and low: 2 need you now, 2 more upcoming or undated");
     await expect(rest.locator(".tc-big")).toHaveText("2");
@@ -378,6 +380,8 @@ test("with nothing overdue, due today or undated, Today says so in one calm line
     await expect(s.page.getByRole("region", { name: "Projects" })).toHaveCount(0);
     // The master cards are still there, and the high one counts the upcoming item.
     await expect(card(s.page, "High priority")).toHaveAttribute("aria-label", "High priority: nothing needs you now, 1 more upcoming or undated");
+    // With nothing needing you now it is a plain white tile, even when something is upcoming.
+    await expect(card(s.page, "High priority")).toHaveCSS("background-color", "rgb(255, 255, 255)");
     await expect(card(s.page, "Medium and low")).toHaveAttribute("aria-label", "Medium and low: nothing at this priority");
     await expect(card(s.page, "Medium and low")).toContainText("Nothing at this priority.");
   } finally {

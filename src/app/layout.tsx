@@ -20,10 +20,17 @@ export const metadata: Metadata = {
   description: "One place for every project you are building and what each one needs next.",
   // Installed on an iPhone's Home Screen, HQ opens in its own window (spec 3.5).
   appleWebApp: { capable: true, title: "HQ", statusBarStyle: "default" },
-  icons: { apple: "/icons/apple-touch-icon.png" },
+  // The browser tab gets the two small pictures; the iPhone Home Screen gets the large one.
+  icons: {
+    icon: [
+      { url: "/icons/icon-16.png", sizes: "16x16", type: "image/png" },
+      { url: "/icons/icon-32.png", sizes: "32x32", type: "image/png" },
+    ],
+    apple: "/icons/apple-touch-icon.png",
+  },
 };
 
-export const viewport: Viewport = { themeColor: "#0f1f17" };
+export const viewport: Viewport = { themeColor: "#101a33" };
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   // The theme switch stores "light" or "dark" in a cookie. With no cookie, CSS follows the device.

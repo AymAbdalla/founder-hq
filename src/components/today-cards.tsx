@@ -148,7 +148,7 @@ export function MasterCardLink({ target, label, counts }: { target: CardTarget; 
   const more = counts.more > 0 ? `${counts.more} more upcoming or undated` : "";
   const name = `${label}: ${nothing ? "nothing at this priority" : counts.now === 0 ? "nothing needs you now" : `${counts.now} ${now}`}${more ? `, ${more}` : ""}`;
   return (
-    <AppLink href={cardHref(target)} className="tc-master" data-empty={nothing ? "" : undefined} aria-label={name}>
+    <AppLink href={cardHref(target)} className="tc-master" data-empty={nothing ? "" : undefined} data-now={counts.now > 0 ? "" : undefined} aria-label={name}>
       <span className="tc-name">{label}</span>
       <span className="tc-big" aria-hidden="true">{counts.now}</span>
       <span className="tc-sub" aria-hidden="true">{now}</span>

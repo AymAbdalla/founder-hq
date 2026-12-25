@@ -55,14 +55,20 @@ export default async function Home() {
         <span className="when">{date}</span>
         <ViewSwitch current="list" />
       </div>
-      <div className="today-cards">
-        <DailyCard />
-        <AchievementsCard />
-      </div>
-      <p className="today-more">
-        <AppLink href="/stats">Stats</AppLink>
-        <span>Where the work went, what is stuck and what to do first.</span>
-      </p>
+      {/* Look D: on a computer the side comes second in the row but stays first in the page's
+          order, so a keyboard and a phone meet Daily, Achievements and Stats first, as before. */}
+      <div className="today">
+        <div className="today-side">
+          <div className="today-cards">
+            <DailyCard />
+            <AchievementsCard />
+          </div>
+          <p className="today-more">
+            <AppLink href="/stats">Stats</AppLink>
+            <span>Where the work went, what is stuck and what to do first.</span>
+          </p>
+        </div>
+        <div className="today-main">
       <AddItem projects={projects} />
       {!open.ok && (
         <p role="alert" className="alert">
@@ -83,6 +89,8 @@ export default async function Home() {
         </section>
       )}
       <DoneToday items={doneToday} today={today} />
+        </div>
+      </div>
       <DoneGrid doneAts={year.ok ? year.value.map((d) => d.done_at) : []} timeZone={zone} today={today} weeks={53} span="the last year" />
     </AppFrame>
   );

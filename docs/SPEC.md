@@ -469,7 +469,7 @@ All decisions were made by Aym in chat on Nov 1, 2026 and recorded in docs/PLAN.
 | Waiting on, in its simple form (no chains or timelines) | Aym's purpose wording, Nov 2; rules approved Nov 2 |
 | AI tools in general, including Claude Desktop | Approved Nov 2 |
 | GitHub sign-in joins an existing account when its verified email matches (P2 changed) | Chat Nov 2: "we can have github sign in normally", then "do it all" |
-| Look: rows instead of cards, green means done, done-work grid, 7-day strips, plan progress as blocks | Mobbin research and prototype v2, approved Nov 2 ("i like it, approve it") |
+| Look D "Fjord Soft": navy side menu, cobalt blue accent (a darker blue means more done), white rounded tiles on a lightly tinted page, done-work grid, 7-day strips, plan progress as blocks | Mockups compared in chat; Aym picked "D, as it is now" and said "Go, build all five" on Dec 24, 2026. Replaces the Nov 2 look (rows instead of cards, green means done) |
 | Priority is High, Medium, Low or none (not numbers or drag order) | Chat Dec 21: "High, Medium, Low (or none)" |
 | Priority always sets the order, with a switch back to date order; it also picks a project's next step | Chat Dec 21: "1, always" |
 | P51, P52 and checks 64 to 67 added to this spec | Chat Dec 21: "Yes, go" |

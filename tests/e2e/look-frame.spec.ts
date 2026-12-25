@@ -26,8 +26,8 @@ const SIGNED_IN_ONLY = VIEWS.slice(1);
 // while one of them is open. The scratch pad is reached from the Note button on every page.
 // Stats is reached from a link on Today.
 const TABS = VIEWS.filter((v) => !["/board", "/calendar", "/daily", "/achievements", "/notes", "/stats"].includes(v.path));
-const DARK_GROUND = "rgb(16, 19, 18)";
-const LIGHT_GROUND = "rgb(255, 255, 255)";
+const DARK_GROUND = "rgb(12, 15, 21)";
+const LIGHT_GROUND = "rgb(241, 244, 249)";
 
 async function watchPolicyViolations(page: Page) {
   await page.addInitScript(() => {
@@ -79,7 +79,9 @@ test("phone: bottom tabs show, the side rail is hidden, and nothing scrolls side
   const tabs = page.getByRole("navigation", { name: "Main" });
   await expect(tabs.getByRole("link")).toHaveText(TABS.map((v) => v.name));
   const box = await tabs.boundingBox();
-  expect(box!.y + box!.height, "tab bar sits at the bottom edge").toBeGreaterThan(844 - 4);
+  // Look D: the bar floats just above the bottom edge instead of touching it.
+  expect(box!.y + box!.height, "tab bar sits near the bottom edge").toBeGreaterThan(844 - 24);
+  expect(box!.y + box!.height, "tab bar floats clear of the bottom edge").toBeLessThan(844);
   // Only one menu is visible at a time, so the rail's menu is not in the page for a reader.
   await expect(page.getByRole("navigation", { name: "Main" })).toHaveCount(1);
 

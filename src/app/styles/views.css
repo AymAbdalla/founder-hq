@@ -1,20 +1,22 @@
 /* Shared by the new views (plan slice 26): the List / Board / Calendar switch, the item
    reference, and the Settings page. Each view's own styles are in its own file beside this one. */
-.view-switch { display: flex; gap: 2px; margin-left: auto; font-size: 13px; }
+.view-switch { display: flex; gap: 2px; margin-left: auto; font-size: 13px; background: var(--ground-2); border-radius: var(--r-pill); padding: 3px; align-self: center; }
 .view-switch a {
-  display: inline-flex; align-items: center; min-height: 30px; padding: 0 10px; border-radius: 6px;
-  color: var(--text-3); text-decoration: none;
+  display: inline-flex; align-items: center; justify-content: center; min-height: 28px; padding: 0 13px; border-radius: var(--r-pill);
+  color: var(--text-2); text-decoration: none;
 }
 .view-switch a:hover { color: var(--text); }
-.view-switch a[aria-current="page"] { background: var(--ground-3); color: var(--text); font-weight: 550; }
+.view-switch a[aria-current="page"] { background: var(--seg-on); color: var(--text); font-weight: 600; box-shadow: var(--seg-shadow); }
 .view-switch a:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .facts .ref { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--text-3); }
-.settings-list { list-style: none; margin: 0; padding: 0; max-width: 640px; }
+.settings-list { list-style: none; margin: 0; padding: 4px 18px; max-width: 640px; background: var(--ground); border-radius: var(--r-tile); box-shadow: var(--tile-shadow); }
+.settings-list li:last-child { border-bottom: 0; }
 .settings-list li { display: flex; flex-direction: column; gap: 2px; padding: 12px 2px; border-bottom: 1px solid var(--line); }
 .settings-list a { color: var(--text); font-weight: 550; text-decoration: none; }
 .settings-list a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .settings-list span { color: var(--text-2); font-size: 13px; }
 @media (max-width: 760px) {
   .page-head { flex-wrap: wrap; }
-  .view-switch a { min-height: 36px; }
+  .view-switch { flex-basis: 100%; margin-left: 0; }
+  .view-switch a { min-height: 36px; flex: 1; }
 }

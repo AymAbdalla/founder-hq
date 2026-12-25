@@ -1,6 +1,6 @@
 /* A project's flow chart (spec P73). The drawing scrolls inside its own box, so the page never
    scrolls sideways; the list under it carries the same content. */
-.flowbox { border: 1px solid var(--line); border-radius: 8px; background: var(--ground-2); overflow: auto; max-width: 100%; padding: 8px; margin: 12px 0 18px; }
+.flowbox { border-radius: var(--r-tile); background: var(--ground-2); overflow: auto; max-width: 100%; padding: 8px; margin: 12px 0 18px; }
 .flow { display: block; }
 .flow-edge { fill: none; stroke: var(--line-strong); stroke-width: 1.5; }
 .flow-edge.done { stroke: var(--green); }
