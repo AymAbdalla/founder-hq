@@ -36,7 +36,7 @@ The timer's tile is in the side menu and its panel opens beside the side menu, o
 
 | Slice | What | Acceptance |
 | --- | --- | --- |
-| 67 | The scratch pad as a box | At 1960, 2000 and 2560px the box is open, clear of the page and the screen edge, 440px wide, and in the same place after scrolling. Folding leaves the title bar in the same place; pressing it opens the box; the choice survives a reload. The strip has a circle per note, one to add a note and one for search and the list. At 1024, 1440 and 1959px the box starts folded 20px from the bottom right corner, opens over that corner without changing the page's width, and Escape folds it. At thirteen widths from 761 to 2560px the open timer panel and the open box do not cover each other. Phone behaviour and every earlier pad test still pass. |
+| 68 | The scratch pad as a box | At 1960, 2000 and 2560px the box is open, clear of the page and the screen edge, 440px wide, and in the same place after scrolling. Folding leaves the title bar in the same place; pressing it opens the box; the choice survives a reload. The strip has a circle per note, one to add a note and one for search and the list. At 1024, 1440 and 1959px the box starts folded 20px from the bottom right corner, opens over that corner without changing the page's width, and Escape folds it. At thirteen widths from 761 to 2560px the open timer panel and the open box do not cover each other. Phone behaviour and every earlier pad test still pass. |
 
 ## Proposed spec wording (needs Aym's yes; `docs/SPEC.md` is not changed)
 
