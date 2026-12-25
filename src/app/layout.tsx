@@ -8,6 +8,7 @@ import "./styles/flow.css";
 import "./styles/notes.css";
 import "./styles/stats.css";
 import "./styles/import.css";
+import "./styles/agents.css";
 import "./styles/github.css";
 import "./styles/demo.css";
 import "./styles/today.css";

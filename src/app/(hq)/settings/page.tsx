@@ -21,6 +21,10 @@ export default async function SettingsPage() {
           <span>The ways you sign in: add a password or another provider.</span>
         </li>
         <li>
+          <AppLink href="/settings/agents">Agents</AppLink>
+          <span>Let an AI tool such as Claude read and add to your tasks.</span>
+        </li>
+        <li>
           <AppLink href="/import">Import a plan</AppLink>
           <span>Turn the unticked checkboxes of a plan or spec file into items.</span>
         </li>

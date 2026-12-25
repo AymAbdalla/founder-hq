@@ -447,12 +447,46 @@ Each needs its own yes.
 
 ## Decisions during build
 
-Empty at approval.
+Approved Dec 24, 2026. Aym's words, sent to another session that had summed up this plan and
+asked "Should I give it a go with those picks, starting with the connection?": "Go with those
+picks". That session's summary named decisions 1, 3, 4 and 5 in full and called the rest
+smaller. Read here as: every recommendation in Open decisions 1 to 8 stands, Start is wanted
+(9), and the build of the first release (39a, 40a, 40b) may begin. The spec is not edited: the
+proposed wording for checks 101 and 103 is shown to Aym with the build report.
 
 ### Interpretations
 
+- Dec 24, 2026 (39a): only "Read only" and "Read and add" are offered when connecting and in the
+  level menu. "Work on tasks" and the tick switch exist in the database but are not shown until
+  slice 41 gives them something to do. Spec check 101 says three levels are offered; that part
+  waits for slice 41.
+- Dec 24, 2026 (39a): "fresh sign-in" for making or replacing a key, or raising a level, is the
+  database's own ten-minute rule. The page sends people to "Confirm it's you" earlier, on the
+  existing five-minute rule, so the two never disagree in the person's disfavour.
+- Dec 24, 2026 (39a): the first-run screens now list "Connect an agent" as an optional step
+  (spec P3), since the page exists. The old test that said it must not appear was replaced.
+
 ### Deviations
+
+- Dec 24, 2026 (39a): slice 39a ships one tool, `list_projects`, enough to prove the connection
+  end to end. The task tools arrive in 40a as planned.
+- Dec 24, 2026 (40b, decided during 39a): `add_note` moves from 40a to 40b, because a note added
+  to a task is a change that must be listed and undoable, and that list is built in 40b.
 
 ### Tradeoffs
 
+- Dec 24, 2026 (39a): the local Supabase database is shared by every worktree on this Mac, so
+  this branch's migrations were applied to it. They only add tables and functions. Other
+  sessions' local databases now carry them; the hosted database is untouched.
+- Dec 24, 2026 (39a): HQ's rule that refuses writes sent from another website also covers
+  `/mcp`. A tool's server sends no such header, so it passes; a browser page on another site is
+  refused before the key is read. If the Claude app turns out to send an Origin header, slice
+  39b will show it as a 403 and this needs a narrow exception.
+- Dec 24, 2026 (39a): the Supabase command-line tool could not parse `if x >= case ... end then`
+  in a function, so the rate-limit test is written as two plain comparisons. Same behaviour.
+
 ### Open questions
+
+- Dec 24, 2026 (39a): browser tests only pass on port 3100 (27 sign-in tests name that port), so
+  two worktrees cannot run them at the same time. Not changed here.
+

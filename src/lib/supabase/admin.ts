@@ -154,3 +154,42 @@ export async function customProviderEnabled(identifier: string): Promise<boolean
   customProviderCache.set(identifier, { at: Date.now(), on });
   return on;
 }
+
+// --- Agent connections (plan slices 39a to 40b, docs/plans/agent-connection-and-assign.md) ---
+// Finds the live connection a key's hash belongs to, before the account is known, like the
+// webhook lookup above. `from` is a hash of where the request came from, so repeated wrong
+// keys from one place can be slowed. The key itself never reaches the database.
+export type AgentLevel = "read" | "add" | "work";
+export type AgentConnection = { id: string; accountId: string; label: string; agent: string; level: AgentLevel; canTick: boolean };
+export type AgentConnectResult = { outcome: "ok"; connection: AgentConnection } | { outcome: "no" | "wait" | "failed" };
+
+export async function agentConnect(keyHash: string, from: string): Promise<AgentConnectResult> {
+  const { data, error } = await masterClient().rpc("agent_connect", { p_key_hash: keyHash, p_from: from });
+  if (error) return { outcome: "failed" };
+  const row = Array.isArray(data) ? data[0] : null;
+  if (row?.outcome === "wait") return { outcome: "wait" };
+  if (row?.outcome !== "ok" || typeof row.connection_id !== "string" || typeof row.account_id !== "string") return { outcome: "no" };
+  if (row.level !== "read" && row.level !== "add" && row.level !== "work") return { outcome: "no" };
+  return {
+    outcome: "ok",
+    connection: { id: row.connection_id, accountId: row.account_id, label: String(row.label ?? ""), agent: String(row.agent ?? "other"), level: row.level, canTick: row.can_tick === true },
+  };
+}
+
+// The database functions a tool's request may run. Nothing else can be named.
+export const AGENT_FUNCTIONS = ["agent_list_projects", "agent_find_tasks", "agent_get_task", "agent_add_task", "agent_add_note", "agent_note_client"] as const;
+export type AgentFunction = (typeof AGENT_FUNCTIONS)[number];
+// The reasons a function refuses in words of its own; anything else is a failure.
+export const AGENT_REFUSALS = ["not_connected", "level_too_low", "slow_down", "not_found", "bad_input", "archived_project"] as const;
+export type AgentRefusal = (typeof AGENT_REFUSALS)[number];
+export type AgentRunResult = { ok: true; data: unknown } | { ok: false; refused: AgentRefusal } | { ok: false; failed: true };
+
+// Runs one tool for one connection of one account. Each function checks the connection again
+// and reads the account and level from HQ's own record.
+export async function agentRun(accountId: string, connectionId: string, fn: AgentFunction, args: Record<string, unknown>): Promise<AgentRunResult> {
+  if (!AGENT_FUNCTIONS.includes(fn)) return { ok: false, failed: true };
+  const { data, error } = await adminForAccount(accountId).db.rpc(fn, { p_connection: connectionId, ...args });
+  if (!error) return { ok: true, data };
+  const refused = AGENT_REFUSALS.find((r) => error.code === "P0001" && error.message === r);
+  return refused ? { ok: false, refused } : { ok: false, failed: true };
+}
