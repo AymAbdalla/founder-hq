@@ -21,6 +21,14 @@ test("HQ can be installed: manifest, icons and the iPhone Home Screen tags", asy
   await page.goto("/sign-in");
   await expect(page.locator('link[rel="manifest"]')).toHaveAttribute("href", "/manifest.webmanifest");
   await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveAttribute("href", "/icons/apple-touch-icon.png");
+  // The browser tab has its own small pictures, drawn at 16 and 32 pixels.
+  for (const size of ["16x16", "32x32"]) {
+    const tab = page.locator(`link[rel="icon"][sizes="${size}"]`);
+    await expect(tab).toHaveAttribute("type", "image/png");
+    const response = await request.get((await tab.getAttribute("href"))!);
+    expect(response.status(), size).toBe(200);
+    expect(response.headers()["content-type"]).toBe("image/png");
+  }
   await expect(page.locator('meta[name="mobile-web-app-capable"], meta[name="apple-mobile-web-app-capable"]').first()).toHaveAttribute("content", "yes");
 });
 
