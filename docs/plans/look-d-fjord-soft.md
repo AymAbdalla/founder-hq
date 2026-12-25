@@ -183,6 +183,8 @@ deploying, any database change, or the Concise version. Each of those needs its 
 
 ### Interpretations
 
+- 2026-12-24: Slice 55. "Shared cards" is read as every shared box in `globals.css`: lists (`.rows`), the projects table, the add box, choice boxes, the steps box and the done-work grid are white tiles. The add box and text fields keep a visible edge, because an input needs a boundary you can see (3:1).
+- 2026-12-24: Slice 55. One style check names a value this slice changes: `look-frame.spec.ts` said the phone tab bar touches the bottom edge. It now says the bar ends within 24px of the bottom and clear of it.
 - 2026-12-24: Slice 54. The spec's look line is the only spec wording changed, to look D, under Aym's go for this build.
 - 2026-12-24: Slice 54. The colour the browser and the installed app paint around the page (theme colour in `layout.tsx` and `manifest.ts`) was the old dark green; it is now the rail navy `#101a33`, since it is part of the colours. The app icon pictures in `public/icons/` are not changed (they are drawings, not tokens).
 - 2026-12-24: Slice 54. The done-work grid on Today gets a white box in this slice, because its sticky day labels are painted in the tile colour and would show as white patches on the tinted page.
@@ -194,6 +196,7 @@ deploying, any database change, or the Concise version. Each of those needs its 
 
 ### Tradeoffs
 
+- 2026-12-24: Slice 55. The sign-in pages pick up the shared pill buttons and the tinted page without `sign-in.css` being edited; the Claude button keeps its own 8px corners (its test still passes).
 - 2026-12-24: Slice 54. The accent tokens keep the name `--green` although they are now blue, as the plan said, so other branches' styles keep working. A comment at the top of `globals.css` says so.
 
 ### Open questions

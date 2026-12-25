@@ -53,7 +53,7 @@
 
 @media (max-width: 760px) {
   /* Above the bottom tabs. */
-  .quick-note { right: 12px; bottom: calc(68px + env(safe-area-inset-bottom)); }
+  .quick-note { right: 14px; bottom: calc(84px + env(safe-area-inset-bottom)); }
   .note-fab { height: 40px; }
   .note-box textarea { font-size: 16px; }
   .note-make select, .note-delete summary { min-height: 40px; height: 40px; }
