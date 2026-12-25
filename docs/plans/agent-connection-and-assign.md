@@ -1,6 +1,7 @@
 # Agent connection and assign plan (what is left of batch 1)
 
-Status: **proposed, awaiting approval.** Nothing here is built. Source of agreement: Aym's
+Status: **proposed, awaiting approval.** Nothing here is built. Sections 6 and 7 and slices 50
+to 53 were added the same day, after a follow-up from Aym. Source of agreement: Aym's
 request in chat on Dec 24, 2026, the spec ([SPEC.md](../SPEC.md) P40 to P44, P71, P72, checks
 51 to 56, 63, 101 to 110), and the earlier batch 1 plan
 ([agent-connection-and-sign-in.md](agent-connection-and-sign-in.md)), which ends by saying "a
@@ -175,8 +176,75 @@ For the progress bar, tokens and cost per task (item #172, spec P76, slice 49 in
 - the tool list is one table in code, so a later `report_usage` tool is one entry;
 - nothing here stores tokens or cost, and no column is added for them yet.
 
-Also later: OAuth one-press connect, an email when a connection is made (P5), tools for repo
-facts and plans (P40), and starting Claude from HQ through Claude's API trigger.
+Also later: OAuth one-press connect, an email when a connection is made (P5), and tools for
+repo facts and plans (P40).
+
+## 6. Start: setting a task going from HQ (added Dec 24, slice 50)
+
+Aym asked, in another session the same day, whether a task can be started from the app. It can,
+through one route, and with limits that should be known before it is built.
+
+**The route.** Claude has "routines": a saved prompt, one GitHub repository and a set of
+connectors, run in Claude's cloud. A routine can be given an **API trigger**: an address and a
+token, and anyone who sends that token to the address starts a new cloud session. Read in
+Anthropic's documentation on Dec 24: it is marked experimental and a research preview, it is
+"not part of the Claude Platform API surface", it needs a paid Claude plan with Claude Code on
+the web, the repository is fixed in the routine, at most 30 starts an hour per routine and 100
+per account, the answer gives a link to the session, and there is no documented way to ask
+later how the session went.
+
+**Set up once, per project, by the person:**
+
+1. In Claude: make a routine for the project's repository, keep the Founder HQ connector on it,
+   paste the saved prompt HQ shows, add an API trigger and generate its token.
+2. In HQ, on the project's edit page under "Start in Claude": paste the routine's id and the
+   token. HQ asks for proof first ("Confirm it's you").
+
+**Pressing Start on a task:** HQ assigns the task to Claude if it is not already, sends the
+routine only the task's reference (`HQ-12`), and shows on the task "Started in Claude, 2:14 pm"
+with an **Open session** link. The session reads the task through the connector, takes it,
+works in the repository and hands it back. HQ shows progress only from what Claude tells it
+(took, notes, handed back), because nothing else can be known.
+
+**Where the token is kept.** It can start sessions that spend the person's Claude usage and
+push branches to their repository, so it is treated like a password that HQ must be able to
+use. It is stored encrypted (AES-256-GCM) in the `private` schema; the encryption key is a new
+server setting, `HQ_TRIGGER_KEY`, kept only in the hosting environment. A copy of the database
+alone cannot use it. It is write-only: HQ never shows it again, only "saved on Dec 24", with
+Replace and Remove. Only the Start function reads it, and it is never logged. Anthropic's token
+covers one routine and gives no read access; removing it in HQ deletes it, and generating a new
+one in Claude kills the old one.
+
+**Double press.** Anthropic has no protection against duplicates: every accepted request is a
+new session. So HQ has three guards. (1) One decision at a time per task: HQ writes a "start"
+row before it calls, and refuses a second Start on the same task while one is under 10 minutes
+old or the task is held. (2) HQ never retries by itself. If the call times out, the task says
+"This may have started. Check Claude before pressing again." (3) If a duplicate session still
+appears, only one can take the task; the other is refused the hold and stops. At most 10 starts
+an hour per account.
+
+**What this changes.** P71 says "HQ never runs an agent itself and never stores an AI
+provider's key." HQ would still not run an agent, but it would store a Claude token and start
+one. That line needs new wording and a yes (Open decisions 4).
+
+## 7. GitHub: what exists and what is missing (added Dec 24, slices 51 to 53)
+
+**Exists and live:** sign-in with GitHub; ticking a task when a pull request merges (P58), through
+a webhook the person sets up by hand per repository, with its own secret, a replay guard and a
+delivery log (`/settings/github`).
+
+**Not built** (main plan slice 11, item #175): one "Connect GitHub" button, choosing
+repositories once, matching each to a project, and repo facts (P27 to P33). There is no GitHub
+App, and a project has no repository field.
+
+**The plan.** A read-only GitHub App. "Connect GitHub" sends the person to GitHub's own page to
+pick repositories; back in HQ they match each to a project or make a project from it (P30). One
+app webhook then ticks tasks on merged pull requests for every chosen repository, with no
+hand setup. The hand-made webhooks keep working and can be deleted by the person. Disconnecting
+in HQ, or deselecting a repository, deletes what HQ stored about it (P33).
+
+Start (slice 50) and GitHub do not need each other. Start's routine names its repository inside
+Claude; the GitHub match just fills in the project's repository for the prompt.
 
 ## Slices
 
@@ -193,9 +261,16 @@ classes (`settings-list`, `rows`, `btn`), so the redesign can restyle them witho
 | 41a | **Assign.** The control, the word badge, Today's three groups, `my_queue`. | One migration: `items.owner_agent`, `items.handed_back_at` | Check 107: assign to Claude, the badge shows in lists and the board, Today's cards no longer count it, `my_queue` returns it and nothing else | 39a, 40b |
 | 41b | **Take, edit, hand back.** `take_task`, `update_task`, `hand_back`, the hold, the tick switch. | One migration: `public.agent_holds` (kept as history), the functions | Checks 104, 108, 109: a second session is refused; after 4 quiet hours it can take it; hand back with a question puts the task under "Ready for you"; ticking done is refused with the switch off | 41a |
 | 41c | **Start in Claude and the hourly prompt.** Prompt with Copy on the task; the scheduled-task prompt on the Agents page; optional repository (`owner/name`) on a project. | One migration: `projects.repository` | Check 110 as reworded in Open decisions 4; a test fails if any AI provider key name appears in HQ's code or settings | 41b |
+| 50 | **Start.** Per-project routine id and token; the Start button, the session link on the task, the three double-press guards. | One migration: `private.project_triggers` (encrypted token), `public.agent_starts` (own rows read-only) | Against a stand-in for Anthropic's address: Start shows the link; a second press inside 10 minutes makes no second call; a timeout shows the "may have started" line and no retry; the token appears in no log, page or table readable by the account. Then once by hand with a real routine | 41b; decision 4; `HQ_TRIGGER_KEY` set; Aym's routine |
+| 51 | **GitHub: connect and choose.** The GitHub App, the Connect button, the list of chosen repositories, disconnect. The return from GitHub is checked against GitHub itself, so nobody can claim another person's installation. | One migration: `public.github_installations`, `public.github_repos` (own rows read-only) | Check 38: choose only the first test repository, the second appears nowhere; a forged return naming someone else's installation is refused; disconnect removes the rows | A GitHub App registered (Aym's yes) |
+| 52 | **GitHub: match and tick.** Match a repository to a project or make a project from it; the app webhook ticks tasks on merged pull requests for chosen repositories. | One migration: `projects.github_repo_id`; the delivery log gains the installation | A merged pull request naming `HQ-12` in a chosen repository ticks it with no hand-made webhook; a forged or replayed delivery is refused; an unchosen repository does nothing | 51 |
+| 53 | **GitHub: repo facts.** Last commit, open pull requests and the last-checked time on the project, with the stale warning (P27, P31); access ending from GitHub's side (P32). | One migration: `public.github_repo_facts` | Check 39 to 40, 43: push to the test repository and the project shows it within 5 minutes; removing the repository on GitHub's page is explained in HQ and its facts go | 52; the app gains read access to contents |
 | 41d | **Go live.** Apply the migrations to the hosted database, deploy, connect the real account. | The migrations above, hosted | The 39b check passes on the live address | Aym's yes for each step |
 
-Slices 39a to 40b can go live as a first release before 41 is built (Open decisions 5).
+Slices 39a to 40b can go live as a first release before 41 is built (Open decisions 5). The
+build order is the table's order: connection, tools, activity, assign, Start, then GitHub.
+Slices 51 to 53 touch none of the agent files, so they could also be built first or by another
+session in its own worktree. Plan documents and checkbox counts (main plan slice 12) stay out.
 
 ## Dependencies
 
@@ -206,9 +281,15 @@ Slices 39a to 40b can go live as a first release before 41 is built (Open decisi
 | Claude app custom connector with an API key | 39b, 41d | Documented; not yet tried | Anthropic | Claude Code only, on computers where the command was run; cloud sessions and scheduled tasks wait for OAuth |
 | A public HTTPS address for the connector test | 39b | The hosted dev copy exists | Vercel | 39b's app half waits for 41d |
 | Aym pastes the key into Claude | 39b, 41d | — | Aym | An agent must not enter keys for him |
+| Claude routines and their API trigger | 50 | Yes, experimental | Anthropic | Start stays hidden; the copy prompt from 41c is the way |
+| A routine with a token in Aym's Claude account | 50 by hand | No | Aym | Slice 50 is proved only against the stand-in, and says so |
+| `HQ_TRIGGER_KEY`, a new server setting | 50 | No | Aym sets it in hosting; tests make their own | Saving a token is refused |
+| A GitHub App (free), one for local tests and one for the hosted copy; its id, private key and webhook secret as server settings | 51 to 53 | No | Aym's yes to register | Tests use the repo's existing fake GitHub; real GitHub is not checked |
+| Two test repositories | 51 to 53 | No | Aym's yes | As above |
 | Hosted migrations and deploy | 41d | — | Aym's yes each | Local only |
 
-**Costs.** No new paid service, package or key. HQ's hosting stays on the free plans; Claude's
+**Costs.** No new paid service or package. Two new kinds of secret: the trigger encryption key
+and the GitHub App's keys. Each Start spends the person's Claude plan usage. HQ's hosting stays on the free plans; Claude's
 calls add requests to them. Claude working a queue uses the Claude plan's own usage, most of all
 the hourly scheduled task, which runs whether or not anything is assigned.
 
@@ -250,6 +331,12 @@ text that gets into Claude's context. **What stops misuse**, each a test in 39a 
   not practical; this only keeps the logs and the database quiet);
 - making a key, replacing one or raising a level without fresh proof: sent to "Confirm it's you";
 - a demo account: no Agents page actions;
+- Start (50): the token is encrypted at rest, write-only, read by one function, never logged;
+  the fire carries only the task's reference, so no task text rides along; the session link is
+  shown only if it begins with Claude's own address; saving or replacing a token needs proof;
+- GitHub (51, 52): the app's webhook is checked by signature on the raw bytes and by delivery
+  id, as the hand-made one is; an installation is tied to an account only after GitHub confirms
+  that the signed-in person owns it; text from GitHub is always plain text;
 - logs hold the event, status, tool name and connection id, never the key or task text (40a);
 - task text returned to Claude is wrapped and labelled as data (40a).
 
@@ -272,11 +359,16 @@ text that gets into Claude's context. **What stops misuse**, each a test in 39a 
 3. **Deleting.** Recommended: off entirely, as the spec says. Alternative: Claude can "ask to
    delete" and the task shows a Delete or Keep choice to me; more to build, little gained over
    a hand-back note.
-4. **Starting Claude.** Recommended: Assign only queues, plus the copy prompt and the hourly
-   prompt. Check 110 would read "…shows a prompt that names the task's reference and asks for
-   it in the pull request title, with the project's repository when it has one, and a link that
-   opens Claude" (proposed, not agreed). Not recommended now: HQ firing Claude's API trigger,
-   which would mean HQ storing a credential that spends Claude usage, against P71.
+4. **Starting Claude.** Assign by itself only queues. Check 110 would read "…shows a prompt
+   that names the task's reference and asks for it in the pull request title, with the
+   project's repository when it has one, and a link that opens Claude" (proposed, not agreed).
+   The Start button (slice 50) was asked for after this plan was first written. Recommended:
+   build it, after assign, hidden until a project has a routine saved, and labelled
+   "experimental" in HQ. Reasons to hesitate, so the yes is informed: Anthropic can change or
+   remove the route; it works only for GitHub repositories in Claude's cloud; and P71 must
+   change to something like "HQ never runs an agent itself. It stores no AI provider's key,
+   except a routine's start token the user chooses to save, kept encrypted and write-only."
+   (proposed, not agreed).
 5. **One release or two.** Recommended: two. Connection, tools and activity go live first and
    get used for a few days; assign follows.
 6. **What Claude may read.** Recommended: tasks and projects only. The scratch pad, Daily and
@@ -284,7 +376,20 @@ text that gets into Claude's context. **What stops misuse**, each a test in 39a 
 7. **Email when a connection is made (P5).** Recommended: later, with the rest of P5. A key
    already needs fresh proof to make.
 
+8. **GitHub App access.** Recommended: start with read access to metadata and pull requests
+   only (slices 51, 52) and ask for read access to contents only when repo facts are built
+   (53). People approve the smaller ask first.
+9. **What "lets do that" covered.** The request for Start and GitHub reached this plan through
+   another session. Only "lets also build the github integration as well if we havent" was
+   plainly visible; the message it followed was not. Both are planned here and neither is
+   built. Confirm that Start is wanted.
+
 **Risks**
+
+- The start route is experimental -> slice 50 stands alone, nothing else depends on it, and
+  the copy prompt stays.
+- The GitHub App details (the install return check, the permission names) are from memory of
+  GitHub's documentation -> read again at the start of slice 51, before any code.
 
 - The Claude app's API-key connector is documented but untried here -> 39b tries it before
   anything depends on it; if it fails, stop and bring decision 1 back.
@@ -314,22 +419,30 @@ flowchart TD
   D --> E[41a Assign control and queue]
   E --> F[41b Take, edit, hand back]
   F --> G[41c Start prompt and hourly prompt]
+  F --> S[50 Start button]
+  S --> H[41d Go live]
+  J[51 GitHub connect and choose] --> K[52 GitHub match and tick]
+  K --> L[53 GitHub repo facts]
+  K --> H
+  X4{{Aym registers a GitHub App}} -.-> J
+  X5{{Aym makes a routine and sets HQ_TRIGGER_KEY}} -.-> S
   G --> H[41d Go live]
   X1{{Aym pastes the key into Claude}} -.-> B
   X2{{Aym says yes to hosted migrations and deploy}} -.-> R1
   X2 -.-> H
-  X3{{Aym answers decisions 1 to 7}} -.-> A
+  X3{{Aym answers decisions 1 to 9}} -.-> A
 ```
 
 ## Approval
 
-Approving this plan authorizes: building slices 39a to 41c on the local branch
+Approving this plan authorizes: building slices 39a to 41c and 50 to 53 on the local branch
 `agent-connection-and-assign` in its own worktree, with local commits of each finished slice
 and its records, against the local database only.
 
 It does not authorize: any spec edit (decisions 1 and 4 propose wording), pushing, opening a
 pull request, merging, deploying, any change to the hosted database or its settings, sending
-email, entering a key into Claude, creating a scheduled task in Claude, or adding a package.
+email, entering a key into Claude, creating a scheduled task or a routine in Claude, registering
+a GitHub App, creating repositories, setting hosting secrets, or adding a package.
 Each needs its own yes.
 
 ## Decisions during build
