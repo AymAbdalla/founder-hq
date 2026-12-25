@@ -35,13 +35,13 @@
 .tc-sub { font-size: 13px; color: var(--text-2); }
 .tc-more { font-size: 13px; color: var(--text-3); min-height: 20px; }
 .tc-master[data-empty] .tc-big, .tc-master[data-empty] .tc-sub { color: var(--text-3); }
-/* The one filled tile: High priority (always the first of the two), while it has something in it. */
-.tc-masters > .tc-master:first-child:not([data-empty]) { background: var(--green); color: var(--green-ink); }
-.tc-masters > .tc-master:first-child:not([data-empty]):hover { background: var(--green); filter: brightness(1.08); }
-.tc-masters > .tc-master:first-child:not([data-empty]) .tc-sub { color: var(--green-ink); }
-.tc-masters > .tc-master:first-child:not([data-empty]) .tc-name,
-.tc-masters > .tc-master:first-child:not([data-empty]) .tc-more { color: var(--green-ink-2); }
-.tc-masters > .tc-master:first-child:not([data-empty]):focus-visible { outline-offset: 3px; }
+/* The one filled tile: High priority (always the first of the two), while something needs you now. */
+.tc-masters > .tc-master:first-child[data-now] { background: var(--green); color: var(--green-ink); }
+.tc-masters > .tc-master:first-child[data-now]:hover { background: var(--green); filter: brightness(1.08); }
+.tc-masters > .tc-master:first-child[data-now] .tc-sub { color: var(--green-ink); }
+.tc-masters > .tc-master:first-child[data-now] .tc-name,
+.tc-masters > .tc-master:first-child[data-now] .tc-more { color: var(--green-ink-2); }
+.tc-masters > .tc-master:first-child[data-now]:focus-visible { outline-offset: 3px; }
 
 .tc-card { padding: 16px 18px; gap: 4px; }
 .tc-card .tc-name { font-weight: 600; overflow-wrap: anywhere; }
