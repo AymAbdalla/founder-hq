@@ -8,6 +8,8 @@ let b: TestAccount;
 let note: string;
 let aItem: string;
 let bItem: string;
+let aProject: string;
+let bProject: string;
 
 beforeAll(async () => {
   a = await newSignedInAccount("notes-a");
@@ -21,6 +23,12 @@ beforeAll(async () => {
   const bi = await b.db.from("items").insert({ title: "B's item" }).select("id").single();
   if (bi.error) throw new Error(bi.error.message);
   bItem = bi.data.id;
+  const ap = await a.db.from("projects").insert({ name: "A's project" }).select("id").single();
+  if (ap.error) throw new Error(ap.error.message);
+  aProject = ap.data.id;
+  const bp = await b.db.from("projects").insert({ name: "B's project" }).select("id").single();
+  if (bp.error) throw new Error(bp.error.message);
+  bProject = bp.data.id;
 });
 
 describe("A can use its own notes", () => {
@@ -37,10 +45,63 @@ describe("A can use its own notes", () => {
     expect(error).not.toBeNull();
     expect((await a.db.from("notes").select("item_id").eq("id", note)).data).toEqual([{ item_id: null }]);
   });
-  it("cannot save an empty note or one over 2,000 characters", async () => {
+  it("cannot save an empty note or one over 10,000 characters; 10,000 fits", async () => {
     expect((await a.db.from("notes").insert({ body: "   " })).error).not.toBeNull();
-    expect((await a.db.from("notes").insert({ body: "x".repeat(2001) })).error).not.toBeNull();
+    expect((await a.db.from("notes").insert({ body: "x".repeat(10001) })).error).not.toBeNull();
+    const fits = await a.db.from("notes").insert({ body: "x".repeat(10000) }).select("id").single();
+    expect(fits.error).toBeNull();
+    await a.db.from("notes").delete().eq("id", fits.data!.id);
     expect((await a.db.from("notes").select("id")).data).toHaveLength(1);
+  });
+});
+
+// The always-there pad (plan slice 60): a note has an optional title, project and type, can be
+// pinned, and remembers when its words were last edited.
+describe("A can tag, title and pin its own notes", () => {
+  it("a new note starts untitled, untagged and unpinned, edited when it was made", async () => {
+    const row = await a.db.from("notes").select("title, project_id, kind, pinned, created_at, updated_at").eq("id", note).single();
+    expect(row.error).toBeNull();
+    expect(row.data).toMatchObject({ title: null, project_id: null, kind: null, pinned: false });
+    expect(row.data!.updated_at).toBe(row.data!.created_at);
+  });
+  it("a title alone is a note; a title over 120 characters or a blank one is refused", async () => {
+    const titled = await a.db.from("notes").insert({ title: "Only a title", body: "" }).select("id").single();
+    expect(titled.error).toBeNull();
+    expect((await a.db.from("notes").insert({ title: "t".repeat(121), body: "x" })).error).not.toBeNull();
+    expect((await a.db.from("notes").insert({ title: "  ", body: "x" })).error).not.toBeNull();
+    expect((await a.db.from("notes").insert({ title: null, body: "" })).error).not.toBeNull();
+    await a.db.from("notes").delete().eq("id", titled.data!.id);
+  });
+  it("takes its own project and one of the three types, and refuses any other type", async () => {
+    const tagged = await a.db.from("notes").update({ project_id: aProject, kind: "idea" }).eq("id", note).select("project_id, kind");
+    expect(tagged.data).toEqual([{ project_id: aProject, kind: "idea" }]);
+    for (const kind of ["note", "later"]) expect((await a.db.from("notes").update({ kind }).eq("id", note)).error).toBeNull();
+    expect((await a.db.from("notes").update({ kind: "urgent" }).eq("id", note)).error).not.toBeNull();
+  });
+  it("cannot tag a note with another account's project, when changing it or when adding it", async () => {
+    expect((await a.db.from("notes").update({ project_id: bProject }).eq("id", note)).error).not.toBeNull();
+    expect((await a.db.from("notes").insert({ body: "tagged at birth", project_id: bProject })).error).not.toBeNull();
+    expect((await a.db.from("notes").select("project_id").eq("id", note)).data).toEqual([{ project_id: aProject }]);
+  });
+  it("editing the words moves the edited time; pinning and marking with an item do not", async () => {
+    const before = (await a.db.from("notes").select("updated_at").eq("id", note).single()).data!.updated_at;
+    const item = await a.db.from("items").insert({ title: "A's second item" }).select("id").single();
+    await a.db.from("notes").update({ pinned: true }).eq("id", note);
+    await a.db.from("notes").update({ item_id: item.data!.id }).eq("id", note);
+    const pinned = (await a.db.from("notes").select("pinned, updated_at").eq("id", note).single()).data!;
+    expect(pinned).toEqual({ pinned: true, updated_at: before });
+    await a.db.from("notes").update({ body: "A's private note, edited" }).eq("id", note);
+    const edited = (await a.db.from("notes").select("updated_at").eq("id", note).single()).data!.updated_at;
+    expect(Date.parse(edited)).toBeGreaterThan(Date.parse(before));
+    // A caller cannot set the edited time itself.
+    await a.db.from("notes").update({ updated_at: "2001-01-01T00:00:00Z" }).eq("id", note);
+    expect((await a.db.from("notes").select("updated_at").eq("id", note).single()).data!.updated_at).toBe(edited);
+    await a.db.from("notes").update({ body: "A's private note", pinned: false, item_id: null }).eq("id", note);
+  });
+  it("the tag is cleared, and the note kept, when its project is deleted", async () => {
+    const gone = await a.db.from("projects").delete().eq("id", aProject);
+    expect(gone.error).toBeNull();
+    expect((await a.db.from("notes").select("body, project_id").eq("id", note)).data).toEqual([{ body: "A's private note", project_id: null }]);
   });
 });
 
@@ -53,6 +114,8 @@ describe("B cannot reach A's notes", () => {
   });
   it("changes and deletes nothing", async () => {
     expect((await b.db.from("notes").update({ body: "changed by B" }).eq("id", note).select("id")).data).toEqual([]);
+    expect((await b.db.from("notes").update({ title: "B was here", kind: "later", pinned: true, project_id: bProject }).eq("id", note).select("id")).data).toEqual([]);
+    expect((await a.db.from("notes").select("title, pinned").eq("id", note)).data).toEqual([{ title: null, pinned: false }]);
     expect((await b.db.from("notes").delete().eq("id", note).select("id")).data).toEqual([]);
     expect((await a.db.from("notes").select("body").eq("id", note)).data).toEqual([{ body: "A's private note" }]);
   });

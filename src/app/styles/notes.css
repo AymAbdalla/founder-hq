@@ -1,61 +1,164 @@
-/* notes: the scratch pad at /notes and the Note button on every page (plan slices 47 and 58).
-   Look D: each note is a white tile and the Note button is a floating pill. No inline styles. */
+/* notes: the scratch pad (plan slices 61 to 65). A column on the right of every page on a
+   computer, the whole screen on a phone, and the full width of the Scratch pad page.
+   Look D: a white panel, soft tiles, pill buttons. No inline styles. */
 
-/* The box a note is typed into. */
-.note-box { display: grid; gap: 6px; margin: 0 0 18px; max-width: 720px; }
-.note-box textarea {
-  width: 100%; min-height: 76px; padding: 8px 10px; resize: vertical; border: 1px solid var(--line-strong); border-radius: 12px;
-  background: var(--ground); color: var(--text); font: inherit; font-size: 14px; line-height: 21px;
+/* Where the pad sits. It is hidden until it is open (a computer) or called up (a phone). */
+.pad { display: none; flex-direction: column; min-height: 0; background: var(--ground); color: var(--text); }
+.pad-opener {
+  position: fixed; z-index: 20; display: inline-flex; align-items: center; gap: 6px; border: 0; cursor: pointer;
+  background: var(--green); color: var(--green-ink); font: inherit; font-size: 13px; font-weight: 600; box-shadow: var(--bar-shadow);
 }
-.note-box textarea:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
-.note-box-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.note-count { font-size: 12px; color: var(--text-3); font-variant-numeric: tabular-nums; }
-.note-count[data-over] { color: var(--red); font-weight: 600; }
-.note-problem { margin: 0; padding: 6px 10px; border: 1px solid var(--red); border-radius: 10px; background: var(--ground); font-size: 13px; color: var(--text); }
-.note-saved { margin: 0; min-height: 18px; font-size: 13px; line-height: 18px; color: var(--text-2); }
-.note-saved a { color: var(--text); }
+.pad-opener:hover { filter: brightness(1.08); }
+.pad-opener:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.pad-opener svg.i { width: 14px; height: 14px; }
 
-/* The scratch pad's list. */
-.notes-lede { margin: 0 0 14px; max-width: 720px; color: var(--text-2); font-size: 14px; }
-.notes-empty, .notes-more { color: var(--text-2); font-size: 14px; }
-.page > .alert { max-width: 720px; }
-.notes { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; max-width: 720px; }
-.note { padding: 14px 16px; border-radius: var(--r-tile); background: var(--ground); box-shadow: var(--tile-shadow); display: grid; gap: 6px; }
-.note[data-made] { background: var(--ground-2); box-shadow: none; }
-.note-body { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; line-height: 21px; color: var(--text); }
-.note-meta { margin: 0; display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 12px; line-height: 18px; color: var(--text-3); }
-.note-made { color: var(--text-2); overflow-wrap: anywhere; min-width: 0; }
-.note-made a { color: var(--text); font-weight: 550; }
-.note-actions { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 14px; }
-.note-make { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px; margin: 0; }
-.note-make label { display: grid; gap: 2px; font-size: 12px; color: var(--text-2); }
-.note-make select { height: 32px; max-width: 220px; border: 1px solid var(--line-strong); border-radius: var(--r-field); background: var(--ground); color: var(--text); font: inherit; font-size: 13px; padding: 0 6px; }
-.note-delete { margin-left: auto; font-size: 13px; }
-.note-delete summary { display: inline-flex; align-items: center; min-height: 32px; padding: 0 8px; cursor: pointer; list-style: none; color: var(--red); border-radius: var(--r-pill); }
-.note-delete summary::-webkit-details-marker { display: none; }
-.note-delete summary:hover { background: var(--ground-2); }
-.note-delete summary:focus-visible, .note-make select:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.note-delete form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 6px 0 0; color: var(--text-2); }
-
-/* The Note button and its panel, fixed to the bottom corner of every page. */
-.quick-note { position: fixed; right: 20px; bottom: 20px; z-index: 20; display: grid; justify-items: end; gap: 8px; }
-.quick-note form { margin: 0; }
-.note-fab {
-  display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 16px; border: 1px solid var(--line-strong); border-radius: var(--r-pill); box-shadow: var(--bar-shadow);
-  background: var(--ground); color: var(--text); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+@media (min-width: 761px) {
+  /* Folded: a tab on the right edge, reading top to bottom. */
+  .pad-opener { right: 0; top: 50%; translate: 0 -50%; writing-mode: vertical-rl; padding: 14px 7px; border-radius: 12px 0 0 12px; }
+  .pad-opener svg.i, .pad-opener-phone, .pad .pad-close { display: none; }
 }
-.note-fab:hover { background: var(--ground-2); }
-.note-fab:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.quick-panel { width: min(360px, calc(100vw - 24px)); padding: 14px; border: 1px solid var(--line-strong); border-radius: var(--r-tile); background: var(--ground); box-shadow: var(--shadow); }
-.quick-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 8px; }
-.page .quick-head h2, .quick-head h2 { margin: 0; height: auto; border: 0; font-size: 14px; line-height: 20px; font-weight: 650; color: var(--text); }
-.quick-panel .note-box { margin: 0; }
+/* A wide screen gives the pad its own column. It starts at 1460px so the page beside it keeps
+   at least 888px, more than every page's own narrow-screen rule expects (the widest is 1100px
+   of screen, which is 868px of page). */
+@media (min-width: 1460px) {
+  .app:has(> .pad[data-open]) { grid-template-columns: 232px minmax(0, 1fr) 340px; }
+  .pad[data-open] { display: flex; height: 100vh; width: 340px; border-left: 1px solid var(--line); grid-column: 3; grid-row: 1; position: sticky; top: 0; }
+  .pad[data-open] + .pad-opener { display: none; }
+}
+/* A narrower one slides it over the page when it is called up, and it goes away again. */
+@media (min-width: 761px) and (max-width: 1459px) {
+  .pad[data-sheet] { display: flex; position: fixed; right: 0; top: 0; z-index: 20; height: 100vh; width: 372px; border-left: 1px solid var(--line); box-shadow: var(--shadow); }
+  .pad[data-sheet] + .pad-opener { display: none; }
+}
+@media (max-width: 760px) {
+  .pad[data-sheet] { display: flex; position: fixed; inset: 0; z-index: 30; }
+  .pad[data-sheet] + .pad-opener { display: none; }
+  /* The Note button, above the bottom tabs. */
+  .pad-opener { right: 14px; bottom: calc(84px + env(safe-area-inset-bottom)); height: 44px; padding: 0 18px; border-radius: var(--r-pill); font-size: 14px; }
+  .pad-opener-wide, .pad .pad-fold { display: none; }
+}
+
+/* The Scratch pad page: the list and the open note side by side. */
+.notes-lede { margin: 0 0 14px; color: var(--text-2); font-size: 14px; }
+.pad-wide { display: grid; grid-template-columns: minmax(280px, 380px) minmax(0, 1fr); height: calc(100vh - 170px); min-height: 420px; border-radius: var(--r-tile); background: var(--ground); box-shadow: var(--tile-shadow); overflow: hidden; }
+.pad-wide > .pad-list { border-right: 1px solid var(--line); }
+.pad-wide .pad-editor > .pad-head > .pad-icon:first-child { display: none; }
+.pad-pick { margin: 0; padding: 40px 24px; color: var(--text-3); font-size: 14px; text-align: center; }
+@media (max-width: 1000px) {
+  .pad-wide { grid-template-columns: minmax(0, 1fr); height: auto; min-height: 60vh; }
+  .pad-wide > .pad-list { border-right: 0; }
+  .pad-wide[data-editing] > .pad-list, .pad-wide > .pad-pick { display: none; }
+  .pad-wide .pad-editor > .pad-head > .pad-icon:first-child { display: inline-grid; }
+  .pad-wide .pad-words { min-height: 40vh; }
+}
+
+/* A project's page: its own notes from the pad. */
+.project-notes-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 24px; border-bottom: 1px solid var(--line); }
+.page .project-notes-head h2 { margin: 0; border: 0; }
+.project-notes-head .btn { margin-bottom: 4px; }
+.project-notes ul { list-style: none; margin: 12px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+.project-notes ul > li { display: grid; align-content: start; gap: 4px; min-width: 0; padding: 12px 14px; border-radius: var(--r-tile); background: var(--ground); box-shadow: var(--tile-shadow); }
+.project-note-open { display: flex; align-items: center; gap: 5px; min-width: 0; padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-size: 14px; line-height: 20px; font-weight: 600; text-align: left; cursor: pointer; }
+.project-note-open > span { min-width: 0; overflow-wrap: anywhere; }
+.project-note-open:hover { color: var(--green); }
+.project-note-open:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
+.project-note-open svg.i { flex: none; width: 12px; height: 12px; fill: currentColor; color: var(--green); }
+.project-notes .note-text { max-height: 110px; overflow: hidden; font-size: 13px; line-height: 19px; color: var(--text-2); overflow-wrap: anywhere; }
+.project-notes .note-text ul { display: block; margin: 2px 0; padding-left: 18px; list-style: disc; }
+.project-notes .note-text ul > li { display: list-item; padding: 0; border-radius: 0; background: none; box-shadow: none; }
+.project-note-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 4px 0 0; font-size: 12px; line-height: 18px; color: var(--text-3); }
+
+/* Inside the pad. */
+.pad-list, .pad-editor { display: flex; flex-direction: column; min-height: 0; min-width: 0; flex: 1; }
+.pad-head { display: flex; align-items: center; gap: 6px; padding: 12px 10px 8px 16px; }
+.pad .pad-head h2, .page .pad-head h2 { flex: 1; margin: 0; height: auto; border: 0; font-size: 15px; line-height: 22px; font-weight: 650; color: var(--text); }
+.pad-editor > .pad-head { padding-left: 8px; }
+.pad-icon { display: inline-grid; place-items: center; flex: none; width: 34px; height: 34px; border: 0; border-radius: 10px; background: none; color: var(--text-2); cursor: pointer; }
+.pad-icon:hover { background: var(--ground-2); color: var(--text); }
+.pad-icon:focus-visible, .pad-note:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.pad-icon svg.i { width: 16px; height: 16px; }
+.pad-status { flex: 1; min-width: 0; margin: 0; font-size: 12px; line-height: 18px; color: var(--text-3); }
+
+.pad-find { display: grid; gap: 8px; padding: 0 12px 8px; }
+.pad-search { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 10px; border-radius: var(--r-field); background: var(--ground-2); color: var(--text-3); }
+.pad-search:focus-within { outline: 2px solid var(--focus); outline-offset: 1px; }
+.pad-search svg.i { flex: none; width: 15px; height: 15px; }
+.pad-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: var(--text); font: inherit; font-size: 14px; }
+.pad-filters { display: flex; align-items: center; gap: 8px; }
+.pad-kinds { flex: 1; display: flex; padding: 3px; border-radius: var(--r-pill); background: var(--ground-2); }
+.pad-kinds button { flex: 1; height: 26px; padding: 0 4px; border: 0; border-radius: var(--r-pill); background: none; color: var(--text-2); font: inherit; font-size: 13px; cursor: pointer; }
+.pad-kinds button[aria-pressed="true"] { background: var(--seg-on); color: var(--text); font-weight: 600; box-shadow: var(--seg-shadow); }
+.pad-kinds button:focus-visible, .pad-filters select:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.pad-filters select { flex: none; height: 32px; max-width: 128px; padding: 0 8px; border: 0; border-radius: var(--r-pill); background: var(--ground-2); color: var(--text); font: inherit; font-size: 13px; }
+.pad-note-title { display: flex; align-items: center; gap: 5px; }
+.pad-note-title > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.pad-note-title svg.i, .pad-pin[aria-pressed="true"] svg.i { fill: currentColor; }
+.pad-note-title svg.i { flex: none; width: 12px; height: 12px; color: var(--green); }
+.pad-pin[aria-pressed="true"] { color: var(--green); }
+.pad-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 0 8px 12px; }
+.pad-empty { margin: 0; padding: 28px 12px; color: var(--text-3); font-size: 14px; text-align: center; }
+.pad-notes { list-style: none; margin: 0; padding: 0; }
+.pad-note { display: grid; gap: 2px; width: 100%; padding: 10px; border: 0; border-radius: 12px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.pad-note:hover, .pad-note[aria-current] { background: var(--ground-2); }
+.pad-note-title { font-size: 14px; line-height: 20px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pad-note-words { font-size: 13px; line-height: 19px; color: var(--text-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.pad-note-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 3px; font-size: 12px; line-height: 18px; color: var(--text-3); }
+.pad-when { margin-left: auto; font-variant-numeric: tabular-nums; }
+.pad-pill { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; padding: 1px 9px; border-radius: var(--r-pill); background: var(--ground-2); color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pad-note:hover .pad-pill-task, .pad-note[aria-current] .pad-pill-task { background: var(--ground-3); }
+.pad-list .pad-day { margin: 14px 10px 2px; height: auto; border: 0; font-size: 11px; line-height: 16px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-3); }
+.pad-list section:first-child .pad-day { margin-top: 4px; }
+.pad-pill-kind { background: var(--green-tint); color: var(--green); }
+.pad-pill .pc-dot { width: 8px; height: 8px; }
+.pad-tags { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 16px 10px; }
+.pad-tags select { height: 30px; max-width: 100%; min-width: 0; padding: 0 8px; border: 0; border-radius: var(--r-pill); background: var(--ground-2); color: var(--text); font: inherit; font-size: 13px; }
+.pad-tags select:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.pad-foot-note { margin: 0; padding: 8px 16px; border-top: 1px solid var(--line); font-size: 12px; line-height: 18px; color: var(--text-3); }
+
+.pad .pad-title, .pad-wide .pad-title { width: 100%; height: auto; margin: 0; padding: 4px 18px 8px; border: 0; border-radius: 0; outline: 0; background: none; box-shadow: none; color: var(--text); font: inherit; font-size: 18px; line-height: 26px; font-weight: 650; letter-spacing: -0.01em; }
+.pad-title::placeholder { color: var(--text-3); font-weight: 500; }
+.pad .pad-title:focus-visible, .pad-wide .pad-title:focus-visible { outline: 0; box-shadow: inset 3px 0 0 var(--focus); }
+.pad-tools { display: flex; gap: 2px; padding: 3px 10px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.pad-tools .pad-icon { width: 32px; height: 32px; font-size: 14px; }
+.pad-tool-bold { font-weight: 750; }
+.pad-tool-mark { padding: 0 5px; border-radius: 4px; background: var(--mark); color: var(--text); font-weight: 650; line-height: 20px; }
+.pad-words { flex: 1; min-height: 140px; width: 100%; padding: 12px 18px; overflow-y: auto; outline: 0; color: var(--text); font-size: 14px; line-height: 22px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.pad-words[data-empty]::before { content: attr(data-placeholder); color: var(--text-3); pointer-events: none; float: left; height: 0; }
+.pad-words ul, .note-text ul { margin: 4px 0; padding-left: 20px; }
+.pad-words mark, .note-text mark { padding: 0 2px; border-radius: 3px; background: var(--mark); color: inherit; }
+.note-text p { margin: 0; min-height: 1lh; }
+.pad-count { margin: 0; padding: 0 18px 6px; font-size: 12px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.pad-count[data-over] { color: var(--red); font-weight: 600; }
+.pad-problem { margin: 0 14px 8px; padding: 6px 10px; border: 1px solid var(--red); border-radius: 10px; font-size: 13px; line-height: 19px; color: var(--text); }
+.pad-problem p { margin: 0; }
+.pad-problem .pad-problem-choices { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 2px; }
+.pad-notice { border-color: var(--line-strong); background: var(--ground-2); }
+
+.pad-actions { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 12px; padding: 10px 14px; border-top: 1px solid var(--line); }
+.pad-make { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px; }
+.pad-make label { display: grid; gap: 2px; font-size: 12px; color: var(--text-2); }
+.pad-make select { height: 32px; max-width: 170px; border: 1px solid var(--line-strong); border-radius: var(--r-field); background: var(--ground); color: var(--text); font: inherit; font-size: 13px; padding: 0 6px; }
+.pad-made { margin: 0; min-width: 0; font-size: 13px; line-height: 19px; color: var(--text-2); overflow-wrap: anywhere; }
+.pad-made a { color: var(--text); font-weight: 550; }
+.pad-delete { margin-left: auto; font-size: 13px; }
+.pad-delete summary { display: inline-flex; align-items: center; min-height: 32px; padding: 0 8px; cursor: pointer; list-style: none; color: var(--red); border-radius: var(--r-pill); }
+.pad-delete summary::-webkit-details-marker { display: none; }
+.pad-delete summary:hover { background: var(--ground-2); }
+.pad-delete summary:focus-visible, .pad-make select:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.pad-delete > div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 6px 0 0; color: var(--text-2); }
+.pad-delete[open] { margin-left: 0; width: 100%; }
 
 @media (max-width: 760px) {
-  /* Above the bottom tabs. */
-  .quick-note { right: 14px; bottom: calc(84px + env(safe-area-inset-bottom)); }
-  .note-fab { height: 40px; }
-  .note-box textarea { font-size: 16px; }
-  .note-make select, .note-delete summary { min-height: 40px; height: 40px; }
-  .note-make .btn, .note-delete .btn, .note-box .btn, .quick-head .btn { height: 40px; }
+  .pad-head { padding-top: calc(12px + env(safe-area-inset-top)); }
+  .pad-words { font-size: 16px; line-height: 24px; }
+  .pad-tags select { height: 44px; font-size: 16px; }
+  .pad-search { height: 44px; }
+  .pad-search input { font-size: 16px; }
+  .pad-kinds button { height: 38px; }
+  .pad-filters select { height: 44px; }
+  /* Everything pressed with a thumb is 44 pixels tall, as on HQ's other phone screens. */
+  .pad-icon, .pad .pad-tools .pad-icon, .pad-wide .pad-tools .pad-icon, .pad-make select, .pad-delete summary { width: auto; min-width: 44px; height: 44px; min-height: 44px; }
+  .pad-actions .btn, .pad-head .btn, .pad-problem .btn { height: 44px; }
+  .pad .pad-title, .pad-wide .pad-title { min-height: 44px; }
+  .pad-actions { padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
 }
