@@ -108,7 +108,7 @@ function face(state: FocusState, now: number): { label: string; clock: string } 
 }
 
 export function FocusProvider({ account, children }: { account: string; children: React.ReactNode }) {
-  const [store] = useState(() => createFocusStore(account, logFocusAction));
+  const [store] = useState(() => createFocusStore(account, (round) => logFocusAction(round, account)));
   const [open, setOpenState] = useState(false);
   const [tasks, setTasks] = useState<FocusItem[] | null>(null);
 
@@ -497,6 +497,8 @@ export function FocusLayer() {
           } else if (event.type === "break-over") {
             if (state.sound) ping([660, 880]);
             say(`Break over. Round ${state.round} is ready when you are.`);
+          } else if (event.type === "unsaved") {
+            say(event.clock ? "A focus round was not saved: this device's clock is ahead of the real time." : "A focus round could not be saved.");
           }
         }
       }),

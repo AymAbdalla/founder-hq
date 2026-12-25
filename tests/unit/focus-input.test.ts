@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { focusTotals, parseRound } from "@/lib/focus/input";
+import { earlyRound, focusTotals, parseRound } from "@/lib/focus/input";
 
 // The saved focus log (plan docs/plans/focus-timer.md, slice 67): what the server accepts from
 // a browser as one finished round, and how a day's rounds add up.
@@ -51,5 +51,22 @@ describe("a day's focus", () => {
     expect(focusTotals(rows, "America/New_York", "2026-01-12")).toEqual({ minutes: 126, rounds: 3 });
     expect(focusTotals(rows, "UTC", "2026-01-12")).toEqual({ minutes: 76, rounds: 2 });
     expect(focusTotals([], "UTC", "2026-01-12")).toEqual({ minutes: 0, rounds: 0 });
+  });
+});
+
+describe("a round from a browser whose clock is ahead", () => {
+  it("waits for a later try when the real time will catch up within a day", () => {
+    expect(earlyRound(round({ startedAt: NOW - 15 * MIN, endedAt: NOW + 10 * MIN }), NOW)).toBe("wait");
+    expect(earlyRound(round({ startedAt: NOW + 20 * 60 * MIN, endedAt: NOW + 21 * 60 * MIN }), NOW)).toBe("wait");
+  });
+  it("is given up on when the clock is more than a day ahead", () => {
+    expect(earlyRound(round({ startedAt: NOW + 3 * 24 * 60 * MIN, endedAt: NOW + 3 * 24 * 60 * MIN + 26 * MIN }), NOW)).toBe("far");
+  });
+  it("is not early when it is taken as it is, or is wrong in some other way", () => {
+    expect(earlyRound(round(), NOW)).toBeNull();
+    expect(earlyRound(round({ startedAt: NOW - 22 * MIN, endedAt: NOW + 4 * MIN }), NOW)).toBeNull();
+    expect(earlyRound(round({ startedAt: NOW - 15 * MIN, endedAt: NOW + 10 * MIN, minutes: 0 }), NOW)).toBeNull();
+    expect(earlyRound(round({ endedAt: NOW - 8 * 24 * 60 * MIN }), NOW)).toBeNull();
+    for (const bad of [null, "x", [], {}]) expect(earlyRound(bad, NOW)).toBeNull();
   });
 });
