@@ -1,23 +1,23 @@
-/* stats: five numbers at /stats (plan slice 48). Sharp tool: fine borders, small radii, no
-   shadows. Charts are SVG sized by attributes, never inline styles. A number is always written
+/* stats: five numbers at /stats (plan slices 48 and 58). Look D: white tiles, thicker round
+   bars, and "what to do" on the accent tint. Charts are SVG sized by attributes, never inline styles. A number is always written
    beside its bar, and the weekly chart's bars differ by outline and solid as well as colour. */
 
-.stat-period { display: flex; gap: 2px; margin-left: auto; font-size: 13px; }
+.stat-period { display: flex; gap: 2px; margin-left: auto; font-size: 13px; background: var(--ground-2); border-radius: var(--r-pill); padding: 3px; align-self: center; }
 .stat-period a {
-  display: inline-flex; align-items: center; justify-content: center; min-height: 32px; padding: 0 12px;
-  border: 1px solid var(--line); border-radius: 6px; color: var(--text-2); text-decoration: none; background: var(--ground);
+  display: inline-flex; align-items: center; justify-content: center; min-height: 28px; padding: 0 13px;
+  border-radius: var(--r-pill); color: var(--text-2); text-decoration: none;
 }
-.stat-period a:hover { color: var(--text); border-color: var(--line-strong); }
-.stat-period a[aria-current="page"] { background: var(--ground-3); color: var(--text); font-weight: 600; border-color: var(--line-strong); }
+.stat-period a:hover { color: var(--text); }
+.stat-period a[aria-current="page"] { background: var(--seg-on); color: var(--text); font-weight: 600; box-shadow: var(--seg-shadow); }
 .stat-period a:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
 .stats-lede { margin: 0 0 14px; color: var(--text-2); font-size: 14px; max-width: 720px; }
-.stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; max-width: 980px; }
-.stat { border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; min-width: 0; background: var(--ground); }
+.stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; max-width: 1040px; }
+.stat { border-radius: var(--r-tile); padding: 18px 20px; min-width: 0; background: var(--ground); box-shadow: var(--tile-shadow); }
 .stat-wide { grid-column: 1 / -1; }
 .page .stat h2 { margin: 0; height: auto; border: 0; display: block; font-size: 13px; line-height: 20px; font-weight: 600; letter-spacing: 0; color: var(--text-2); }
 .stat-big { margin: 2px 0 10px; font-size: 19px; line-height: 26px; font-weight: 650; letter-spacing: -0.01em; color: var(--text); overflow-wrap: anywhere; }
-.stat-do { margin: 12px 0 0; padding-top: 8px; border-top: 1px solid var(--line); font-size: 13px; line-height: 19px; color: var(--text-2); }
+.stat-do { margin: 14px 0 0; padding: 10px 12px; border-radius: 10px; background: var(--green-tint); font-size: 13px; line-height: 19px; color: var(--text); }
 .stat-more { margin: 6px 0 0; font-size: 12px; color: var(--text-3); }
 
 .stat-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
@@ -33,7 +33,7 @@
 .stat-sub { color: var(--text-3); font-size: 12px; }
 .stat-num { color: var(--text-2); font-variant-numeric: tabular-nums; text-align: right; min-width: 0; overflow-wrap: anywhere; }
 .stat-num[data-warn] { color: var(--text); font-weight: 600; }
-.stat-bar { grid-column: 1 / -1; grid-row: 2; display: block; width: 100%; height: 6px; }
+.stat-bar { grid-column: 1 / -1; grid-row: 2; display: block; width: 100%; height: 10px; border-radius: 5px; overflow: hidden; }
 .stat-track { fill: var(--ground-3); }
 .stat-fill { fill: var(--pc, var(--text-3)); }
 .stat-fill[data-warn] { fill: var(--amber); }
@@ -60,7 +60,9 @@
 
 @media (max-width: 760px) {
   .stats { grid-template-columns: minmax(0, 1fr); }
-  .stat-period a { min-height: 40px; }
+  .stat-period { flex-basis: 100%; margin-left: 0; }
+  .stat-period a { min-height: 36px; flex: 1; }
+  .stat { padding: 16px; }
   .stat-big { font-size: 17px; line-height: 24px; }
   .stat-text summary, .today-more a { min-height: 40px; display: inline-flex; align-items: center; }
 }

@@ -1,17 +1,17 @@
-/* notes: the scratch pad at /notes and the Note button on every page (plan slice 47). Sharp
-   tool: fine borders, small radii, no shadows. No inline styles. */
+/* notes: the scratch pad at /notes and the Note button on every page (plan slices 47 and 58).
+   Look D: each note is a white tile and the Note button is a floating pill. No inline styles. */
 
 /* The box a note is typed into. */
 .note-box { display: grid; gap: 6px; margin: 0 0 18px; max-width: 720px; }
 .note-box textarea {
-  width: 100%; min-height: 76px; padding: 8px 10px; resize: vertical; border: 1px solid var(--line-strong); border-radius: 6px;
+  width: 100%; min-height: 76px; padding: 8px 10px; resize: vertical; border: 1px solid var(--line-strong); border-radius: 12px;
   background: var(--ground); color: var(--text); font: inherit; font-size: 14px; line-height: 21px;
 }
 .note-box textarea:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .note-box-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .note-count { font-size: 12px; color: var(--text-3); font-variant-numeric: tabular-nums; }
 .note-count[data-over] { color: var(--red); font-weight: 600; }
-.note-problem { margin: 0; padding: 6px 10px; border: 1px solid var(--red); border-radius: 6px; font-size: 13px; color: var(--text); }
+.note-problem { margin: 0; padding: 6px 10px; border: 1px solid var(--red); border-radius: 10px; background: var(--ground); font-size: 13px; color: var(--text); }
 .note-saved { margin: 0; min-height: 18px; font-size: 13px; line-height: 18px; color: var(--text-2); }
 .note-saved a { color: var(--text); }
 
@@ -19,9 +19,9 @@
 .notes-lede { margin: 0 0 14px; max-width: 720px; color: var(--text-2); font-size: 14px; }
 .notes-empty, .notes-more { color: var(--text-2); font-size: 14px; }
 .page > .alert { max-width: 720px; }
-.notes { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; max-width: 720px; }
-.note { padding: 10px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--ground); display: grid; gap: 6px; }
-.note[data-made] { background: var(--ground-2); }
+.notes { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; max-width: 720px; }
+.note { padding: 14px 16px; border-radius: var(--r-tile); background: var(--ground); box-shadow: var(--tile-shadow); display: grid; gap: 6px; }
+.note[data-made] { background: var(--ground-2); box-shadow: none; }
 .note-body { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; line-height: 21px; color: var(--text); }
 .note-meta { margin: 0; display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 12px; line-height: 18px; color: var(--text-3); }
 .note-made { color: var(--text-2); overflow-wrap: anywhere; min-width: 0; }
@@ -29,9 +29,9 @@
 .note-actions { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 14px; }
 .note-make { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px; margin: 0; }
 .note-make label { display: grid; gap: 2px; font-size: 12px; color: var(--text-2); }
-.note-make select { height: 32px; max-width: 220px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--ground); color: var(--text); font: inherit; font-size: 13px; padding: 0 6px; }
+.note-make select { height: 32px; max-width: 220px; border: 1px solid var(--line-strong); border-radius: var(--r-field); background: var(--ground); color: var(--text); font: inherit; font-size: 13px; padding: 0 6px; }
 .note-delete { margin-left: auto; font-size: 13px; }
-.note-delete summary { display: inline-flex; align-items: center; min-height: 32px; padding: 0 8px; cursor: pointer; list-style: none; color: var(--red); border-radius: 6px; }
+.note-delete summary { display: inline-flex; align-items: center; min-height: 32px; padding: 0 8px; cursor: pointer; list-style: none; color: var(--red); border-radius: var(--r-pill); }
 .note-delete summary::-webkit-details-marker { display: none; }
 .note-delete summary:hover { background: var(--ground-2); }
 .note-delete summary:focus-visible, .note-make select:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
@@ -41,12 +41,12 @@
 .quick-note { position: fixed; right: 20px; bottom: 20px; z-index: 20; display: grid; justify-items: end; gap: 8px; }
 .quick-note form { margin: 0; }
 .note-fab {
-  display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: 18px;
+  display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 16px; border: 1px solid var(--line-strong); border-radius: var(--r-pill); box-shadow: var(--bar-shadow);
   background: var(--ground); color: var(--text); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
 }
 .note-fab:hover { background: var(--ground-2); }
 .note-fab:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.quick-panel { width: min(360px, calc(100vw - 24px)); padding: 12px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--ground); }
+.quick-panel { width: min(360px, calc(100vw - 24px)); padding: 14px; border: 1px solid var(--line-strong); border-radius: var(--r-tile); background: var(--ground); box-shadow: var(--shadow); }
 .quick-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 8px; }
 .page .quick-head h2, .quick-head h2 { margin: 0; height: auto; border: 0; font-size: 14px; line-height: 20px; font-weight: 650; color: var(--text); }
 .quick-panel .note-box { margin: 0; }

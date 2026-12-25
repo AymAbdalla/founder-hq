@@ -45,6 +45,7 @@
   --r-pill: 999px;
   --tile-shadow: 0 1px 2px rgb(16 26 51 / 0.05), 0 6px 20px rgb(16 26 51 / 0.05);
   --seg-shadow: 0 1px 3px rgb(16 26 51 / 0.14);
+  --seg-on: #ffffff;
   --bar-shadow: 0 2px 6px rgb(16 26 51 / 0.10), 0 12px 32px rgb(16 26 51 / 0.16);
 }
 :root[data-theme="dark"] {
@@ -87,6 +88,7 @@
   --shadow: 0 8px 24px rgb(0 0 0 / 0.5), 0 1px 3px rgb(0 0 0 / 0.4);
   --tile-shadow: none;
   --seg-shadow: none;
+  --seg-on: #3a4356;
   --bar-shadow: 0 0 0 1px var(--line);
 }
 @media (prefers-color-scheme: dark) {
@@ -130,6 +132,7 @@
     --shadow: 0 8px 24px rgb(0 0 0 / 0.5), 0 1px 3px rgb(0 0 0 / 0.4);
     --tile-shadow: none;
     --seg-shadow: none;
+    --seg-on: #3a4356;
     --bar-shadow: 0 0 0 1px var(--line);
   }
 }
@@ -595,3 +598,7 @@ a.icon-btn { display: inline-grid; place-items: center; color: inherit; }
 .color-choice:has(input:checked) { border-color: var(--line-strong); background: var(--ground-3); font-weight: 550; }
 .color-choice:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
 .color-choice input { width: 16px; height: 16px; margin: 0; padding: 0; accent-color: var(--green); }
+
+/* Sign-in: the provider buttons stay one matching set. The Claude button's 8px corners are fixed
+   by its provider's rules (sign-in.css), so its neighbours keep the same corners. */
+.auth-providers .btn { border-radius: 8px; }

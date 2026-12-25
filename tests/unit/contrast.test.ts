@@ -49,7 +49,7 @@ for (const [mode, t] of Object.entries(modes)) {
       // text is measured on the page as well; small text on the accent fill has its own token.
       ["text", "page"], ["text-2", "page"], ["text-3", "page"],
       ["red", "page"], ["amber", "page"], ["green", "page"],
-      ["red", "ground-2"], ["green", "green-tint"], ["green-ink-2", "green"],
+      ["red", "ground-2"], ["green", "green-tint"], ["green-ink-2", "green"], ["text", "seg-on"], ["text", "green-tint"],
     ];
     for (const [fg, bg] of text) {
       it(`${fg} on ${bg} is at least 4.5:1`, () => {

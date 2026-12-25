@@ -188,15 +188,29 @@ deploying, any database change, or the Concise version. Each of those needs its 
 - 2026-12-24: Slice 54. The spec's look line is the only spec wording changed, to look D, under Aym's go for this build.
 - 2026-12-24: Slice 54. The colour the browser and the installed app paint around the page (theme colour in `layout.tsx` and `manifest.ts`) was the old dark green; it is now the rail navy `#101a33`, since it is part of the colours. The app icon pictures in `public/icons/` are not changed (they are drawings, not tokens).
 - 2026-12-24: Slice 54. The done-work grid on Today gets a white box in this slice, because its sticky day labels are painted in the tile colour and would show as white patches on the tinted page.
+- 2026-12-24: Slice 56. A project's colour on its Today and Projects card is a small square beside the name (the mark the side menu already uses), not the stripe down the card's edge, as in the look D mockup. The name is still written, so colour is never the only signal.
+- 2026-12-24: Slice 56. The filled High priority tile is the first of the two priority tiles, and only while it has something in it; when it is empty it is a plain white tile like the other.
+- 2026-12-24: Slice 56. Settings' list is a white tile too (its rule lives in `views.css`).
+- 2026-12-24: Slice 57. Calendar blocks keep their colour stripe and priority shape, as the plan said; the stripe is now clipped by the block's round corner.
+- 2026-12-24: Slices 56 and 58. The List / Board / Calendar switch and the 7 days / 30 days switch are one pill-shaped track with the current choice raised. The raised pill has its own token, `--seg-on`, because white on the dark track did not stand out in dark mode.
 
 ### Deviations
 
 - 2026-12-24: Branch cut from `origin/build-public-hq` at 1be9c11, not the local `build-public-hq` branch, which was behind at fcd48cd.
 - 2026-12-24: Slice 54. Token names differ from the plan: the tinted page is the new token `--page`, and `--ground` stays the name of the white tile colour (the plan said a new `--surface` with `--ground` as the page). About 40 rules already paint boxes with `--ground`, so this way they need no edit and other branches' new boxes come out right. The small-text-on-accent token is `--green-ink-2` (plan: `--accent-ink-2`), to sit beside `--green-ink`.
+- 2026-12-24: Slice 58. `achievements.css` is not edited, though the plan listed it: the Achievements page belongs to the medal work in progress. Its badges are already white boxes with a fine border, so the page reads as look D in colour but keeps its old corners until that work lands.
+- 2026-12-24: Slice 58. The plan said `sign-in.css` is not edited, and it is not. One rule in `globals.css` keeps the GitHub and Google buttons at the Claude button's fixed 8px corners, so the three provider buttons stay a matching set instead of two pills and one square.
+- 2026-12-24: Checks. Slices 54 and 55 each had their own full browser run. Slices 56, 57 and 58 were built together, looked at together on screenshots, and checked by one full `npm run check`, then committed as three commits by file.
+- 2026-12-24: Checks. The plan asked for screenshots at slice 54 showing no green. They were taken once, at the end, on the finished build.
 
 ### Tradeoffs
 
 - 2026-12-24: Slice 55. The sign-in pages pick up the shared pill buttons and the tinted page without `sign-in.css` being edited; the Claude button keeps its own 8px corners (its test still passes).
 - 2026-12-24: Slice 54. The accent tokens keep the name `--green` although they are now blue, as the plan said, so other branches' styles keep working. A comment at the top of `globals.css` says so.
+- 2026-12-24: Slice 57. Board cards carry a light shadow and a see-through 1px edge, so the "open" card can still show a coloured edge without the card changing size.
 
 ### Open questions
+- 2026-12-24: The app icon pictures in `public/icons/` (home screen and browser tab) are still the old dark green with a green square. Redraw them in navy and blue?
+- 2026-12-24: The sign-in pages now sit on the tinted page with pill buttons, without their own pass. The sign-in work owns `sign-in.css`; who gives those pages their look D pass, and when?
+- 2026-12-24: The Achievements page gets its look D shapes after the medal swap lands. Same question: which workstream does it?
+- 2026-12-24: Slice 59 (renaming `--green` to `--accent`) was skipped as agreed. The accent tokens are blue but still named green.
