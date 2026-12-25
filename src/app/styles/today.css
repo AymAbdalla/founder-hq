@@ -6,8 +6,9 @@
    side column. Narrower than that, everything is one column in the page's own order. */
 .page:has(> .today) { max-width: 1240px; }
 .today { display: grid; grid-template-columns: minmax(0, 1fr) 300px; column-gap: 20px; align-items: start; }
-.today-main { grid-column: 1; grid-row: 1; min-width: 0; }
-.today-side { grid-column: 2; grid-row: 1; min-width: 0; }
+.today > .next { grid-column: 1; grid-row: 1; }
+.today-main { grid-column: 1; grid-row: 2; min-width: 0; }
+.today-side { grid-column: 2; grid-row: 1 / span 2; min-width: 0; }
 .today-side .today-cards { grid-template-columns: minmax(0, 1fr); gap: 16px; margin-bottom: 14px; }
 .today-side .today-more { padding: 0 4px; }
 @media (max-width: 1000px) {

@@ -493,6 +493,8 @@ test("Do next: the most urgent task, in words; Mark done moves it on; Start focu
       await expect(next).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
       for (const b of await next.getByRole("button").all()) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      // On a phone it is the first thing under the page's title, above the Daily tile.
+      expect((await next.boundingBox())!.y).toBeLessThan((await page.getByRole("link", { name: /Daily/ }).first().boundingBox())!.y);
     }
   } finally {
     await s.context.close();

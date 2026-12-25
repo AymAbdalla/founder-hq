@@ -63,6 +63,16 @@ export default async function Home() {
       {/* Look D: on a computer the side comes second in the row but stays first in the page's
           order, so a keyboard and a phone meet Daily, Achievements and Stats first, as before. */}
       <div className="today">
+        {/* First in the page's order, so a phone and a keyboard meet it first. */}
+        {next && (
+          <DoNext
+            id={next.item.id}
+            title={next.item.title}
+            why={nextWhy}
+            priority={next.item.priority}
+            project={next.item.project ? { id: next.item.project.id, name: next.item.project.name, color: next.item.project.color } : null}
+          />
+        )}
         <div className="today-side">
           <div className="today-cards">
             <DailyCard />
@@ -75,15 +85,6 @@ export default async function Home() {
           </p>
         </div>
         <div className="today-main">
-      {next && (
-        <DoNext
-          id={next.item.id}
-          title={next.item.title}
-          why={nextWhy}
-          priority={next.item.priority}
-          project={next.item.project ? { id: next.item.project.id, name: next.item.project.name, color: next.item.project.color } : null}
-        />
-      )}
       <AddItem projects={projects} />
       {!open.ok && (
         <p role="alert" className="alert">
