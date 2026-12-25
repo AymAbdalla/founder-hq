@@ -45,6 +45,11 @@ for (const [mode, t] of Object.entries(modes)) {
       ["amber", "amber-tint"], ["green-ink", "green"],
       ["rail-text", "rail"], ["rail-text-2", "rail"],
       ["rail-text", "rail-2"], ["rail-text-2", "rail-2"],
+      // Look D (plan slice 54): the page is lightly tinted and tiles sit on it in --ground, so
+      // text is measured on the page as well; small text on the accent fill has its own token.
+      ["text", "page"], ["text-2", "page"], ["text-3", "page"],
+      ["red", "page"], ["amber", "page"], ["green", "page"],
+      ["red", "ground-2"], ["green", "green-tint"], ["green-ink-2", "green"],
     ];
     for (const [fg, bg] of text) {
       it(`${fg} on ${bg} is at least 4.5:1`, () => {
@@ -56,7 +61,7 @@ for (const [mode, t] of Object.entries(modes)) {
 
     // Project colours are drawn as bars and dots (plan slice 32), on the page and on the rail.
     const projectColors = ["blue", "violet", "pink", "orange", "teal", "gold", "brown", "slate"].map((c) => [`pc-${c}`, "ground"]);
-    for (const [fg, bg] of [["line-strong", "ground"], ["green", "ground"], ["focus", "ground"], ...projectColors, ...projectColors.map(([fg]) => [fg, "ground-2"])]) {
+    for (const [fg, bg] of [["line-strong", "ground"], ["green", "ground"], ["focus", "ground"], ["line-strong", "page"], ["focus", "page"], ...projectColors, ...projectColors.map(([fg]) => [fg, "ground-2"])]) {
       it(`${fg} (control border or fill) on ${bg} is at least 3:1`, () => {
         expect(t[fg], `--${fg}`).toBeDefined();
         expect(ratio(t[fg], t[bg])).toBeGreaterThanOrEqual(3);
@@ -68,5 +73,17 @@ for (const [mode, t] of Object.entries(modes)) {
 describe("the dark tokens", () => {
   it("are the same whether chosen with the switch or followed from the device", () => {
     expect(modes["dark (follows the device)"]).toEqual(modes["dark (chosen with the switch)"]);
+  });
+});
+
+// Look D "Fjord Soft" (docs/plans/look-d-fjord-soft.md): the values Aym picked from the mockup.
+describe("the look D colours", () => {
+  const light = modes.light;
+  const dark = modes["dark (chosen with the switch)"];
+  it("light: navy rail, cobalt accent, tinted page, white tiles", () => {
+    expect(light).toMatchObject({ rail: "#101a33", green: "#2348c5", page: "#f1f4f9", ground: "#ffffff", c4: "#2348c5" });
+  });
+  it("dark: the same family, lighter accent, tiles one step lighter than the page", () => {
+    expect(dark).toMatchObject({ rail: "#0b1020", green: "#8aa8ff", page: "#0c0f15", ground: "#161a23", c4: "#8aa8ff" });
   });
 });

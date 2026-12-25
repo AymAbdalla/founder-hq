@@ -23,7 +23,7 @@ export const metadata: Metadata = {
   icons: { apple: "/icons/apple-touch-icon.png" },
 };
 
-export const viewport: Viewport = { themeColor: "#0f1f17" };
+export const viewport: Viewport = { themeColor: "#101a33" };
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   // The theme switch stores "light" or "dark" in a cookie. With no cookie, CSS follows the device.

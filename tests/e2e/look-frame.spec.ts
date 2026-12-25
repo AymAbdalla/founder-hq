@@ -26,8 +26,8 @@ const SIGNED_IN_ONLY = VIEWS.slice(1);
 // while one of them is open. The scratch pad is reached from the Note button on every page.
 // Stats is reached from a link on Today.
 const TABS = VIEWS.filter((v) => !["/board", "/calendar", "/daily", "/achievements", "/notes", "/stats"].includes(v.path));
-const DARK_GROUND = "rgb(16, 19, 18)";
-const LIGHT_GROUND = "rgb(255, 255, 255)";
+const DARK_GROUND = "rgb(12, 15, 21)";
+const LIGHT_GROUND = "rgb(241, 244, 249)";
 
 async function watchPolicyViolations(page: Page) {
   await page.addInitScript(() => {

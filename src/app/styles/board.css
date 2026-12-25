@@ -116,7 +116,7 @@
 @media (max-width: 760px) {
   .board-tabs {
     display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 0 0 10px;
-    position: sticky; top: 0; z-index: 5; background: var(--ground); padding: 6px 0;
+    position: sticky; top: 0; z-index: 5; background: var(--page); padding: 6px 0;
   }
   .board-tabs button {
     font: inherit; font-size: 13px; min-height: 44px; padding: 2px 4px; cursor: pointer; color: var(--text-2);
