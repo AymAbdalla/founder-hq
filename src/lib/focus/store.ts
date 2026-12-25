@@ -1,0 +1,125 @@
+import { initialFocus, parseStored, tick, type FocusEvent, type FocusState, type FocusStep } from "./timer";
+
+// Where the focus timer lives in the browser. The timer is kept in the browser's own storage,
+// which every tab of the site shares, so a reload or a second tab shows the same round. Each
+// tab looks at the clock a few times a second and moves the timer on when something is due.
+// The stored timer carries the account it belongs to: another account signing in on the same
+// browser starts with a fresh one and never sees the last one's task.
+
+export type FocusSnap = { state: FocusState; now: number };
+export type FocusStore = {
+  subscribe: (watcher: () => void) => () => void;
+  getSnap: () => FocusSnap;
+  getServerSnap: () => FocusSnap;
+  // Changes the timer: `change` is given the timer as it is now and the moment.
+  act: (change: (state: FocusState, now: number) => FocusStep | FocusState) => void;
+  // Hears what happened (the pop-up is due, a break began), in the tab where it happened.
+  listen: (hearer: (events: FocusEvent[]) => void) => () => void;
+};
+
+const KEY = "hq-focus";
+const LOOK_EVERY_MS = 250;
+const SERVER: FocusSnap = { state: initialFocus(), now: 0 };
+const getServerSnap = () => SERVER;
+
+function stored(): string | null {
+  try {
+    return window.localStorage.getItem(KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function createFocusStore(account: string): FocusStore {
+  // The stored text the current state was read from: undefined until the first look.
+  let text: string | null | undefined;
+  let snap = SERVER;
+  let looking: ReturnType<typeof setInterval> | null = null;
+  const watchers = new Set<() => void>();
+  const hearers = new Set<(events: FocusEvent[]) => void>();
+
+  function read(): FocusState {
+    const now = stored();
+    if (now === text) return snap.state;
+    text = now;
+    if (!now) return initialFocus();
+    try {
+      const kept = JSON.parse(now) as { account?: unknown; state?: unknown } | null;
+      if (kept && kept.account === account) return parseStored(JSON.stringify(kept.state));
+    } catch {
+      // Not a stored timer.
+    }
+    // Someone else's timer, or nothing readable: it is cleared, and this account starts fresh.
+    try {
+      window.localStorage.removeItem(KEY);
+    } catch {
+      // Storage is switched off: the timer still works in this tab.
+    }
+    text = null;
+    return initialFocus();
+  }
+  function write(state: FocusState) {
+    text = JSON.stringify({ account, state });
+    try {
+      window.localStorage.setItem(KEY, text);
+    } catch {
+      // Storage is full or switched off: the timer still works in this tab until it is reloaded.
+    }
+  }
+  function show(state: FocusState, now: number) {
+    const moving = state.phase === "focus" || state.phase === "over" || state.phase === "break";
+    if (state === snap.state && (!moving || Math.floor(now / 1000) === Math.floor(snap.now / 1000))) return;
+    snap = { state, now };
+    watchers.forEach((watcher) => watcher());
+  }
+  const tell = (events: FocusEvent[]) => {
+    if (events.length > 0) hearers.forEach((hearer) => hearer(events));
+  };
+  // Moves the timer on to this moment.
+  function look() {
+    const now = Date.now();
+    const before = read();
+    const step = tick(before, now);
+    if (step.state !== before) write(step.state);
+    show(step.state, now);
+    tell(step.events);
+  }
+
+  return {
+    subscribe(watcher) {
+      watchers.add(watcher);
+      if (watchers.size === 1) {
+        looking = setInterval(look, LOOK_EVERY_MS);
+        window.addEventListener("storage", look);
+        document.addEventListener("visibilitychange", look);
+        look();
+      }
+      return () => {
+        watchers.delete(watcher);
+        if (watchers.size > 0 || looking === null) return;
+        clearInterval(looking);
+        looking = null;
+        window.removeEventListener("storage", look);
+        document.removeEventListener("visibilitychange", look);
+      };
+    },
+    getSnap: () => snap,
+    getServerSnap,
+    act(change) {
+      look();
+      const now = Date.now();
+      const before = read();
+      const result = change(before, now);
+      const step: FocusStep = "events" in result ? result : { state: result, events: [] };
+      if (step.state !== before) write(step.state);
+      show(step.state, now);
+      tell(step.events);
+    },
+    listen(hearer) {
+      hearers.add(hearer);
+      return () => {
+        hearers.delete(hearer);
+      };
+    },
+  };
+}

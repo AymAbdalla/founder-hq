@@ -1,0 +1,114 @@
+/* focus: the focus timer (plan docs/plans/focus-timer.md). A tile in the side menu and a small
+   panel beside it on a computer; a button above the tabs and a sheet from the bottom on a
+   phone; a pop-up when focus time ends. It keeps clear of the scratch pad at every width.
+   No inline styles. */
+
+/* The tile in the side menu. */
+.focus-chip {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; width: 100%;
+  padding: 10px; border: 1px solid var(--rail-line); border-radius: 12px; background: var(--rail-2); color: var(--rail-text);
+  font: inherit; font-size: 13px; text-align: left; cursor: pointer;
+}
+.focus-chip:hover { filter: brightness(1.12); }
+.focus-chip[data-phase="idle"] { background: transparent; color: var(--rail-text-2); }
+.focus-chip[data-phase="idle"]:hover { background: var(--rail-2); color: var(--rail-text); filter: none; }
+.focus-chip[data-asking], .focus-chip[data-phase="breakdone"] { border-color: #8aa8ff; }
+.focus-o-label { font-weight: 600; white-space: nowrap; }
+.focus-o-clock { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+.focus-chip .focus-o-sub { display: block; grid-column: 2 / -1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--rail-text-2); font-size: 12px; }
+.focus-chip .focus-bar { grid-column: 1 / -1; }
+
+/* The bar that fills as the time goes. */
+.focus-bar { display: block; appearance: none; -webkit-appearance: none; width: 100%; height: 4px; border: 0; border-radius: var(--r-pill); overflow: hidden; background: var(--ground-3); color: var(--green); }
+.focus-bar::-webkit-progress-bar { background: var(--ground-3); }
+.focus-bar::-webkit-progress-value { background: var(--green); }
+.focus-bar::-moz-progress-bar { background: var(--green); }
+.focus-chip .focus-bar, .focus-chip .focus-bar::-webkit-progress-bar { background: var(--rail-line); }
+.focus-chip .focus-bar::-webkit-progress-value { background: #8aa8ff; }
+.focus-chip .focus-bar::-moz-progress-bar { background: #8aa8ff; }
+
+/* The phone's button. Hidden on a computer. */
+.focus-pill { display: none; }
+
+/* The panel. On a computer it sits beside the side menu, at the bottom. */
+.focus-panel {
+  position: fixed; left: 244px; bottom: 14px; z-index: 15; width: 360px; max-height: calc(100vh - 28px); overflow: auto;
+  display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid var(--line); border-radius: var(--r-tile);
+  background: var(--ground); color: var(--text); box-shadow: var(--shadow);
+}
+.focus-panel:focus-visible { outline: none; }
+.focus-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.focus-head h2 { margin: 0; padding: 0; border: 0; height: auto; font-size: 14px; font-weight: 600; }
+.focus-x { display: inline-grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 50%; background: transparent; color: var(--text-2); cursor: pointer; }
+.focus-x:hover { background: var(--ground-2); color: var(--text); }
+.focus-note { margin: 0; padding: 10px 12px; border-radius: var(--r-field); background: var(--amber-tint); color: var(--amber); font-size: 13px; }
+.focus-splits { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.focus-split { position: relative; display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-field); cursor: pointer; min-width: 0; }
+.focus-split input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.focus-split:hover { background: var(--ground-2); }
+.focus-split:has(input:checked) { border-color: var(--green); background: var(--green-tint); }
+.focus-split:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+.focus-split-nums { font-weight: 600; font-variant-numeric: tabular-nums; }
+.focus-split-words { font-size: 12px; color: var(--text-2); }
+.focus-own { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.focus-own .focus-hint { grid-column: 1 / -1; }
+.focus-field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--text-2); min-width: 0; }
+.focus-field input, .focus-field select {
+  height: 38px; width: 100%; min-width: 0; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: var(--r-field);
+  background: var(--ground); color: var(--text); font: inherit; font-size: 14px;
+}
+.focus-field input:focus-visible, .focus-field select:focus-visible { outline: none; border-color: var(--focus); box-shadow: 0 0 0 3px var(--green-tint); }
+.focus-check { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; align-self: flex-start; }
+.focus-check input { width: 16px; height: 16px; margin: 0; accent-color: var(--green); }
+.focus-hint { margin: 0; font-size: 12px; color: var(--text-2); }
+.focus-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.focus-where { display: flex; justify-content: space-between; gap: 8px; margin: 0; font-size: 13px; color: var(--text-2); }
+.focus-where > :first-child { font-weight: 600; color: var(--text); }
+.focus-clock { font-size: 44px; line-height: 1.1; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.focus-panel[data-phase="over"] .focus-clock { color: var(--amber); }
+.focus-ready { margin: 0; font-size: 18px; font-weight: 600; }
+.focus-task { margin: 0; font-size: 14px; overflow-wrap: anywhere; }
+.focus-nudge { margin: 0; font-size: 14px; color: var(--text-2); }
+
+/* The pop-up at the end of focus time. */
+.focus-ask { width: min(420px, calc(100vw - 32px)); padding: 22px; border: 0; border-radius: var(--r-tile); background: var(--ground); color: var(--text); box-shadow: var(--shadow); }
+.focus-ask::backdrop { background: rgb(16 26 51 / 0.5); }
+.focus-ask h2 { margin: 0 0 6px; padding: 0; border: 0; height: auto; font-size: 22px; font-weight: 600; }
+.focus-ask-q { margin: 0 0 12px; font-size: 15px; }
+.focus-ask .focus-task { margin-bottom: 12px; color: var(--text-2); }
+.focus-ask .focus-actions { margin-bottom: 12px; }
+.focus-quiet { border-color: transparent; color: var(--text-2); }
+
+/* What just happened, in a line at the top. */
+.focus-toast {
+  position: fixed; top: 14px; left: 50%; translate: -50% 0; z-index: 40; width: max-content; max-width: min(440px, calc(100vw - 28px)); margin: 0;
+  padding: 10px 16px; border-radius: var(--r-field); background: var(--rail); color: var(--rail-text); box-shadow: var(--shadow); font-size: 14px;
+}
+.focus-toast:empty { display: none; }
+
+/* Where the scratch pad slides over a narrow computer screen, the panel moves to the left
+   edge so neither covers the other (the pad is 372px wide; the panel ends at 374px). */
+@media (min-width: 761px) and (max-width: 999px) {
+  .app:has(> .pad[data-sheet]) .focus-panel { left: 14px; }
+}
+
+/* Phone: a button on the left above the tabs (the Note button is on the right), and the
+   panel as a sheet from the bottom. Both step aside while the scratch pad fills the screen. */
+@media (max-width: 760px) {
+  .focus-pill {
+    display: inline-flex; align-items: center; gap: 6px; position: fixed; left: 14px; bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 20;
+    height: 44px; padding: 0 16px; border: 0; border-radius: var(--r-pill); background: var(--rail); color: var(--rail-text);
+    font: inherit; font-size: 14px; cursor: pointer; box-shadow: var(--bar-shadow);
+  }
+  .focus-pill svg.i { width: 14px; height: 14px; }
+  .focus-pill[data-asking], .focus-pill[data-phase="breakdone"] { background: var(--green); color: var(--green-ink); }
+  .focus-panel {
+    left: 0; right: 0; bottom: 0; z-index: 25; width: auto; max-height: 88vh; border-width: 1px 0 0; border-radius: 20px 20px 0 0;
+    padding: 16px 16px calc(18px + env(safe-area-inset-bottom));
+  }
+  .focus-x, .focus-panel .btn, .focus-ask .btn { min-height: 44px; }
+  .focus-x { width: 44px; }
+  .focus-field input, .focus-field select { height: 44px; font-size: 16px; }
+  .focus-check { min-height: 44px; }
+  .app:has(> .pad[data-sheet]) .focus-pill, .app:has(> .pad[data-sheet]) .focus-panel { display: none; }
+}
