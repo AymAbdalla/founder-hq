@@ -1,11 +1,12 @@
 // Draws the app icon pictures in public/icons/ from one description, so every size matches.
 // Run with: node scripts/make-icons.mjs
 // The picture is the brand mark: four rounded squares, the last one lit, on the menu's navy.
-// Colours are look D's: the rail navy, the mark's dim blue and its lit blue (src/app/globals.css).
+// Colours are look D's: the rail navy and the mark's lit blue (src/app/globals.css). The dim blue
+// is a step lighter than the menu's, so the three dim squares still show at tab size.
 import { chromium } from "@playwright/test";
 
 const NAVY = "#101a33";
-const DIM = "#3a4a73";
+const DIM = "#4d5f8f";
 const LIT = "#8aa8ff";
 
 // inset: gap from the edge to the squares. side: one square. Both as a share of the width.
