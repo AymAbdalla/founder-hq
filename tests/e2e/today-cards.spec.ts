@@ -212,7 +212,7 @@ test.describe("Today cards", () => {
     expect((await titleLinks(undated)).sort()).toEqual(["Add barcode scanning", LONG].sort());
   });
 
-  test("a project card opens its page: project colour and name, Overdue, Today, No date folded, add box preselected, no project chip", async () => {
+  test("a project card opens its page: project colour and name, Start here with reasons, two closed groups, add box preselected, no project chip (check 115)", async () => {
     await page.goto("/");
     await card(page, "Pocket Pantry").click();
     await expect(page).toHaveURL(/\/today\/project\/[0-9a-f-]{36}$/);
@@ -220,18 +220,28 @@ test.describe("Today cards", () => {
     await expect(head).toBeVisible();
     await expect(page.locator(".page-head .pc-dot[data-pc='blue']")).toHaveCount(1);
     await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText("Today");
-    expect(await titleLinks(group(page, "Overdue"))).toEqual(["Fix duplicate items after syncing"]);
-    await expect(group(page, "Overdue").getByRole("heading")).toHaveClass(/overdue/);
-    expect((await titleLinks(group(page, "Today"))).sort()).toEqual(["Send the beta build", "Ship the new icon"]);
-    const undated = foldOf(page, "No date");
-    expect(await undated.evaluate((d) => (d as HTMLDetailsElement).open)).toBe(false);
-    await expect(undated.locator("summary")).toContainText("1");
-    expect(await titleLinks(undated)).toEqual(["Add barcode scanning"]);
-    // The project chip is hidden; the add box has the project chosen; nothing upcoming shows.
+    // Start here: the task that frees another comes first, then the overdue one, then the one
+    // due today. Each says why. "Announce the release" waits, so it is not suggested.
+    const start = group(page, "Start here");
+    expect(await titleLinks(start)).toEqual(["Send the beta build", "Fix duplicate items after syncing", "Ship the new icon"]);
+    await expect(start.locator(".tc-why")).toHaveText(["Frees 1 task · Due today", "Overdue · High priority", "Due today"]);
+    await expect(group(page, "Also today")).toHaveCount(0);
+    const holding = foldOf(page, "Holding others up");
+    expect(await holding.evaluate((d) => (d as HTMLDetailsElement).open)).toBe(false);
+    expect(await titleLinks(holding)).toEqual(["Send the beta build"]);
+    // All open tasks is closed and lists every open item of the project: waiting, undated,
+    // upcoming and the idea too.
+    const all = foldOf(page, "All open tasks");
+    expect(await all.evaluate((d) => (d as HTMLDetailsElement).open)).toBe(false);
+    await expect(all.locator("summary")).toContainText("7");
+    expect((await titleLinks(all)).sort()).toEqual(
+      ["Add barcode scanning", "Announce the release", "Fix duplicate items after syncing", "Plan the summer release", "Send the beta build", "Ship the new icon", "Suggest recipes from leftovers"].sort(),
+    );
+    // The project chip is hidden; the add box has the project chosen.
     await expect(page.locator("a.proj")).toHaveCount(0);
     await expect(page.getByRole("form", { name: "Add an item" }).getByLabel("Project")).toHaveValue(await projectId(email, "Pocket Pantry"));
-    await expect(page.getByRole("main")).not.toContainText("Plan the summer release");
-    await expect(page.getByRole("main")).not.toContainText("Announce the release");
+    await expect(start).not.toContainText("Plan the summer release");
+    await expect(start).not.toContainText("Announce the release");
   });
 
   test("the No project card page lists loose items with the add box", async () => {

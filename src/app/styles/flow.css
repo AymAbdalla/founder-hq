@@ -1,0 +1,18 @@
+/* A project's flow chart (spec P73). The drawing scrolls inside its own box, so the page never
+   scrolls sideways; the list under it carries the same content. */
+.flowbox { border: 1px solid var(--line); border-radius: 8px; background: var(--ground-2); overflow: auto; max-width: 100%; padding: 8px; margin: 12px 0 18px; }
+.flow { display: block; }
+.flow-edge { fill: none; stroke: var(--line-strong); stroke-width: 1.5; }
+.flow-edge.done { stroke: var(--green); }
+.flow-node rect { fill: var(--ground); stroke: var(--line-strong); stroke-width: 1; }
+.flow-node[data-s="done"] rect { fill: var(--green-tint); stroke: var(--green); }
+.flow-node[data-s="waiting"] rect { stroke-dasharray: 4 3; }
+.flow-node[data-s="doing"] rect { stroke: var(--text); stroke-width: 2; }
+.flow-node[data-other] rect { fill: var(--ground-3); }
+.flow-node text { font-family: inherit; }
+.flow-title { font-size: 12px; font-weight: 600; fill: var(--text); }
+.flow-state { font-size: 11px; fill: var(--text-3); }
+.flow-node:hover rect, .flow-node:focus-visible rect { stroke: var(--green); stroke-width: 2; }
+.flow-node:focus-visible { outline: none; }
+.flow-list .flow-after { font-size: 13px; color: var(--text-3); margin-left: 8px; }
+.flow-list h2 .n { margin-left: 8px; font-weight: 400; color: var(--text-3); font-variant-numeric: tabular-nums; }

@@ -10,6 +10,8 @@ const VIEWS = [
   { path: "/calendar", name: "Calendar" },
   { path: "/daily", name: "Daily" },
   { path: "/achievements", name: "Achievements" },
+  { path: "/notes", name: "Scratch pad" },
+  { path: "/stats", name: "Stats" },
   { path: "/inbox", name: "Inbox" },
   { path: "/projects", name: "Projects" },
   { path: "/plans", name: "Plans" },
@@ -21,8 +23,9 @@ const PLACEHOLDERS = VIEWS.filter((v) => v.path === "/plans");
 const SIGNED_IN_ONLY = VIEWS.slice(1);
 // A phone keeps five tabs. Board and Calendar are reached from the switch at the top of Today
 // (plan slice 26), Daily and Achievements from their cards there; the Today tab stays marked
-// while one of them is open.
-const TABS = VIEWS.filter((v) => v.path !== "/board" && v.path !== "/calendar" && v.path !== "/daily" && v.path !== "/achievements");
+// while one of them is open. The scratch pad is reached from the Note button on every page.
+// Stats is reached from a link on Today.
+const TABS = VIEWS.filter((v) => !["/board", "/calendar", "/daily", "/achievements", "/notes", "/stats"].includes(v.path));
 const DARK_GROUND = "rgb(16, 19, 18)";
 const LIGHT_GROUND = "rgb(255, 255, 255)";
 
@@ -36,7 +39,7 @@ async function watchPolicyViolations(page: Page) {
 const violations = (page: Page) => page.evaluate(() => (window as unknown as { __csp: string[] }).__csp);
 const background = (page: Page) => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
 
-test("desktop: the main menu has nine links and marks the current page", async ({ page }) => {
+test("desktop: the main menu has eleven links and marks the current page", async ({ page }) => {
   await signInNewAccount(page, "frame-nav");
   for (const view of VIEWS) {
     await page.goto(view.path);
@@ -123,7 +126,7 @@ test("keyboard: Tab reaches the menu links and the focused link shows an outline
   await page.goto("/inbox");
   const nav = page.getByRole("navigation", { name: "Main" });
   const reached = new Set<string>();
-  for (let i = 0; i < 12 && reached.size < VIEWS.length; i++) {
+  for (let i = 0; i < 14 && reached.size < VIEWS.length; i++) {
     await page.keyboard.press("Tab");
     const info = await page.evaluate(() => {
       const el = document.activeElement as HTMLElement;

@@ -80,8 +80,12 @@ test("an item due yesterday is overdue in Today; a dateless idea is only in Ever
   await page.reload();
   await expect(page.getByRole("main").getByRole("listitem").filter({ hasText: "Offer gift cards" })).toHaveCount(0);
   await card.click();
-  await expect(row(group(page, "Overdue"), "Send the Friday invoices")).toBeVisible();
-  await expect(page.getByRole("main")).not.toContainText("Offer gift cards");
+  // A project card opens on Start here (slice 45): the overdue item, with its reason in words.
+  await expect(row(group(page, "Start here"), "Send the Friday invoices")).toContainText("Overdue");
+  // The idea is not suggested and not counted. It is only inside the closed "All open tasks"
+  // group, which lists every open item of the project (check 115).
+  await expect(group(page, "Start here")).not.toContainText("Offer gift cards");
+  await expect(page.getByText("Offer gift cards")).toBeHidden();
   await page.goto("/everything");
   await expect(row(everything(page), "Offer gift cards")).toBeVisible();
 });

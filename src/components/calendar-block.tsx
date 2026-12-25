@@ -2,6 +2,9 @@
 
 import { useRef } from "react";
 import { MAX_DATE, MIN_DATE, dueOnLabel, shortDayLabel, stepDate } from "@/lib/calendar";
+import type { CardLink } from "@/lib/items/board";
+import type { ItemState } from "@/lib/items/input";
+import { FLOW_LABEL, type FlowStatus } from "@/lib/items/links";
 import type { ProjectColor } from "@/lib/projects/colors";
 import { AppLink } from "./app-link";
 
@@ -12,6 +15,11 @@ export type CalendarCard = {
   date: string;
   time: string | null;
   done: boolean;
+  // The stored state, the reference and the links, for the state word and the side panel.
+  state: ItemState;
+  ref: string;
+  waitsOn: CardLink[];
+  holdsUp: CardLink[];
   priority: "high" | "medium" | "low" | null;
   project: string | null;
   color: ProjectColor | null;
@@ -22,6 +30,9 @@ const PRIORITY_WORD = { high: "High", medium: "Medium", low: "Low" } as const;
 
 type BlockProps = {
   card: CalendarCard;
+  // Waiting, Ready, Doing or Done, worked out from the state and the links.
+  status: FlowStatus;
+  onOpen: (id: string) => void;
   today: string;
   days: string[];
   late: boolean;
@@ -35,11 +46,11 @@ type BlockProps = {
   onKeyDown: (e: React.KeyboardEvent) => void;
 };
 
-// A task on the calendar: a colour bar for its project, the title (a link to the task), the
-// project's name, the priority as a shape and a word, the time, and "Done" or the old due date
-// in words. "Move" opens a panel of buttons, so a move never depends on dragging. Before the
+// A task on the calendar: a colour bar for its project, the title (it opens the side panel, and
+// is a link to the task), the project's name, the priority as a shape and a word, the time, its
+// state in words (Waiting, Ready, Doing or Done) and, when late, the old due date in words. "Move" opens a panel of buttons, so a move never depends on dragging. Before the
 // browser code loads, each button is a plain form that saves through the server.
-export function CalendarBlock({ card, today, days, late, dragging, hydrated, formAction, onMove, onBadDate, onDragStart, onDragEnd, onKeyDown }: BlockProps) {
+export function CalendarBlock({ card, status, onOpen, today, days, late, dragging, hydrated, formAction, onMove, onBadDate, onDragStart, onDragEnd, onKeyDown }: BlockProps) {
   const panel = useRef<HTMLDetailsElement>(null);
   const before = stepDate(card.date, -1);
   const after = stepDate(card.date, 1);
@@ -74,7 +85,18 @@ export function CalendarBlock({ card, today, days, late, dragging, hydrated, for
       onDragEnd={onDragEnd}
     >
       <span className="cal-stripe" aria-hidden="true" />
-      <AppLink className="cal-title" href={`/items/${card.id}`}>
+      <AppLink
+        className="cal-title"
+        href={`/items/${card.id}`}
+        aria-haspopup="dialog"
+        onClick={(e) => {
+          // A plain click opens the side panel (the same one as the board). With a modifier
+          // key, or before the page's code has loaded, the link goes to the task's own page.
+          if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+          e.preventDefault();
+          onOpen(card.id);
+        }}
+      >
         {card.title}
       </AppLink>
       <p className="cal-meta">
@@ -87,7 +109,13 @@ export function CalendarBlock({ card, today, days, late, dragging, hydrated, for
         )}
         {card.time && <span className="cal-time">{card.time}</span>}
         {card.reminder && <span className="cal-tag">Reminder</span>}
-        {card.done && <span className="cal-done">Done</span>}
+        {card.done ? (
+          <span className="cal-done">Done</span>
+        ) : (
+          <span className="cal-state" data-s={status}>
+            {FLOW_LABEL[status]}
+          </span>
+        )}
         {late && <span className="cal-due">{dueOnLabel(card.date, today)}</span>}
       </p>
       <details

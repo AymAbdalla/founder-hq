@@ -80,8 +80,10 @@ test("Try the demo, by keyboard, lands on Today with sample items and the banner
   // The done-work grid has finished work to show (7 items were finished over the last weeks).
   await expect(page.getByRole("img", { name: /^7 done in the last year/ })).toBeVisible();
   await pantry.click();
-  await expect(page.getByRole("region", { name: "Overdue", exact: true }).getByText(OVERDUE_TITLE)).toBeVisible();
-  await expect(page.getByRole("region", { name: "Today", exact: true }).getByRole("listitem")).not.toHaveCount(0);
+  // A project card opens on Start here (slice 45): the overdue item is there, and says so.
+  const start = page.getByRole("region", { name: "Start here", exact: true });
+  await expect(start.getByRole("listitem").filter({ hasText: OVERDUE_TITLE })).toContainText("Overdue");
+  await expect(start.getByRole("listitem")).not.toHaveCount(0);
 
   await page.goto("/projects");
   for (const name of SAMPLE_PROJECTS) await expect(page.getByRole("region", { name: "Projects" }).getByText(name)).toBeVisible();

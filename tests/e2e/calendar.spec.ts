@@ -258,15 +258,20 @@ test("a block shows its project, priority in words, time, Done and Reminder; emp
   await expect(main(page)).not.toContainText("Next week task");
 });
 
-test("tapping a block's title opens the task", async ({ page }) => {
+test("tapping a block's title opens the side panel, and its Open task link opens the task", async ({ page }) => {
   await withSample(page, "cal-open");
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(THREE);
   const link = page.getByRole("link", { name: "Plan the offsite", exact: true });
   await expect(link).toHaveAttribute("href", /^\/items\/[0-9a-f-]{36}$/);
+  // Since slice 46 the title opens the side panel; the link itself still points at the task.
   await link.click();
+  const panel = page.getByRole("complementary", { name: "Task details: Plan the offsite" });
+  await expect(panel).toBeVisible();
+  await noSideways(page, 390, "phone calendar with the panel open");
+  await panel.getByRole("link", { name: "Open task" }).click();
   await expect(page).toHaveURL(/\/items\/[0-9a-f-]{36}$/);
-  await expect(page.getByRole("heading", { name: "Plan the offsite" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Plan the offsite" })).toBeVisible();
 });
 
 test("an empty period says so in words", async ({ page }) => {
@@ -715,4 +720,103 @@ test("the calendar runs under the content policy without violations", async ({ p
 test("signed-out visits go to sign-in", async ({ page }) => {
   await page.goto(THREE);
   await expect(page).toHaveURL(/\/sign-in$/);
+});
+
+// Plan slice 46 (spec P56, check 116): frozen day names, state words, and the board's side panel.
+test("the day names stay put while the days scroll; a state set in the calendar's panel shows on the board, and back (check 116)", async ({ page }) => {
+  // Forty rows are seeded one statement at a time, which is slow beside other tests.
+  test.setTimeout(90_000);
+  const email = await signInNewAccount(page, "cal-panel");
+  seed(email, [
+    ...Array.from({ length: 30 }, (_, i) => ({ title: `Busy day task ${String(i + 1).padStart(2, "0")}`, date: WED })),
+    { title: "Order the fabric", date: "2031-03-11" },
+    { title: "Sew the kite", date: "2031-03-13" },
+  ]);
+  const id = (title: string) => `(select id from public.items where account_id = ${owner(email)} and title = ${sqlText(title)})`;
+  localSql(`insert into public.item_waits (account_id, item_id, waits_on_id) values (${owner(email)}, ${id("Sew the kite")}, ${id("Order the fabric")})`);
+  await page.goto(WEEK);
+  await settle(page);
+
+  // Scroll the days: every day's name stays where it was, and the page itself does not move.
+  const names = async () => Promise.all([WED, "2031-03-11", "2031-03-13"].map(async (d) => (await day(page, d).getByRole("heading").boundingBox())!.y));
+  const before = await names();
+  const scroller = page.locator(".cal-days");
+  expect(await scroller.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+  await scroller.evaluate((el) => el.scrollTo(0, el.scrollHeight));
+  await expect(blockIn(page, "Busy day task 30")).toBeInViewport();
+  expect(await names()).toEqual(before);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  await scroller.evaluate((el) => el.scrollTo(0, 0));
+
+  // Each task says its state in words.
+  await expect(blockIn(page, "Sew the kite")).toContainText("Waiting");
+  await expect(blockIn(page, "Order the fabric")).toContainText("Ready");
+
+  // The title opens the same side panel as the board. Start the waiting task from it.
+  await blockIn(page, "Sew the kite").getByRole("link", { name: "Sew the kite" }).click();
+  const panel = page.getByRole("complementary", { name: "Task details: Sew the kite" });
+  await expect(panel.getByRole("region", { name: /^Waiting on/ }).getByRole("link", { name: "Order the fabric" })).toBeVisible();
+  await expect(panel.getByRole("link", { name: "Open task" })).toHaveAttribute("href", /\/items\/[0-9a-f-]{36}$/);
+  await panel.getByRole("button", { name: "Start anyway" }).click();
+  await expect(status(page)).toHaveText("Moved “Sew the kite” to Doing. It still waits on 1 task.");
+  await expect(blockIn(page, "Sew the kite")).toContainText("Doing");
+  await page.keyboard.press("Escape");
+  await expect(panel).toHaveCount(0);
+
+  // The board shows it under Doing.
+  await page.getByRole("navigation", { name: "View" }).getByRole("link", { name: "Board" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Board" })).toBeVisible();
+  const doing = page.getByRole("region", { name: /^Doing/ });
+  await expect(doing.getByRole("listitem").filter({ hasText: "Sew the kite" })).toBeVisible();
+
+  // And the other way round: finish the blocker on the board, and the calendar says Done.
+  await page.getByRole("button", { name: "Move “Order the fabric” to Done", exact: true }).click();
+  await expect(page.getByRole("region", { name: /^Done/ }).getByRole("listitem").filter({ hasText: "Order the fabric" })).toBeVisible();
+  // The board says Saving until the move has landed; leave once it stops saying so.
+  await expect(page.getByText("Saving", { exact: true })).toHaveCount(0);
+  await page.goto(WEEK);
+  await expect(blockIn(page, "Order the fabric")).toContainText("Done");
+  await expect(blockIn(page, "Sew the kite")).toContainText("Doing");
+});
+
+test("on a phone the name of the day being read stays at the top while the page scrolls", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 700 });
+  const email = await signInNewAccount(page, "cal-phone-sticky");
+  seed(email, Array.from({ length: 20 }, (_, i) => ({ title: `Long day task ${i + 1}`, date: WED })));
+  await page.goto(THREE);
+  await settle(page);
+  await blockIn(page, "Long day task 12").scrollIntoViewIfNeeded();
+  await page.mouse.wheel(0, 300);
+  const name = day(page, WED).getByRole("heading");
+  await expect(name).toBeInViewport();
+  expect((await name.boundingBox())!.y).toBeLessThan(5);
+  await noSideways(page, 390, "phone calendar");
+});
+
+// Fix after the first independent check of slices 42 to 48.
+test("a calendar left open shows a change made elsewhere when its tab is returned to (spec P56)", async ({ page }) => {
+  const email = await signInNewAccount(page, "cal-return");
+  seed(email, [{ title: "Order the fabric", date: "2031-03-11" }]);
+  await page.goto(WEEK);
+  await settle(page);
+  await expect(blockIn(page, "Order the fabric")).toContainText("Ready");
+  localSql(`update public.items set state = 'doing', due_date = '2031-03-13' where account_id = ${owner(email)}`);
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await expect(day(page, "2031-03-13").locator(".cal-block").filter({ hasText: "Order the fabric" })).toContainText("Doing");
+  await expect(day(page, "2031-03-11").locator(".cal-block")).toHaveCount(0);
+});
+
+// Fix after the recheck: Back must not show the calendar as it was.
+test("going back to the calendar with the Back button shows a change made elsewhere", async ({ page }) => {
+  const email = await signInNewAccount(page, "cal-back");
+  seed(email, [{ title: "Order the fabric", date: "2031-03-11" }]);
+  await page.goto(WEEK);
+  await settle(page);
+  await blockIn(page, "Order the fabric").getByRole("link", { name: "Order the fabric" }).click();
+  await page.getByRole("complementary", { name: "Task details: Order the fabric" }).getByRole("link", { name: "Open task" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Order the fabric" })).toBeVisible();
+  localSql(`update public.items set state = 'doing', due_date = '2031-03-13' where account_id = ${owner(email)}`);
+  await page.goBack();
+  await expect(day(page, "2031-03-13").locator(".cal-block").filter({ hasText: "Order the fabric" })).toContainText("Doing");
+  await expect(day(page, "2031-03-11").locator(".cal-block")).toHaveCount(0);
 });

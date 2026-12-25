@@ -78,6 +78,7 @@ export default async function ProjectPage({
 
       <div className="actions">
         <AppLink href={`/projects/${project.id}/edit`} className="btn btn-small">Edit</AppLink>
+        <AppLink href={`/projects/${project.id}/flow`} className="btn btn-small">Flow chart</AppLink>
         {project.status === "active" && statusButton("paused", "Pause")}
         {project.status === "paused" && statusButton("active", "Resume")}
         {project.status !== "archived" && statusButton("archived", "Archive")}

@@ -63,6 +63,20 @@ const PATHS = {
       <rect x="10.6" y="2.5" width="3.4" height="9" rx=".8" />
     </>
   ),
+  note: (
+    <>
+      <path d="M3.5 2.5h9a1 1 0 0 1 1 1v6l-4 4h-6a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1z" />
+      <path d="M13.5 9.5h-3a1 1 0 0 0-1 1v3M5.2 5.5h5.6M5.2 8h3.4" />
+    </>
+  ),
+  stats: (
+    <>
+      <path d="M2.5 13.5h11" />
+      <rect x="3.5" y="8" width="2.2" height="4" rx=".5" />
+      <rect x="6.9" y="4.5" width="2.2" height="7.5" rx=".5" />
+      <rect x="10.3" y="6.5" width="2.2" height="5.5" rx=".5" />
+    </>
+  ),
   calendar: (
     <>
       <rect x="2.5" y="3" width="11" height="10.5" rx="2" />

@@ -1,6 +1,7 @@
 import { connection } from "next/server";
 import { AddItem } from "@/components/add-item";
 import { AppFrame } from "@/components/app-frame";
+import { AppLink } from "@/components/app-link";
 import { FirstProject } from "./first-project";
 import { DoneGrid } from "@/components/done-grid";
 import { AchievementsCard } from "@/components/achievements-card";
@@ -58,6 +59,10 @@ export default async function Home() {
         <DailyCard />
         <AchievementsCard />
       </div>
+      <p className="today-more">
+        <AppLink href="/stats">Stats</AppLink>
+        <span>Where the work went, what is stuck and what to do first.</span>
+      </p>
       <AddItem projects={projects} />
       {!open.ok && (
         <p role="alert" className="alert">

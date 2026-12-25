@@ -363,6 +363,8 @@ svg.status .bars { stroke: var(--text-3); stroke-width: 1.5; stroke-linecap: rou
 .row .title:hover { text-decoration: underline; text-underline-offset: 3px; }
 .row .waiting { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; color: var(--amber); }
 .row .waiting svg.i { width: 13px; height: 13px; }
+.row .holding { font-size: 13px; color: var(--green); margin-left: 8px; }
+.row .waiting + .holding { margin-left: 10px; }
 .row .kind { color: var(--text-3); display: inline-flex; }
 .row .proj { color: var(--text-3); font-size: 13px; text-decoration: none; white-space: nowrap; max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
 .row .proj:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
@@ -408,9 +410,9 @@ svg.status .bars { stroke: var(--text-3); stroke-width: 1.5; stroke-linecap: rou
 
 .waits { margin-top: 28px; max-width: 720px; }
 .waits .row { gap: 10px; }
-.wait-add { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0 6px; }
-.wait-add label { font-size: 13px; font-weight: 550; }
-.wait-add select { max-width: 100%; }
+.wait-add, .hold-add { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0 6px; }
+.wait-add label, .hold-add label { font-size: 13px; font-weight: 550; }
+.wait-add select, .hold-add select { max-width: 100%; }
 .link-btn { border: 0; background: none; padding: 4px 2px; color: var(--text-3); cursor: pointer; font: inherit; font-size: 13px; }
 .link-btn:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
 
@@ -444,8 +446,8 @@ svg.status .bars { stroke: var(--text-3); stroke-width: 1.5; stroke-linecap: rou
 .page-head h1, .crumbs, .facts > *, .lede, .pname a, .pname .sum, .empty-row, .choice legend, .alert, .form-alert { overflow-wrap: anywhere; }
 .ptable { width: 100%; }
 .pname > span { min-width: 0; }
-.chip-select, .wait-add select, .field select { text-overflow: ellipsis; }
-.wait-add select { min-width: 0; flex: 1 1 200px; }
+.chip-select, .wait-add select, .hold-add select, .field select { text-overflow: ellipsis; }
+.wait-add select, .hold-add select { min-width: 0; flex: 1 1 200px; }
 
 /* Views (slice 8): done-work grid, 7-day strips, Everything filters, Inbox move, skip link */
 .skip { position: absolute; left: 12px; top: -48px; z-index: 20; background: var(--ground); color: var(--text); border: 1px solid var(--line-strong); border-radius: 8px; padding: 8px 12px; font-weight: 550; }

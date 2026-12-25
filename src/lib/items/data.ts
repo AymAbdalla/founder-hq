@@ -5,7 +5,7 @@ import type { ProjectColor } from "@/lib/projects/colors";
 import type { ProjectStatus } from "@/lib/projects/input";
 import { allRows } from "@/lib/supabase/all-rows";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import type { ItemInput, ItemKind, ItemState, Priority } from "./input";
+import { isItemId, type ItemInput, type ItemKind, type ItemState, type Priority } from "./input";
 import { isWaiting } from "./views";
 
 // Thin database calls for items and their "waits on" links. They run as the signed-in user, so
@@ -23,10 +23,13 @@ export type Item = {
   due_date: string | null;
   due_time: string | null; // 'HH:MM'
   done_at: string | null;
+  // When the item last entered Doing; empty in any other state. Set by the database.
+  doing_since: string | null;
   created_at: string;
   updated_at: string;
   project: { id: string; name: string; status: ProjectStatus; color: ProjectColor | null } | null;
   waitsOn: WaitRef[]; // every item this one waits on, done or not, ordered by title
+  holdsUp: WaitRef[]; // every item that waits on this one, done or not, ordered by title
 };
 export type ItemResult<T> = { ok: true; value: T } | { ok: false; message: string };
 
@@ -34,10 +37,9 @@ export { isWaiting };
 
 export type ItemFilter = { project?: string; inbox?: boolean; open?: boolean; doneSince?: string };
 
-const COLUMNS = "id, project_id, kind, priority, state, ref_number, title, notes, due_date, due_time, done_at, created_at, updated_at, project:projects(id,name,status,color)";
+const COLUMNS = "id, project_id, kind, priority, state, ref_number, title, notes, due_date, due_time, done_at, doing_since, created_at, updated_at, project:projects(id,name,status,color)";
 const GENERIC_FAILURE = "Couldn't save the item. Try again.";
 const MISSING_ITEM = "That item doesn't exist.";
-const CHUNK = 100;
 
 type Failed = { ok: false; message: string };
 function failure(action: string, error: { code?: string }, message = GENERIC_FAILURE): Failed {
@@ -45,52 +47,52 @@ function failure(action: string, error: { code?: string }, message = GENERIC_FAI
   return { ok: false, message };
 }
 
-type Row = Omit<Item, "waitsOn" | "due_time" | "project"> & {
+type Row = Omit<Item, "waitsOn" | "holdsUp" | "due_time" | "project"> & {
   due_time: string | null;
   project: Item["project"] | Item["project"][];
 };
 
-function shape(row: Row, waitsOn: WaitRef[]): Item {
+function shape(row: Row, links?: Links): Item {
   const project = Array.isArray(row.project) ? (row.project[0] ?? null) : row.project;
-  return { ...row, project, due_time: row.due_time ? row.due_time.slice(0, 5) : null, waitsOn };
-}
-
-function chunks<T>(list: T[]): T[][] {
-  const out: T[][] = [];
-  for (let i = 0; i < list.length; i += CHUNK) out.push(list.slice(i, i + CHUNK));
-  return out;
+  return { ...row, project, due_time: row.due_time ? row.due_time.slice(0, 5) : null, waitsOn: links?.waits.get(row.id) ?? [], holdsUp: links?.holds.get(row.id) ?? [] };
 }
 
 type Db = Awaited<ReturnType<typeof createSupabaseServerClient>>;
 
-type WaitRow = { item_id: string; blocker: { id: string; title: string; done_at: string | null } | null };
+type LinkEnd = { id: string; title: string; done_at: string | null } | null;
+type WaitRow = { blocker: LinkEnd; waiter: LinkEnd };
+// Both directions of every link: what each item waits on, and what waits on each item.
+type Links = { waits: Map<string, WaitRef[]>; holds: Map<string, WaitRef[]> };
 
-// Looks up what items wait on, in one request per 1,000 links: each link comes with its
-// blocker's title and done state. With `ids`, only links from those items; without, every
-// link the account has, so a list can load its waits at the same time as its items.
-async function loadWaits(db: Db, ids?: string[]): Promise<{ map: Map<string, WaitRef[]> } | { error: { code?: string } }> {
-  const map = new Map<string, WaitRef[]>();
-  if (ids && ids.length === 0) return { map };
-  for (const part of ids ? chunks(ids) : [null]) {
-    const { data, error } = await allRows<WaitRow>((from, to) => {
-      let query = db.from("item_waits").select("item_id, blocker:items!waits_on_id(id, title, done_at)", { count: "exact" });
-      if (part) query = query.in("item_id", part);
-      return query.order("item_id").order("waits_on_id").range(from, to) as unknown as PromiseLike<{
-        data: WaitRow[] | null;
-        error: { code?: string } | null;
-        count: number | null;
-      }>;
-    });
-    if (error) return { error };
-    for (const link of data) {
-      if (!link.blocker) continue;
-      const list = map.get(link.item_id) ?? [];
-      list.push({ id: link.blocker.id, title: link.blocker.title, done: link.blocker.done_at !== null });
-      map.set(link.item_id, list);
-    }
+const ref = (end: NonNullable<LinkEnd>): WaitRef => ({ id: end.id, title: end.title, done: end.done_at !== null });
+
+// Looks up the links, in one request per 1,000: each link comes with both items' titles and
+// done state. With `id`, only links that touch that item (it waits, or is waited on); without,
+// every link the account has, so a list can load its links at the same time as its items.
+async function loadLinks(db: Db, id?: string): Promise<Links | { error: { code?: string } }> {
+  const links: Links = { waits: new Map(), holds: new Map() };
+  const { data, error } = await allRows<WaitRow>((from, to) => {
+    let query = db.from("item_waits").select("blocker:items!waits_on_id(id, title, done_at), waiter:items!item_id(id, title, done_at)", { count: "exact" });
+    if (id) query = query.or(`item_id.eq.${id},waits_on_id.eq.${id}`);
+    return query.order("item_id").order("waits_on_id").range(from, to) as unknown as PromiseLike<{
+      data: WaitRow[] | null;
+      error: { code?: string } | null;
+      count: number | null;
+    }>;
+  });
+  if (error) return { error };
+  const push = (map: Map<string, WaitRef[]>, key: string, value: WaitRef) => {
+    const list = map.get(key);
+    if (list) list.push(value);
+    else map.set(key, [value]);
+  };
+  for (const link of data) {
+    if (!link.blocker || !link.waiter) continue;
+    push(links.waits, link.waiter.id, ref(link.blocker));
+    push(links.holds, link.blocker.id, ref(link.waiter));
   }
-  for (const list of map.values()) list.sort((x, y) => x.title.localeCompare(y.title));
-  return { map };
+  for (const map of [links.waits, links.holds]) for (const list of map.values()) list.sort((x, y) => x.title.localeCompare(y.title));
+  return links;
 }
 
 export async function listItems(filter: ItemFilter = {}): Promise<ItemResult<Item[]>> {
@@ -110,11 +112,11 @@ export async function listItems(filter: ItemFilter = {}): Promise<ItemResult<Ite
       .range(from, to);
   };
   // Items and every wait link at the same time: one trip to the database instead of two.
-  const [{ data, error }, waits] = await Promise.all([allRows(page), loadWaits(db)]);
+  const [{ data, error }, links] = await Promise.all([allRows(page), loadLinks(db)]);
   if (error) return failure("list", error);
   const rows = data as unknown as Row[];
-  if ("error" in waits) return failure("list_waits", waits.error);
-  return { ok: true, value: rows.map((r) => shape(r, waits.map.get(r.id) ?? [])) };
+  if ("error" in links) return failure("list_waits", links.error);
+  return { ok: true, value: rows.map((r) => shape(r, links)) };
 }
 
 export type DoneEntry = { id: string; project_id: string | null; title: string; done_at: string };
@@ -139,11 +141,11 @@ export async function getItem(id: string): Promise<ItemResult<Item | null>> {
   const db = await createSupabaseServerClient();
   // The item and its wait links at the same time. Another account's item id finds no links,
   // because row-level security hides them, and the item itself comes back empty.
-  const [{ data, error }, waits] = await Promise.all([db.from("items").select(COLUMNS).eq("id", id).maybeSingle(), loadWaits(db, [id])]);
+  const [{ data, error }, links] = await Promise.all([db.from("items").select(COLUMNS).eq("id", id).maybeSingle(), isItemId(id) ? loadLinks(db, id) : Promise.resolve<Links>({ waits: new Map(), holds: new Map() })]);
   if (error) return failure("get", error);
   if (!data) return { ok: true, value: null };
-  if ("error" in waits) return failure("get_waits", waits.error);
-  return { ok: true, value: shape(data as unknown as Row, waits.map.get(id) ?? []) };
+  if ("error" in links) return failure("get_waits", links.error);
+  return { ok: true, value: shape(data as unknown as Row, links) };
 }
 
 // Checks the chosen project exists and, when moving into it, is not archived.
@@ -164,7 +166,7 @@ export async function createItem(input: ItemInput): Promise<ItemResult<Item>> {
   const db = await createSupabaseServerClient();
   const { data, error } = await db.from("items").insert(input).select(COLUMNS).single();
   if (error) return failure("create", error);
-  return { ok: true, value: shape(data as unknown as Row, []) };
+  return { ok: true, value: shape(data as unknown as Row) };
 }
 
 export async function updateItem(id: string, input: ItemInput): Promise<ItemResult<Item>> {
