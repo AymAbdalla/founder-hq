@@ -230,6 +230,34 @@ test("Undo leaves the task alone when I changed the notes after the tool did", a
   await expect(page.locator("#item-notes")).toHaveValue("My own words now");
 });
 
+// Fixes after the independent check.
+test("refused calls use up the minute's limit, so a tool cannot hammer HQ with bad requests for free", async ({ page, baseURL }) => {
+  await signInNewAccount(page, "agent-refused-count");
+  await nameProject(page, "Harbor Lights");
+  const key = await connect(page, "Noisy tool");
+  for (let i = 0; i < 20; i++) expect((await call(baseURL!, key, "add_note", { ref: "HQ-999", text: "no such task" })).text).toContain("No such task or project");
+  const good = await call(baseURL!, key, "add_task", { title: "A real task" });
+  expect(good.isError).toBe(true);
+  expect(good.text).toMatch(/slow down/i);
+  // Reading has its own allowance and still works.
+  expect((await call(baseURL!, key, "list_projects")).isError).toBe(false);
+});
+
+test("a right key still works from an address that sent 20 wrong ones, which are told to wait", async ({ page, baseURL }) => {
+  await signInNewAccount(page, "agent-shared-address");
+  const key = await connect(page, "Good neighbour");
+  // An address of its own, so other tests' wrong keys do not count here.
+  const address = `203.0.113.${1 + Math.floor(Math.random() * 250)}`;
+  const send = (k: string) =>
+    fetch(`${baseURL}/mcp`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${k}`, "x-real-ip": address }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "ping" }) });
+  const wrong = (i: number) => `hq_${i.toString(16).padStart(8, "0")}${Date.now().toString(16).padStart(56, "0")}`;
+  for (let i = 0; i < 20; i++) expect((await send(wrong(i))).status).toBe(401);
+  const waiting = await send(wrong(99));
+  expect(waiting.status).toBe(429);
+  expect(waiting.headers.get("retry-after")).toBe("60");
+  expect((await send(key)).status).toBe(200);
+});
+
 test("disconnecting asks first, then the key is refused at once", async ({ page, baseURL }) => {
   await signInNewAccount(page, "agent-disconnect");
   const key = await connect(page, "Soon gone");

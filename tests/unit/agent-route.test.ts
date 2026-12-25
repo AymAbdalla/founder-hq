@@ -5,10 +5,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // The agent address with the database stubbed out (plan slice 39a): the order of its checks,
 // what each refusal touches, what the MCP answers look like, and what reaches the server log
 // (never the key, never task or project text).
-const admin = vi.hoisted(() => ({ agentConnect: vi.fn(), agentRun: vi.fn() }));
+const admin = vi.hoisted(() => ({ agentConnect: vi.fn(), agentRun: vi.fn(), agentCountRefusal: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => admin);
 
 import { DELETE, GET, POST } from "@/app/mcp/route";
+import { fromHash } from "@/lib/agents/key";
 
 const CONNECTION = randomUUID();
 const ACCOUNT = randomUUID();
@@ -33,6 +34,7 @@ beforeEach(() => {
   logs = [];
   vi.spyOn(console, "log").mockImplementation((line: unknown) => void logs.push(String(line)));
   admin.agentConnect.mockReset().mockResolvedValue(live());
+  admin.agentCountRefusal.mockReset().mockResolvedValue(undefined);
   admin.agentRun.mockReset().mockResolvedValue({ ok: true, data: [{ id: randomUUID(), name: PROJECT, status: "active", open_tasks: 2 }] });
 });
 afterEach(() => vi.restoreAllMocks());
@@ -157,6 +159,71 @@ describe("the MCP answers", () => {
     expect(slow.content[0].text).toMatch(/slow down/i);
     admin.agentRun.mockResolvedValue({ ok: false, refused: "not_connected" });
     expect((await call(rpc("tools/call", { name: "list_projects", arguments: {} }))).status).toBe(401);
+  });
+});
+
+// Fixes after the independent check: a refused call still counts toward the minute's limit,
+// and the place a request came from is read from what the host wrote, not what a caller sent.
+describe("refused calls are counted", () => {
+  const tool = (name: string, args: Record<string, unknown> = {}) => call(rpc("tools/call", { name, arguments: args }));
+
+  it("counts a call refused for its values, as the kind of call it was", async () => {
+    await tool("add_note", { ref: "HQ-1", text: "   " });
+    expect(admin.agentRun).not.toHaveBeenCalled();
+    expect(admin.agentCountRefusal.mock.calls).toEqual([[ACCOUNT, CONNECTION, true]]);
+    admin.agentCountRefusal.mockClear();
+    await tool("get_task", { ref: "nope" });
+    expect(admin.agentCountRefusal.mock.calls).toEqual([[ACCOUNT, CONNECTION, false]]);
+  });
+
+  it("counts a call the level does not allow, and a made-up tool", async () => {
+    admin.agentConnect.mockResolvedValue(live("read"));
+    await tool("add_task", { title: "x" });
+    await tool("delete_task", { ref: "HQ-1" });
+    expect(admin.agentCountRefusal.mock.calls).toEqual([
+      [ACCOUNT, CONNECTION, true],
+      [ACCOUNT, CONNECTION, false],
+    ]);
+  });
+
+  it("counts a call the database refused, whose own count the refusal undid", async () => {
+    for (const refused of ["not_found", "bad_input", "archived_project", "level_too_low"]) {
+      admin.agentRun.mockResolvedValue({ ok: false, refused });
+      await tool("add_note", { ref: "HQ-1", text: "hello" });
+    }
+    expect(admin.agentCountRefusal.mock.calls).toEqual(Array(4).fill([ACCOUNT, CONNECTION, true]));
+  });
+
+  it("does not count a call that worked, one already told to slow down, or one from a dead connection", async () => {
+    await tool("list_projects");
+    admin.agentRun.mockResolvedValue({ ok: false, refused: "slow_down" });
+    await tool("list_projects");
+    admin.agentRun.mockResolvedValue({ ok: false, refused: "not_connected" });
+    await tool("list_projects");
+    admin.agentRun.mockResolvedValue({ ok: false, failed: true });
+    await tool("list_projects");
+    expect(admin.agentCountRefusal).not.toHaveBeenCalled();
+  });
+
+  it("still answers the tool when the count cannot be written", async () => {
+    admin.agentCountRefusal.mockRejectedValue(new Error("down"));
+    const body = await (await tool("get_task", { ref: "nope" })).json();
+    expect(body.result.isError).toBe(true);
+  });
+});
+
+describe("where a request came from", () => {
+  const from = (h: Record<string, string>) => fromHash(new Headers(h));
+  it("uses the address the host wrote, and ignores one a caller put in front of it", () => {
+    expect(from({ "x-real-ip": "203.0.113.7", "x-forwarded-for": "198.51.100.1" })).toBe(from({ "x-real-ip": "203.0.113.7" }));
+    // With no x-real-ip, the last entry is the one the nearest proxy added.
+    expect(from({ "x-forwarded-for": "10.9.9.9, 203.0.113.7" })).toBe(from({ "x-forwarded-for": "203.0.113.7" }));
+    expect(from({ "x-forwarded-for": "1.1.1.1, 203.0.113.7" })).toBe(from({ "x-forwarded-for": "2.2.2.2, 203.0.113.7" }));
+    expect(from({ "x-forwarded-for": "203.0.113.7" })).not.toBe(from({ "x-forwarded-for": "203.0.113.8" }));
+  });
+  it("is a hash, never the address itself, and has a value when nothing is known", () => {
+    expect(from({ "x-real-ip": "203.0.113.7" })).toMatch(/^[0-9a-f]{64}$/);
+    expect(from({})).toMatch(/^[0-9a-f]{64}$/);
   });
 });
 

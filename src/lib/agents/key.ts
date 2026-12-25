@@ -15,7 +15,12 @@ export function keyFromHeader(header: string | null): string | null {
 }
 
 // Where a request came from, as a hash, for slowing repeated wrong keys. Never stored plain.
+// It reads what the host wrote, not what a caller can send: `x-real-ip` when the host sets it,
+// otherwise the last entry of `x-forwarded-for`, which the nearest proxy added. Earlier
+// entries of that list can be made up by the caller. A caller who still manages to vary this
+// only escapes the slowing of wrong keys; a right key is never held back by it.
 export function fromHash(headers: Headers): string {
-  const first = (headers.get("x-forwarded-for") ?? "").split(",")[0].trim();
-  return createHash("sha256").update(first || headers.get("x-real-ip") || "unknown").digest("hex");
+  const real = (headers.get("x-real-ip") ?? "").trim();
+  const last = (headers.get("x-forwarded-for") ?? "").split(",").at(-1)?.trim() ?? "";
+  return createHash("sha256").update(real || last || "unknown").digest("hex");
 }

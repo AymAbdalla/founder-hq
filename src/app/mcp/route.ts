@@ -3,7 +3,7 @@ import { fromHash, hashKey, keyFromHeader } from "@/lib/agents/key";
 import { allows } from "@/lib/agents/levels";
 import { TOOLS, dataText, findTool } from "@/lib/agents/tools";
 import { logEvent } from "@/lib/log";
-import { agentConnect, agentRun, type AgentConnection, type AgentRefusal } from "@/lib/supabase/admin";
+import { agentConnect, agentCountRefusal, agentRun, type AgentConnection, type AgentRefusal } from "@/lib/supabase/admin";
 
 // The address an AI tool talks to (plan slice 39a, docs/plans/agent-connection-and-assign.md).
 // It speaks MCP (Model Context Protocol) as plain JSON over HTTP and keeps no session. It reads
@@ -66,17 +66,38 @@ async function readCapped(request: NextRequest): Promise<Uint8Array | null> {
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
+// A refused call still uses up the minute's limit. If the count cannot be written the tool is
+// answered all the same.
+async function countRefusal(connection: AgentConnection, isChange: boolean): Promise<void> {
+  try {
+    await agentCountRefusal(connection.accountId, connection.id, isChange);
+  } catch {
+    logEvent("agent_count_failed", { connection: connection.id });
+  }
+}
+
 async function callTool(id: Id, params: unknown, connection: AgentConnection): Promise<Outcome> {
   const tool = isRecord(params) ? findTool(params.name) : undefined;
-  if (!tool) return rpcError(id, -32602, "Unknown tool.", 200, "unknown_tool", "tools/call");
-  if (!allows(connection.level, tool.level)) return toolError(id, REFUSED.level_too_low, "level_too_low", tool.name);
+  if (!tool) {
+    await countRefusal(connection, false);
+    return rpcError(id, -32602, "Unknown tool.", 200, "unknown_tool", "tools/call");
+  }
+  if (!allows(connection.level, tool.level)) {
+    await countRefusal(connection, tool.change);
+    return toolError(id, REFUSED.level_too_low, "level_too_low", tool.name);
+  }
   const raw = isRecord(params) && isRecord(params.arguments) ? params.arguments : {};
   const args = tool.args(raw);
-  if (!args.ok) return toolError(id, args.message, "bad_arguments", tool.name);
+  if (!args.ok) {
+    await countRefusal(connection, tool.change);
+    return toolError(id, args.message, "bad_arguments", tool.name);
+  }
   const ran = await agentRun(connection.accountId, connection.id, tool.fn, args.value);
   if (ran.ok) return rpcResult(id, { content: [{ type: "text", text: dataText(ran.data) }] }, "ok", "tools/call", tool.name);
   if ("failed" in ran) return toolError(id, "Founder HQ could not do that just now. Try again.", "failed", tool.name);
   if (ran.refused === "not_connected") return notConnected();
+  // Already at the limit: nothing more to count.
+  if (ran.refused !== "slow_down") await countRefusal(connection, tool.change);
   return toolError(id, REFUSED[ran.refused], ran.refused, tool.name);
 }
 

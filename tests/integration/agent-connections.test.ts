@@ -96,12 +96,18 @@ describe("the server's lookup", () => {
     expect(connect(conn.key.slice(0, -1) + last).outcome).toBe("no");
   });
 
-  it("makes one place wait after 20 wrong keys in a minute, without touching other places", () => {
+  it("makes one place's wrong keys wait after 20 in a minute, while a right key from that place still works", () => {
     // A new name each run: wrong keys from an earlier run would still count for a minute.
     const guesser = `guesser-${Date.now()}`;
     for (let i = 0; i < 20; i++) expect(connect(`hq_${String(i).padStart(64, "0")}`, guesser).outcome).toBe("no");
-    expect(connect(conn.key, guesser).outcome).toBe("wait");
-    expect(connect(conn.key, "someone-else").outcome).toBe("ok");
+    expect(connect("hq_" + "f".repeat(64), guesser).outcome).toBe("wait");
+    // A dead key hammering from a shared address must not lock out the working keys beside it.
+    expect(connect(conn.key, guesser)).toMatchObject({ outcome: "ok", connection_id: conn.id });
+    expect(connect("hq_" + "e".repeat(64), "someone-else").outcome).toBe("no");
+    // While waiting, more wrong keys are not written down, so the list cannot be grown without end.
+    const before = sqlRows(`select count(*)::int as n from private.agent_misses where subject = ${sqlText(guesser)}`)[0].n;
+    for (let i = 0; i < 5; i++) connect(`hq_${String(i).padStart(64, "9")}`, guesser);
+    expect(sqlRows(`select count(*)::int as n from private.agent_misses where subject = ${sqlText(guesser)}`)[0].n).toBe(before);
   });
 
   it("lists that account's projects and never another's", () => {
@@ -192,5 +198,46 @@ describe("every table people's data lives in stays closed", () => {
   it("has row-level security on, with no table forgotten", () => {
     const open = sqlRows("select relname from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' and not relrowsecurity order by relname");
     expect(open).toEqual([]);
+  });
+});
+
+// Fix after the independent check: a call HQ refuses still counts toward the minute's limit.
+// The database undoes everything a refused call did, its own count included, so the server
+// writes the count down in a step of its own.
+describe("refused calls count toward the limit", () => {
+  const count = (id: string, change: boolean) => localSql(`select public.agent_count_refusal(${sqlText(id)}, ${change})`);
+  const calls = (id: string, change: boolean) =>
+    sqlRows(`select count(*)::int as n from private.agent_calls where connection_id = ${sqlText(id)} and is_change = ${change} and at > now() - interval '1 minute'`)[0].n;
+
+  it("a refused change inside the database leaves no count by itself, and the server's own step adds one", async () => {
+    const c = await newSignedInAccount("agent-refused");
+    const id = ((await make(c, "Refused a lot")).data as Made[])[0].id;
+    expect(refusal(() => sqlRows(`select * from public.agent_add_note(${sqlText(id)}, 99999, 'hello')`))).toContain("not_found");
+    expect(calls(id, true)).toBe(0);
+    count(id, true);
+    expect(calls(id, true)).toBe(1);
+  });
+
+  it("20 refused changes use up the minute: a good change is then told to slow down", async () => {
+    const c = await newSignedInAccount("agent-refused-limit");
+    const id = ((await make(c, "Refused to the limit")).data as Made[])[0].id;
+    for (let i = 0; i < 20; i++) count(id, true);
+    expect(refusal(() => sqlRows(`select * from public.agent_add_task(${sqlText(id)}, 'One more', null, null, 'todo', null, null)`))).toContain("slow_down");
+    // Reads have their own, larger allowance and still work.
+    expect(projects(id)).toEqual([]);
+  });
+
+  it("stops writing counts at the limit, and writes none for a connection that is not live", async () => {
+    const c = await newSignedInAccount("agent-refused-cap");
+    const id = ((await make(c, "Capped")).data as Made[])[0].id;
+    for (let i = 0; i < 25; i++) count(id, true);
+    expect(calls(id, true)).toBe(20);
+    expect((await c.db.rpc("disconnect_agent", { p_id: id })).data).toBe(true);
+    count(id, false);
+    expect(calls(id, false)).toBe(0);
+  });
+
+  it("a signed-in account cannot run the counting step", async () => {
+    expect((await a.db.rpc("agent_count_refusal", { p_connection: conn.id, p_is_change: true })).error).not.toBeNull();
   });
 });

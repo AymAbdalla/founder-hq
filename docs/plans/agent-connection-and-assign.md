@@ -492,6 +492,11 @@ proposed wording for checks 101 and 103 is shown to Aym with the build report.
 - Dec 24, 2026 (40a): recording the name a tool gives itself when it connects was dropped. The
   name the person typed is what HQ shows, and a self-given name is not to be trusted.
 
+- Dec 24, 2026 (fix round 1, Aym: "Yes, fix and recheck"): two findings of the independent
+  check were fixed in a new migration. A right key now always connects: the key is looked up
+  first, and only wrong keys from a place that sent 20 in a minute are told to wait. A refused
+  call now counts toward the minute's limit, written by the server in a step of its own.
+
 ### Tradeoffs
 
 - Dec 24, 2026 (39a): the local Supabase database is shared by every worktree on this Mac, so
@@ -515,4 +520,10 @@ proposed wording for checks 101 and 103 is shown to Aym with the build report.
 
 - Dec 24, 2026 (39a): browser tests only pass on port 3100 (27 sign-in tests name that port), so
   two worktrees cannot run them at the same time. Not changed here.
-
+- Dec 24, 2026 (fix round 1): the place a request came from is now read from `x-real-ip`, else
+  the last entry of `x-forwarded-for`. That is right on a host that writes those itself, as
+  Vercel does. On a host that passes a caller's own `x-real-ip` through, a caller can still
+  dodge the slowing of wrong keys. No right key is held back either way. Is that enough?
+- Dec 24, 2026 (fix round 1): the local database allows 60 demo starts an hour and every
+  worktree shares it, so full browser runs from several sessions in one hour fail the demo
+  tests. Not changed here.

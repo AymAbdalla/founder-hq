@@ -193,3 +193,9 @@ export async function agentRun(accountId: string, connectionId: string, fn: Agen
   const refused = AGENT_REFUSALS.find((r) => error.code === "P0001" && error.message === r);
   return refused ? { ok: false, refused } : { ok: false, failed: true };
 }
+
+// Writes down one refused call for a connection, so refusals use up the minute's limit like
+// any other call. A refusal inside the database undoes its own count, hence this separate step.
+export async function agentCountRefusal(accountId: string, connectionId: string, isChange: boolean): Promise<void> {
+  await adminForAccount(accountId).db.rpc("agent_count_refusal", { p_connection: connectionId, p_is_change: isChange });
+}
