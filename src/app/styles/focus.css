@@ -112,3 +112,18 @@
   .focus-check { min-height: 44px; }
   .app:has(> .pad[data-sheet]) .focus-pill, .app:has(> .pad[data-sheet]) .focus-panel { display: none; }
 }
+
+/* The Focus button on an open task's row. Phones start the timer from its own button instead. */
+.focus-go { display: inline-grid; place-items: center; flex: none; width: 28px; height: 28px; border: 0; border-radius: 50%; background: transparent; color: var(--text-3); cursor: pointer; }
+.focus-go:hover { background: var(--ground-2); color: var(--green); }
+.focus-go svg.i { width: 15px; height: 15px; }
+@media (max-width: 760px) {
+  .focus-go { display: none; }
+}
+
+/* Focus today on Today: a plain tile, not a link. Where the tiles sit two to a row, a third
+   one alone takes the whole row. */
+.dcard.fcard:hover { background: var(--ground); }
+@media (min-width: 761px) and (max-width: 1000px) {
+  .today-side .today-cards > .fcard:last-child:nth-child(odd) { grid-column: 1 / -1; }
+}

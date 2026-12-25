@@ -1,10 +1,12 @@
-import { initialFocus, parseStored, tick, type FocusEvent, type FocusState, type FocusStep } from "./timer";
+import { initialFocus, parseStored, tick, type FocusEvent, type FocusRound, type FocusState, type FocusStep } from "./timer";
 
 // Where the focus timer lives in the browser. The timer is kept in the browser's own storage,
 // which every tab of the site shares, so a reload or a second tab shows the same round. Each
 // tab looks at the clock a few times a second and moves the timer on when something is due.
 // The stored timer carries the account it belongs to: another account signing in on the same
 // browser starts with a fresh one and never sees the last one's task.
+// A finished round waits in the same storage until the server has it, so a lost connection or
+// a closed tab does not lose it; the round's own id means sending it twice stores it once.
 
 export type FocusSnap = { state: FocusState; now: number };
 export type FocusStore = {
@@ -17,7 +19,13 @@ export type FocusStore = {
   listen: (hearer: (events: FocusEvent[]) => void) => () => void;
 };
 
+// Sends one finished round to the server. `again` on a refusal says whether to keep it for later.
+export type SendRound = (round: FocusRound) => Promise<{ ok: true } | { ok: false; again: boolean }>;
+
 const KEY = "hq-focus";
+const WAITING_KEY = "hq-focus-rounds";
+const WAITING_MAX = 50;
+const TRY_AGAIN_MS = 30_000;
 const LOOK_EVERY_MS = 250;
 const SERVER: FocusSnap = { state: initialFocus(), now: 0 };
 const getServerSnap = () => SERVER;
@@ -30,7 +38,7 @@ function stored(): string | null {
   }
 }
 
-export function createFocusStore(account: string): FocusStore {
+export function createFocusStore(account: string, send: SendRound): FocusStore {
   // The stored text the current state was read from: undefined until the first look.
   let text: string | null | undefined;
   let snap = SERVER;
@@ -52,6 +60,7 @@ export function createFocusStore(account: string): FocusStore {
     // Someone else's timer, or nothing readable: it is cleared, and this account starts fresh.
     try {
       window.localStorage.removeItem(KEY);
+      window.localStorage.removeItem(WAITING_KEY);
     } catch {
       // Storage is switched off: the timer still works in this tab.
     }
@@ -72,8 +81,50 @@ export function createFocusStore(account: string): FocusStore {
     snap = { state, now };
     watchers.forEach((watcher) => watcher());
   }
+  // Rounds that have ended and are not on the server yet.
+  function waiting(): FocusRound[] {
+    try {
+      const kept = JSON.parse(window.localStorage.getItem(WAITING_KEY) ?? "null") as { account?: unknown; rounds?: unknown } | null;
+      if (kept && kept.account === account && Array.isArray(kept.rounds)) return kept.rounds.filter((r) => r && typeof r === "object" && typeof r.id === "string");
+    } catch {
+      // Nothing readable is waiting.
+    }
+    return [];
+  }
+  function keep(rounds: FocusRound[]) {
+    try {
+      if (rounds.length === 0) window.localStorage.removeItem(WAITING_KEY);
+      else window.localStorage.setItem(WAITING_KEY, JSON.stringify({ account, rounds: rounds.slice(-WAITING_MAX) }));
+    } catch {
+      // Storage is full or switched off.
+    }
+  }
+  let sending = false;
+  let triedAt = 0;
+  async function sendWaiting() {
+    if (sending) return;
+    sending = true;
+    triedAt = Date.now();
+    try {
+      for (const round of waiting()) {
+        const result = await send(round);
+        if (!result.ok && result.again) continue;
+        keep(waiting().filter((other) => other.id !== round.id));
+      }
+    } catch {
+      // HQ couldn't be reached: the rounds stay, and are sent again later.
+    } finally {
+      sending = false;
+    }
+  }
   const tell = (events: FocusEvent[]) => {
-    if (events.length > 0) hearers.forEach((hearer) => hearer(events));
+    if (events.length === 0) return;
+    const rounds = events.flatMap((event) => (event.type === "round" ? [event.round] : []));
+    if (rounds.length > 0) {
+      keep([...waiting().filter((kept) => !rounds.some((round) => round.id === kept.id)), ...rounds]);
+      void sendWaiting();
+    }
+    hearers.forEach((hearer) => hearer(events));
   };
   // Moves the timer on to this moment.
   function look() {
@@ -83,7 +134,9 @@ export function createFocusStore(account: string): FocusStore {
     if (step.state !== before) write(step.state);
     show(step.state, now);
     tell(step.events);
+    if (now - triedAt >= TRY_AGAIN_MS && waiting().length > 0) void sendWaiting();
   }
+  const online = () => void sendWaiting();
 
   return {
     subscribe(watcher) {
@@ -92,6 +145,7 @@ export function createFocusStore(account: string): FocusStore {
         looking = setInterval(look, LOOK_EVERY_MS);
         window.addEventListener("storage", look);
         document.addEventListener("visibilitychange", look);
+        window.addEventListener("online", online);
         look();
       }
       return () => {
@@ -101,6 +155,7 @@ export function createFocusStore(account: string): FocusStore {
         looking = null;
         window.removeEventListener("storage", look);
         document.removeEventListener("visibilitychange", look);
+        window.removeEventListener("online", online);
       };
     },
     getSnap: () => snap,

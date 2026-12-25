@@ -4,6 +4,7 @@ import { getItem, isWaiting, type Item } from "@/lib/items/data";
 import { KIND_LABEL, isItemId } from "@/lib/items/input";
 import { listProjects } from "@/lib/projects/data";
 import { AppFrame } from "./app-frame";
+import { FocusStart } from "./focus-timer";
 import { Icon, type IconName } from "./icons";
 import { ItemCheck } from "./item-check";
 import { ItemPriority } from "./item-priority";
@@ -83,6 +84,7 @@ export function ItemRow({
           {item.project.name}
         </AppLink>
       )}
+      {!done && <FocusStart id={item.id} title={item.title} />}
       {!done && <ItemPriority id={item.id} title={item.title} priority={item.priority} />}
       <span className={`due ${due.tone}`.trim()}>{due.text}</span>
       {extra}

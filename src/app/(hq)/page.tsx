@@ -6,6 +6,7 @@ import { FirstProject } from "./first-project";
 import { DoneGrid } from "@/components/done-grid";
 import { AchievementsCard } from "@/components/achievements-card";
 import { DailyCard } from "@/components/daily-card";
+import { FocusCard } from "@/components/focus-card";
 import { pickerProjects } from "@/components/items";
 import { requireSignedIn } from "@/components/signed-in";
 import { DoneToday, MasterCardLink, ProjectCardLink } from "@/components/today-cards";
@@ -62,6 +63,7 @@ export default async function Home() {
           <div className="today-cards">
             <DailyCard />
             <AchievementsCard />
+            <FocusCard zone={zone} today={today} />
           </div>
           <p className="today-more">
             <AppLink href="/stats">Stats</AppLink>

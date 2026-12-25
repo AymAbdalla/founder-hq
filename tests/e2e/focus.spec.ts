@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { localSql, sqlRows, sqlText } from "../support/db";
 import { signInNewAccount } from "../support/session";
 
 // Plan slice 66: the focus timer. A tile in the side menu (a button above the tabs on a phone)
@@ -239,4 +240,107 @@ test.describe("slice 66: beside the scratch pad", () => {
       await expect(opener(page)).toBeHidden();
     });
   }
+});
+
+// Plan slice 67: the focus log. Each round that ends is saved once, with its task; Today shows
+// the day's focus; a task row can start the timer on that task.
+test.describe("slice 67: the focus log", () => {
+  const owner = (email: string) => `(select id from auth.users where email = ${sqlText(email)})`;
+  const logged = (email: string) =>
+    sqlRows(
+      `select focus_minutes, planned_minutes, ended, (select title from public.items i where i.id = f.item_id) as task from public.focus_sessions f where account_id = ${owner(email)} order by ended_at, created_at`,
+    );
+  const tile = (page: Page) => page.getByRole("region", { name: "Focus today" });
+  // The server refuses a round that ended in the future, so the test's clock starts in the past
+  // and is moved forward from there.
+  const BACK_MS = 100 * 60_000;
+  // Near midnight the rounds below belong to yesterday, and Today's tile rightly leaves them out.
+  const sameDay = () => new Date(Date.now() - BACK_MS).toDateString() === new Date().toDateString();
+
+  test("a task row starts the timer on that task; each round is saved once with its minutes; Today adds them up; another account sees none", async ({ page, browser }) => {
+    await page.clock.install({ time: Date.now() - BACK_MS });
+    const email = await signInNewAccount(page, "focus-log-a");
+    localSql(`insert into public.items (account_id, title) values (${owner(email)}, 'Write the pricing page'), (${owner(email)}, 'Reply to the fabric supplier')`);
+    await page.goto("/");
+    await expect(tile(page)).toContainText("No focus yet today.");
+
+    // The Focus button on a task row opens the timer with that task chosen.
+    await page.goto("/inbox");
+    await page.getByRole("button", { name: "Focus on: Write the pricing page" }).click();
+    await expect(panel(page).getByRole("combobox", { name: "Task" })).toHaveValue(/.+/);
+    await expect(panel(page).getByRole("combobox", { name: "Task" }).getByRole("option", { selected: true })).toHaveText("Write the pricing page");
+    await press(page, "Start focus");
+    await expect(opener(page)).toContainText("Write the pricing page");
+    await page.locator("aside.rail").getByRole("link", { name: "Today", exact: true }).click();
+    await expect(tile(page)).toBeVisible();
+
+    // Nothing is saved while the pop-up waits. Power through for 10 minutes, then the break:
+    // one row of 35 minutes, and the tile on the open page shows it without a reload.
+    await page.clock.fastForward("25:00");
+    await expect(ask(page)).toBeVisible();
+    expect(logged(email)).toEqual([]);
+    await ask(page).getByRole("button", { name: "Power through" }).click();
+    await page.clock.fastForward("10:00");
+    await ask(page).getByRole("button", { name: "Take the break" }).click();
+    await expect.poll(() => logged(email)).toEqual([{ focus_minutes: 35, planned_minutes: 25, ended: "break", task: "Write the pricing page" }]);
+    if (sameDay()) {
+      await expect(tile(page)).toContainText("35 min");
+      await expect(tile(page)).toContainText("1 round");
+    }
+
+    // Round 2 on another task, stopped after 13 minutes: its minutes count, the round does not.
+    await press(page, "Skip the break");
+    await panel(page).getByRole("combobox", { name: "Task" }).selectOption({ label: "Reply to the fabric supplier" });
+    await press(page, "Start round 2");
+    await page.clock.fastForward("13:20");
+    await press(page, "Stop");
+    await expect.poll(() => logged(email)).toHaveLength(2);
+    expect(logged(email)[1]).toEqual({ focus_minutes: 13, planned_minutes: 25, ended: "stopped", task: "Reply to the fabric supplier" });
+    if (sameDay()) {
+      await expect(tile(page)).toContainText("48 min");
+      await expect(tile(page)).toContainText("1 round");
+    }
+
+    // A round stopped in its first minute saves nothing.
+    await press(page, "Start focus");
+    await page.clock.fastForward("00:40");
+    await press(page, "Stop");
+    // A pop-up nobody answers: the round is saved up to when the pop-up appeared.
+    await press(page, "Start focus");
+    await page.clock.fastForward("25:00");
+    await page.clock.fastForward("10:01");
+    await expect.poll(() => logged(email)).toHaveLength(3);
+    expect(logged(email)[2]).toMatchObject({ focus_minutes: 25, ended: "no_answer" });
+    await page.reload();
+    await page.clock.fastForward("00:05");
+    expect(logged(email)).toHaveLength(3);
+
+    // Another account sees none of it.
+    const other = await browser.newContext();
+    const theirs = await other.newPage();
+    const second = await signInNewAccount(theirs, "focus-log-b");
+    localSql(`insert into public.items (account_id, title) values (${owner(second)}, 'Their own task')`);
+    await theirs.goto("/");
+    await expect(tile(theirs)).toContainText("No focus yet today.");
+    await expect(theirs.getByRole("button", { name: /^Focus timer/ })).not.toContainText(/\d\d:\d\d/);
+    expect(logged(second)).toEqual([]);
+    await other.close();
+  });
+
+  test("a round that ends while HQ cannot be reached is kept and saved when the connection returns", async ({ page, context }) => {
+    await page.clock.install({ time: Date.now() - BACK_MS });
+    const email = await signInNewAccount(page, "focus-log-c");
+    await page.goto("/board");
+    await opener(page).click();
+    await press(page, "Start focus");
+    await page.clock.fastForward("25:00");
+    await context.setOffline(true);
+    await ask(page).getByRole("button", { name: "Take the break" }).click();
+    await expect(opener(page)).toContainText("Break");
+    await page.clock.fastForward("00:10");
+    expect(logged(email)).toEqual([]);
+    await context.setOffline(false);
+    await page.clock.fastForward("00:40");
+    await expect.poll(() => logged(email)).toEqual([{ focus_minutes: 25, planned_minutes: 25, ended: "break", task: null }]);
+  });
 });

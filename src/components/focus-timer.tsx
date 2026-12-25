@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { focusTasksAction } from "@/app/(hq)/focus/actions";
+import { focusTasksAction, logFocusAction } from "@/app/(hq)/focus/actions";
 import { createFocusStore, type FocusSnap, type FocusStore } from "@/lib/focus/store";
 import {
   FOCUS_RANGE,
@@ -32,7 +32,7 @@ import {
 } from "@/lib/focus/timer";
 import { Icon } from "./icons";
 
-// The focus timer (plan docs/plans/focus-timer.md, slice 66). It lives in the signed-in frame,
+// The focus timer (plan docs/plans/focus-timer.md, slices 66 and 67). It lives in the signed-in frame,
 // so the clock stays on screen while the page beside it changes. A computer shows a tile in the
 // side menu and a small panel beside it; a phone shows a button above the tabs and the panel as
 // a sheet from the bottom. When focus time ends nothing starts by itself: a pop-up asks whether
@@ -102,7 +102,7 @@ function face(state: FocusState, now: number): { label: string; clock: string } 
 }
 
 export function FocusProvider({ account, children }: { account: string; children: React.ReactNode }) {
-  const [store] = useState(() => createFocusStore(account));
+  const [store] = useState(() => createFocusStore(account, logFocusAction));
   const snap = useSyncExternalStore(store.subscribe, store.getSnap, store.getServerSnap);
   const [open, setOpenState] = useState(false);
   const [toast, setToast] = useState("");
@@ -211,6 +211,27 @@ export function FocusOpener({ place }: { place: "rail" | "phone" }) {
       )}
       {place === "rail" && !idle && <span className="focus-o-sub">{state.item?.title ?? `Round ${state.round}`}</span>}
       {place === "rail" && moving && <progress className="focus-bar" max={state.total} value={state.total - leftMs(state, now)} aria-hidden="true" />}
+    </button>
+  );
+}
+
+// The Focus button on an open task's row: opens the timer with that task chosen. While a round
+// is running it only opens the timer, because a round keeps the task it was started on.
+export function FocusStart({ id, title }: { id: string; title: string }) {
+  const focus = useContext(FocusContext);
+  if (!focus) return null;
+  return (
+    <button
+      type="button"
+      className="focus-go"
+      aria-label={`Focus on: ${title}`}
+      title="Focus on this"
+      onClick={() => {
+        focus.store.act((state) => setItem(state, { id, title }));
+        focus.setOpen(true);
+      }}
+    >
+      <Icon name="timer" />
     </button>
   );
 }
