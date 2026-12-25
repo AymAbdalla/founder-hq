@@ -2,7 +2,7 @@
 
 Plan for slices 66 and 67. Approved by Aym on Dec 25, 2026 ("build slices 1 and 2 of the Founder HQ focus timer on a new local branch"). Branch `focus-timer`, from `build-public-hq` at `736e1a4`. Local commits only: no push, pull request, merge, deploy or hosted database change without a new yes.
 
-The spec is not changed by this work. A proposed new point (P77) and its acceptance check (120) are at the end of this file for Aym to approve.
+Aym approved the new spec point (P77) and its acceptance check (120) on Dec 25; both are in `docs/SPEC.md`, and their wording is kept at the end of this file.
 
 ## What changes on screen
 
@@ -62,7 +62,7 @@ Browser tests measure both boxes at 761, 800, 900, 1024, 1280, 1459, 1460 and 16
 | 66 | The timer on screen, nothing saved: tile, phone button, panel, splits, pop-up, power through, no answer, next round waits, long break, across pages, reload and tabs, clear of the scratch pad | Unit tests for the rules; browser tests for the screen at eight computer widths and two phone widths |
 | 67 | The focus log: new table with its access rules, saving with retry, Focus today tile, Focus button on task rows | Unit tests for what the server accepts; two-account isolation tests; browser tests that read the rows |
 
-## Choices made while building, for Aym to confirm or change
+## Choices made while building (choices 1 to 4 confirmed by Aym on Dec 25)
 
 1. A round stopped early is logged with the minutes done (if at least one), marked `stopped`. Its minutes count in Focus today; it does not count as a round.
 2. The Focus button on a task row is an icon, on computers only. On a phone the timer's own task picker does the same job.
@@ -76,7 +76,7 @@ Browser tests measure both boxes at 761, 800, 900, 1024, 1280, 1459, 1460 and 16
 - Sound needs one click or key press on the page after a reload before the browser allows it.
 - The timer is per browser. A round started on a laptop does not show on a phone; its logged minutes do, once the round ends.
 
-## Proposed spec wording (not in the spec until Aym says yes)
+## Spec wording (approved Dec 25, now in the spec)
 
 - **P77. Focus timer:** A focus timer is on every signed-in page: a tile in the side menu on a computer, a Focus button above the tabs on a phone. It offers 25 minutes of focus with a 5-minute break, 45 with 15, 50 with 10, or the user's own split (focus 5 to 120 minutes, break 1 to 60), an optional task, and a sound that can be turned off. The clock keeps its place across pages, a reload and other tabs of the same browser. When focus time ends a pop-up asks whether to take the break or power through, and nothing starts by itself. Power through keeps counting as focus time and asks again after 10 minutes. A pop-up left unanswered for 10 minutes stops the timer and logs the round up to when that pop-up appeared. After a break the next round starts only when asked. Every fourth break is three times as long. Each round that ends is saved once with its task and minutes, private to the account; a round stopped early saves its minutes if there is at least one. Today shows the day's minutes of focus and how many rounds ran their whole planned time. An open task's row has a Focus button that opens the timer on that task. The timer never covers the scratch pad, and the scratch pad never covers it, at any screen width.
 
