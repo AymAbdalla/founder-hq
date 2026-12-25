@@ -27,6 +27,13 @@ export async function listNotesAction(): Promise<{ ok: true; notes: Note[] } | {
   return notes.ok ? { ok: true, notes: notes.value } : { ok: false };
 }
 
+// One note as it is now, for opening it: `note` is null when it no longer exists.
+export async function getNoteAction(id: string): Promise<{ ok: true; note: Note | null } | { ok: false }> {
+  if (!isNoteId(id)) return { ok: true, note: null };
+  const found = await getNote(id);
+  return found.ok ? { ok: true, note: found.value } : { ok: false };
+}
+
 export async function pinNoteAction(id: string, pinned: boolean): Promise<NoteDoneResult> {
   if (!isNoteId(id) || typeof pinned !== "boolean") return { ok: false, message: MISSING };
   const done = await pinNote(id, pinned);

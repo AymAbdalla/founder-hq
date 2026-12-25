@@ -670,3 +670,76 @@ test.describe("phone controls and the bold shortcut", () => {
     expect(stored(email)).toMatchObject([{ body: "Make this **bold**" }]);
   });
 });
+
+// Findings 1 and 4 of the recheck of 03ff871.
+test.describe("after a reload, and a note deleted elsewhere", () => {
+  test("a reload straight after typing shows the last words, and typing again stays in the one note", async ({ page }) => {
+    const email = await signInNewAccount(page, "pad-reload-shows");
+    await page.goto("/board");
+    await write(page, "Base words");
+    let expected = "Base words";
+    for (const more of [" w1", " w2", " w3"]) {
+      await words(page).press("End");
+      await words(page).pressSequentially(more);
+      await page.reload();
+      expected += more;
+      // The list catches up by itself, and the opened note has the words.
+      await expect(listed(page).locator(".pad-note-title")).toHaveText([expected]);
+      await listed(page).getByRole("button").click();
+      await expect(words(page)).toHaveText(expected);
+    }
+    await words(page).press("End");
+    await words(page).pressSequentially(" end");
+    await saved(page);
+    await expect(pad(page).getByRole("alert")).toHaveCount(0);
+    expect(stored(email).map((n) => [n.title, n.body])).toEqual([[null, "Base words w1 w2 w3 end"]]);
+  });
+
+  test("opening a note shows its newest words even when this tab's list is old", async ({ page, context }) => {
+    const email = await signInNewAccount(page, "pad-open-fresh");
+    await page.goto("/board");
+    await write(page, "Old words");
+    const second = await context.newPage();
+    await second.goto("/board");
+    await expect(listed(second)).toHaveText([/Old words/]);
+    // Let the second tab's own catch-up after loading pass, then change the note in the first.
+    await second.waitForTimeout(6500);
+    await words(page).press("End");
+    await words(page).pressSequentially(" made newer");
+    await saved(page);
+    await listed(second).getByRole("button").click();
+    await expect(words(second)).toHaveText("Old words made newer");
+    await words(second).press("End");
+    await words(second).pressSequentially("!");
+    await saved(second);
+    expect(stored(email).map((n) => n.body)).toEqual(["Old words made newer!"]);
+  });
+
+  test("when the open note was deleted in another tab, the words can be saved as a new note", async ({ page, context }) => {
+    const email = await signInNewAccount(page, "pad-deleted-elsewhere");
+    await page.goto("/board");
+    await write(page, "Keep me");
+    const second = await context.newPage();
+    await second.goto("/board");
+    await listed(second).getByRole("button").click();
+    await expect(words(second)).toHaveText("Keep me");
+    await pad(page).locator("summary", { hasText: "Delete" }).click();
+    await pad(page).getByRole("button", { name: "Delete note" }).click();
+    await expect.poll(() => stored(email)).toEqual([]);
+
+    await words(second).press("End");
+    await words(second).pressSequentially(" please");
+    await expect(pad(second).getByRole("alert")).toContainText("That note doesn't exist any more. It was deleted somewhere else. Your words are still here.");
+    await expect(words(second)).toHaveText("Keep me please");
+    await pad(second).getByRole("button", { name: "Save as a new note" }).click();
+    await saved(second);
+    await expect(pad(second).getByRole("alert")).toHaveCount(0);
+    expect(stored(email).map((n) => n.body)).toEqual(["Keep me please"]);
+    // It is an ordinary note from here on.
+    await words(second).pressSequentially("!");
+    await saved(second);
+    expect(stored(email).map((n) => n.body)).toEqual(["Keep me please!"]);
+    await back(second);
+    await expect(listed(second)).toHaveText([/Keep me please!/]);
+  });
+});

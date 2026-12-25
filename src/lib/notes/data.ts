@@ -55,7 +55,8 @@ export async function getNote(id: string): Promise<NoteResult<Note | null>> {
 export type SaveKnown = { base: string | null; newId: string | null; own: string | null };
 // `other` is set when the note had been changed somewhere else: the words sent were kept as a
 // separate note (the value), and `other` is the version that was already stored.
-export type SaveResult = { ok: true; value: Note; other?: Note } | { ok: false; message: string };
+// `gone` is set when the note no longer exists.
+export type SaveResult = { ok: true; value: Note; other?: Note } | { ok: false; message: string; gone?: boolean };
 
 // Saves a note's title, words and tags: a new note when there is no id, else that note. A save
 // never lands on top of words the page had not seen: those are kept, and the words sent are
@@ -64,7 +65,7 @@ export async function saveNote(id: string | null, fields: NoteFields, known: Sav
   const db = await createSupabaseServerClient();
   // P0001 is the demo account's row limit.
   const failed = (action: string, error: { code?: string }) => failure(action, error, error.code === "P0001" ? "The demo holds 200 notes. Delete one to add another." : FAILED);
-  const done = (data: unknown): SaveResult => (data ? { ok: true, value: shape(data as Row) } : { ok: false, message: MISSING });
+  const done = (data: unknown): SaveResult => (data ? { ok: true, value: shape(data as Row) } : { ok: false, message: MISSING, gone: true });
 
   if (id === null) {
     const row: NoteFields & { id?: string } = known.newId ? { ...fields, id: known.newId } : fields;
@@ -80,7 +81,7 @@ export async function saveNote(id: string | null, fields: NoteFields, known: Sav
     if (data) return done(data);
     const now = await db.from("notes").select(COLUMNS).eq("id", id).maybeSingle();
     if (now.error) return failed("get", now.error);
-    if (!now.data) return { ok: false, message: MISSING };
+    if (!now.data) return { ok: false, message: MISSING, gone: true };
     const stored = shape(now.data as unknown as Row);
     const same = stored.title === fields.title && stored.body === fields.body;
     if (!same && noteStamp(stored) !== known.own) {

@@ -2,7 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { deleteNoteAction, listNotesAction, makeTaskAction, pinNoteAction, savePadNoteAction } from "@/app/(hq)/notes/actions";
+import { deleteNoteAction, getNoteAction, listNotesAction, makeTaskAction, pinNoteAction, savePadNoteAction } from "@/app/(hq)/notes/actions";
 import type { Note } from "@/lib/notes/data";
 import { dayLabel, editedLabel, groupByDay } from "@/lib/notes/days";
 import { KIND_LABEL, NOTE_KINDS, NOTE_MAX, NOTE_TITLE_MAX, noteHeading, noteStamp, parsePadNote } from "@/lib/notes/input";
@@ -21,7 +21,8 @@ export type PadProject = { id: string; name: string; color: string | null };
 // What is being typed. `key` tells one open note from the next, so a save that finishes late
 // is not mistaken for the note that is open now.
 type Draft = { key: number; id: string | null; title: string; body: string; project: string; kind: string };
-type Status = { state: "idle" } | { state: "saving" } | { state: "saved" } | { state: "problem"; message: string };
+// `gone`: the note was deleted somewhere else, so its words can be saved as a new note.
+type Status = { state: "idle" } | { state: "saving" } | { state: "saved" } | { state: "problem"; message: string; gone?: boolean };
 
 // What the list is narrowed to. Kept with the pad, so it is still set after a note is opened.
 type Filters = { search: string; kind: string; project: string };
@@ -41,6 +42,7 @@ type Pad = {
   held: boolean;
   leaveUnsaved: () => void;
   saveNow: () => void;
+  saveAsNew: () => void;
   open: boolean;
   sheet: boolean;
   setOpen: (open: boolean) => void;
@@ -69,7 +71,10 @@ const KEPT_BOTH =
 const byEdited = (a: Note, b: Note) => (a.updated_at < b.updated_at ? 1 : a.updated_at > b.updated_at ? -1 : 0);
 const draftOf = (key: number, note: Note): Draft => ({ key, id: note.id, title: note.title ?? "", body: note.body, project: note.project_id ?? "", kind: note.kind ?? "" });
 const hasWords = (draft: Draft) => draft.title.trim() !== "" || draft.body.trim() !== "";
-type Saved = { ok: true; note: Note; other?: Note } | { ok: false; message: string };
+type Saved = { ok: true; note: Note; other?: Note } | { ok: false; message: string; gone?: boolean };
+const GONE = " It was deleted somewhere else. Your words are still here.";
+// Set by a page as it closes with words on their way, so the page that loads next looks again.
+const LEAVING = "hq-pad-leaving";
 
 export function PadProvider({
   notes: fromServer,
@@ -148,7 +153,7 @@ export function PadProvider({
       if (!result.ok) {
         if (current()) {
           failed.current = true;
-          setStatus({ state: "problem", message: result.message });
+          setStatus({ state: "problem", message: result.gone ? `${result.message}${GONE}` : result.message, gone: result.gone });
         }
         return;
       }
@@ -278,7 +283,36 @@ export function PadProvider({
     [],
   );
   const startNote = useCallback((project = "") => show(() => ({ key: ++keys.current, id: null, title: "", body: "", project, kind: "" })), [show]);
-  const openNote = useCallback((note: Note) => show(() => open1(note)), [show, open1]);
+  // Opening a note asks HQ for it first: the list here may be older than the note.
+  const openNote = useCallback(
+    (note: Note) => {
+      void getNoteAction(note.id)
+        .catch(() => ({ ok: false }) as const)
+        .then((fresh) => {
+          if (fresh.ok && fresh.note === null) return setNotes((list) => list.filter((n) => n.id !== note.id));
+          const newest = fresh.ok && fresh.note ? fresh.note : note;
+          if (newest !== note) put(newest);
+          show(() => open1(newest));
+        });
+    },
+    [show, open1, put],
+  );
+  // The open note was deleted somewhere else: keep its words as a new note.
+  const saveAsNew = useCallback(() => {
+    const now = latest.current;
+    if (!now) return;
+    const gone = now.id ?? ids.current.get(now.key);
+    ids.current.delete(now.key);
+    bases.current.delete(now.key);
+    newIds.current.delete(now.key);
+    latest.current = { ...now, id: null };
+    setDraft(latest.current);
+    setNotes((list) => list.filter((n) => n.id !== gone));
+    unsaved.current = true;
+    failed.current = true;
+    setStatus({ state: "saving" });
+    void flushRef.current();
+  }, []);
   const closeNote = useCallback(() => show(() => null), [show]);
   const leaveUnsaved = useCallback(() => swap(null), [swap]);
   const saveNow = useCallback(() => {
@@ -352,6 +386,11 @@ export function PadProvider({
     if (!now || !unsaved.current) return;
     if (!parsePadNote({ title: now.title, body: now.body, project: now.project, kind: now.kind }).ok) return;
     const input = payload(now);
+    try {
+      sessionStorage.setItem(LEAVING, String(Date.now()));
+    } catch {
+      // No storage: the next page still looks once after loading.
+    }
     void fetch("/notes/save", { method: "POST", keepalive: true, headers: { "content-type": "application/json" }, body: JSON.stringify(input) })
       .then((response) => response.json() as Promise<Saved>)
       // The page is usually gone by now. If it is still here (it was kept for the Back button), take the answer.
@@ -381,6 +420,22 @@ export function PadProvider({
     }
   }, [open1]);
 
+  // A page reads its notes as it loads, which can be a moment before the last page's closing
+  // save has landed. So it looks again shortly after loading, and a few more times when the
+  // last page said it was sending words as it closed.
+  useEffect(() => {
+    let after = [700];
+    try {
+      const left = Number(sessionStorage.getItem(LEAVING));
+      sessionStorage.removeItem(LEAVING);
+      if (left && Date.now() - left < 30000) after = [150, 700, 2000, 5000];
+    } catch {
+      // No storage.
+    }
+    const timers = after.map((ms) => setTimeout(() => void catchUp(), ms));
+    return () => timers.forEach(clearTimeout);
+  }, [catchUp]);
+
   useEffect(() => {
     const onVisibility = () => {
       if (document.visibilityState === "hidden") void flush();
@@ -398,8 +453,8 @@ export function PadProvider({
   }, [flush, sendOnLeave, catchUp]);
 
   const value = useMemo<Pad>(
-    () => ({ notes, filters, setFilters, pinNote, projects, zone, today, draft, status, notice, held, open, sheet, setOpen, setSheet, startNote, openNote, closeNote, leaveUnsaved, saveNow, edit, removeNote, makeTask }),
-    [notes, filters, setFilters, pinNote, projects, zone, today, draft, status, notice, held, open, sheet, setOpen, startNote, openNote, closeNote, leaveUnsaved, saveNow, edit, removeNote, makeTask],
+    () => ({ notes, filters, setFilters, pinNote, projects, zone, today, draft, status, notice, held, open, sheet, setOpen, setSheet, startNote, openNote, closeNote, leaveUnsaved, saveNow, saveAsNew, edit, removeNote, makeTask }),
+    [notes, filters, setFilters, pinNote, projects, zone, today, draft, status, notice, held, open, sheet, setOpen, startNote, openNote, closeNote, leaveUnsaved, saveNow, saveAsNew, edit, removeNote, makeTask],
   );
   return <PadContext.Provider value={value}>{children}</PadContext.Provider>;
 }
@@ -708,8 +763,20 @@ function Editor({ onClose }: { onClose?: () => void }) {
             {pad.status.message}
             {pad.held ? " This note is not saved yet, so it stays open." : ""}
           </p>
+          {pad.status.gone && !pad.held && (
+            <p className="pad-problem-choices">
+              <button type="button" className="btn btn-small" onClick={pad.saveAsNew}>
+                Save as a new note
+              </button>
+            </p>
+          )}
           {pad.held && (
             <p className="pad-problem-choices">
+              {pad.status.gone && (
+                <button type="button" className="btn btn-small" onClick={pad.saveAsNew}>
+                  Save as a new note
+                </button>
+              )}
               <button type="button" className="btn btn-small" onClick={pad.saveNow}>
                 Try again
               </button>

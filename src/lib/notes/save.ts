@@ -15,7 +15,7 @@ export type PadNoteInput = {
   newId?: string | null;
   own?: string | null;
 };
-export type PadSaveResult = { ok: true; note: Note; other?: Note } | { ok: false; message: string };
+export type PadSaveResult = { ok: true; note: Note; other?: Note } | { ok: false; message: string; gone?: boolean };
 
 const MISSING = "That note doesn't exist any more.";
 const TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}:\d{2})$/;
