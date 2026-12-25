@@ -193,6 +193,7 @@ deploying, any database change, or the Concise version. Each of those needs its 
 - 2026-12-24: Slice 56. Settings' list is a white tile too (its rule lives in `views.css`).
 - 2026-12-24: Slice 57. Calendar blocks keep their colour stripe and priority shape, as the plan said; the stripe is now clipped by the block's round corner.
 - 2026-12-24: Slices 56 and 58. The List / Board / Calendar switch and the 7 days / 30 days switch are one pill-shaped track with the current choice raised. The raised pill has its own token, `--seg-on`, because white on the dark track did not stand out in dark mode.
+- 2026-12-25: Icon. Aym asked for the app icon in look D's navy and blue, same shape. The browser tab had no icon of its own, so 16 and 32 pixel pictures were added for it. All sizes are drawn by `scripts/make-icons.mjs`.
 
 ### Deviations
 
@@ -210,7 +211,6 @@ deploying, any database change, or the Concise version. Each of those needs its 
 - 2026-12-24: Slice 57. Board cards carry a light shadow and a see-through 1px edge, so the "open" card can still show a coloured edge without the card changing size.
 
 ### Open questions
-- 2026-12-24: The app icon pictures in `public/icons/` (home screen and browser tab) are still the old dark green with a green square. Redraw them in navy and blue?
 - 2026-12-24: The sign-in pages now sit on the tinted page with pill buttons, without their own pass. The sign-in work owns `sign-in.css`; who gives those pages their look D pass, and when?
 - 2026-12-24: The Achievements page gets its look D shapes after the medal swap lands. Same question: which workstream does it?
 - 2026-12-24: Slice 59 (renaming `--green` to `--accent`) was skipped as agreed. The accent tokens are blue but still named green.
