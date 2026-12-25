@@ -39,12 +39,14 @@ import { Icon } from "./icons";
 // to take the break or power through. The rules are in src/lib/focus/timer.ts; this file only
 // draws them.
 
+// What the frame hands down. Nothing here changes as the clock runs: the provider sits above
+// every page, and a value that changed each second would redraw the page with it (and, while a
+// page is still arriving, make the browser throw away the part already sent). The parts that
+// show the clock read it from the store themselves.
 type Focus = {
-  snap: FocusSnap;
   store: FocusStore;
   open: boolean;
   setOpen: (open: boolean) => void;
-  toast: string;
   // The account's open tasks, once the panel has asked for them.
   tasks: FocusItem[] | null;
 };
@@ -53,6 +55,10 @@ function useFocus(): Focus {
   const focus = useContext(FocusContext);
   if (!focus) throw new Error("The focus timer is only available inside the signed-in frame.");
   return focus;
+}
+function useSnap(): FocusSnap {
+  const { store } = useFocus();
+  return useSyncExternalStore(store.subscribe, store.getSnap, store.getServerSnap);
 }
 
 const TOAST_MS = 9000;
@@ -103,66 +109,8 @@ function face(state: FocusState, now: number): { label: string; clock: string } 
 
 export function FocusProvider({ account, children }: { account: string; children: React.ReactNode }) {
   const [store] = useState(() => createFocusStore(account, logFocusAction));
-  const snap = useSyncExternalStore(store.subscribe, store.getSnap, store.getServerSnap);
   const [open, setOpenState] = useState(false);
-  const [toast, setToast] = useState("");
   const [tasks, setTasks] = useState<FocusItem[] | null>(null);
-  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const say = useCallback((words: string) => {
-    setToast(words);
-    if (toastTimer.current) clearTimeout(toastTimer.current);
-    toastTimer.current = setTimeout(() => setToast(""), TOAST_MS);
-  }, []);
-
-  // What just happened, in the tab where it happened: a ping and a line of words.
-  useEffect(
-    () =>
-      store.listen((events: FocusEvent[]) => {
-        const state = store.getSnap().state;
-        for (const event of events) {
-          if (event.type === "ask" || event.type === "ask-again") {
-            if (state.sound) ping([880, 660]);
-          } else if (event.type === "no-answer") {
-            if (state.sound) ping([440]);
-            say(state.note);
-          } else if (event.type === "break") {
-            say(`Break started: ${event.minutes} minutes. ${event.nudge}`);
-          } else if (event.type === "break-over") {
-            if (state.sound) ping([660, 880]);
-            say(`Break over. Round ${state.round} is ready when you are.`);
-          }
-        }
-      }),
-    [store, say],
-  );
-  useEffect(
-    () => () => {
-      if (toastTimer.current) clearTimeout(toastTimer.current);
-    },
-    [],
-  );
-
-  // After a reload the sound has to be woken again by the next click or key press.
-  const wanted = snap.state.sound && snap.state.phase !== "idle";
-  useEffect(() => {
-    if (!wanted) return;
-    document.addEventListener("pointerdown", wakeSound);
-    document.addEventListener("keydown", wakeSound);
-    return () => {
-      document.removeEventListener("pointerdown", wakeSound);
-      document.removeEventListener("keydown", wakeSound);
-    };
-  }, [wanted]);
-
-  // The clock goes in front of the tab's title, so it shows while another tab is being read.
-  const { label, clock } = face(snap.state, snap.now);
-  const lead = clock || label;
-  useEffect(() => {
-    const plain = document.title.replace(TITLE_CLOCK, "");
-    const want = lead ? `${lead} · ${plain}` : plain;
-    if (document.title !== want) document.title = want;
-  });
 
   const setOpen = useCallback((next: boolean) => {
     setOpenState(next);
@@ -177,14 +125,14 @@ export function FocusProvider({ account, children }: { account: string; children
       });
   }, []);
 
-  const value = useMemo(() => ({ snap, store, open, setOpen, toast, tasks }), [snap, store, open, setOpen, toast, tasks]);
+  const value = useMemo(() => ({ store, open, setOpen, tasks }), [store, open, setOpen, tasks]);
   return <FocusContext.Provider value={value}>{children}</FocusContext.Provider>;
 }
 
 // The way in: a tile in the side menu on a computer, a button above the tabs on a phone.
 export function FocusOpener({ place }: { place: "rail" | "phone" }) {
-  const { snap, open, setOpen } = useFocus();
-  const { state, now } = snap;
+  const { open, setOpen } = useFocus();
+  const { state, now } = useSnap();
   const { label, clock } = face(state, now);
   const idle = state.phase === "idle";
   const moving = state.phase === "focus" || state.phase === "break";
@@ -237,8 +185,8 @@ export function FocusStart({ id, title }: { id: string; title: string }) {
 }
 
 function TaskPicker() {
-  const { snap, store, tasks } = useFocus();
-  const chosen = snap.state.item;
+  const { store, tasks } = useFocus();
+  const chosen = useSnap().state.item;
   const listed = tasks ?? [];
   const options = chosen && !listed.some((task) => task.id === chosen.id) ? [chosen, ...listed] : listed;
   return (
@@ -311,8 +259,8 @@ function OwnSplit({ state, store }: { state: FocusState; store: FocusStore }) {
 }
 
 function Setup() {
-  const { snap, store } = useFocus();
-  const { state } = snap;
+  const { store } = useFocus();
+  const { state } = useSnap();
   return (
     <>
       {state.note && <p className="focus-note">{state.note}</p>}
@@ -371,8 +319,8 @@ function Setup() {
 }
 
 function Running() {
-  const { snap, store } = useFocus();
-  const { state, now } = snap;
+  const { store } = useFocus();
+  const { state, now } = useSnap();
   const { label, clock } = face(state, now);
   const stopNow = (
     <button type="button" className="btn" onClick={() => store.act((s, at) => stop(s, at))}>
@@ -440,7 +388,8 @@ function Running() {
 }
 
 function FocusPanel() {
-  const { snap, open, setOpen } = useFocus();
+  const { open, setOpen } = useFocus();
+  const snap = useSnap();
   const box = useRef<HTMLElement>(null);
   useEffect(() => {
     if (open) box.current?.focus();
@@ -471,8 +420,8 @@ function FocusPanel() {
 // The question at the end of focus time. It is a real pop-up: the page behind waits, and
 // Escape does not answer for the person. Left alone for 10 minutes, the timer stops itself.
 function FocusAsk() {
-  const { snap, store } = useFocus();
-  const { state } = snap;
+  const { store } = useFocus();
+  const { state } = useSnap();
   const box = useRef<HTMLDialogElement>(null);
   const asking = state.phase === "over" && state.askedAt !== null;
   useEffect(() => {
@@ -521,7 +470,66 @@ function FocusAsk() {
 // Everything the timer draws outside the side menu: the phone's button, the panel, the pop-up
 // and the line of words that says what just happened.
 export function FocusLayer() {
-  const { toast } = useFocus();
+  const { store } = useFocus();
+  const snap = useSnap();
+  const [toast, setToast] = useState("");
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const say = useCallback((words: string) => {
+    setToast(words);
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setToast(""), TOAST_MS);
+  }, []);
+
+  // What just happened, in the tab where it happened: a ping and a line of words.
+  useEffect(
+    () =>
+      store.listen((events: FocusEvent[]) => {
+        const state = store.getSnap().state;
+        for (const event of events) {
+          if (event.type === "ask" || event.type === "ask-again") {
+            if (state.sound) ping([880, 660]);
+          } else if (event.type === "no-answer") {
+            if (state.sound) ping([440]);
+            say(state.note);
+          } else if (event.type === "break") {
+            say(`Break started: ${event.minutes} minutes. ${event.nudge}`);
+          } else if (event.type === "break-over") {
+            if (state.sound) ping([660, 880]);
+            say(`Break over. Round ${state.round} is ready when you are.`);
+          }
+        }
+      }),
+    [store, say],
+  );
+  useEffect(
+    () => () => {
+      if (toastTimer.current) clearTimeout(toastTimer.current);
+    },
+    [],
+  );
+
+  // After a reload the sound has to be woken again by the next click or key press.
+  const wanted = snap.state.sound && snap.state.phase !== "idle";
+  useEffect(() => {
+    if (!wanted) return;
+    document.addEventListener("pointerdown", wakeSound);
+    document.addEventListener("keydown", wakeSound);
+    return () => {
+      document.removeEventListener("pointerdown", wakeSound);
+      document.removeEventListener("keydown", wakeSound);
+    };
+  }, [wanted]);
+
+  // The clock goes in front of the tab's title, so it shows while another tab is being read.
+  const { label, clock } = face(snap.state, snap.now);
+  const lead = clock || label;
+  useEffect(() => {
+    const plain = document.title.replace(TITLE_CLOCK, "");
+    const want = lead ? `${lead} · ${plain}` : plain;
+    if (document.title !== want) document.title = want;
+  });
+
   return (
     <>
       <FocusOpener place="phone" />

@@ -177,6 +177,30 @@ test.describe("slice 66: the focus timer", () => {
   });
 });
 
+test.describe("slice 66: the page beside the timer", () => {
+  // The timer's tile changes every second. That must not redraw the page beside it: while a
+  // page is still arriving, a redraw from above makes the browser keep a second, hidden copy.
+  test("a page opened while the clock runs is drawn once, and the keyboard goes from a task's title straight to its priority", async ({ page }) => {
+    await page.clock.install();
+    const email = await signInNewAccount(page, "focus-once");
+    localSql(`insert into public.items (account_id, title) values ((select id from auth.users where email = ${sqlText(email)}), 'Label the bins')`);
+    await page.goto("/board");
+    await opener(page).click();
+    await press(page, "Start focus");
+    for (const path of ["/achievements", "/calendar", "/inbox", "/"]) {
+      await page.goto(path);
+      await expect(opener(page)).toContainText(/Focus\s*2\d:\d\d/);
+      await page.clock.fastForward("00:03");
+      await expect(page.locator(".page-head"), path).toHaveCount(1);
+      await expect(page.locator("h1"), path).toHaveCount(1);
+    }
+    await page.goto("/inbox");
+    await page.getByRole("link", { name: "Label the bins" }).focus();
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("combobox", { name: "Priority: Label the bins" })).toBeFocused();
+  });
+});
+
 test.describe("slice 66: beside the scratch pad", () => {
   const boxOf = async (part: Locator) => (await part.boundingBox())!;
   const apart = (a: { x: number; y: number; width: number; height: number }, b: { x: number; y: number; width: number; height: number }) =>

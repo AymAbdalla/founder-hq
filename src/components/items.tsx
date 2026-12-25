@@ -84,9 +84,9 @@ export function ItemRow({
           {item.project.name}
         </AppLink>
       )}
-      {!done && <FocusStart id={item.id} title={item.title} />}
       {!done && <ItemPriority id={item.id} title={item.title} priority={item.priority} />}
       <span className={`due ${due.tone}`.trim()}>{due.text}</span>
+      {!done && <FocusStart id={item.id} title={item.title} />}
       {extra}
     </li>
   );
