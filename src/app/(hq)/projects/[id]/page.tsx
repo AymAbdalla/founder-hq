@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import { AddItem } from "@/components/add-item";
 import { AppFrame } from "@/components/app-frame";
 import { DoneGrid } from "@/components/done-grid";
+import { ProjectNotes } from "@/components/pad";
 import { ItemGroup, pickerProjects } from "@/components/items";
 import { STATUS_LABEL, StatusMark, ProjectNotFound, loadProject, shortDate } from "@/components/projects";
 import { requireSignedIn } from "@/components/signed-in";
@@ -102,6 +103,8 @@ export default async function ProjectPage({
       <ItemGroup title="Features" items={of("feature")} today={today} hideProject />
       <ItemGroup title="Ideas" items={of("idea")} today={today} hideProject />
       <ItemGroup title="Recently done" items={finished} today={today} hideProject />
+
+      <ProjectNotes project={project.id} />
 
       <h2>Notes</h2>
       {project.notes ? <p className="notes">{project.notes}</p> : <p className="empty-row">No notes. Use Edit to add some.</p>}

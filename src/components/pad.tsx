@@ -8,6 +8,7 @@ import { dayLabel, editedLabel, groupByDay } from "@/lib/notes/days";
 import { KIND_LABEL, NOTE_KINDS, NOTE_MAX, NOTE_TITLE_MAX, noteHeading, parsePadNote } from "@/lib/notes/input";
 import { plainText } from "@/lib/notes/marks";
 import { AppLink } from "./app-link";
+import { NoteText } from "./note-text";
 import { Icon } from "./icons";
 import { Words, type WordsHandle } from "./pad-words";
 
@@ -313,6 +314,61 @@ function useHereProject(): string {
   return projects.some((p) => p.id === id) ? id : "";
 }
 
+// A project's own notes, on its page (plan slice 65). They are the pad's notes tagged with
+// the project, so a change in the pad shows here at once.
+export function ProjectNotes({ project }: { project: string }) {
+  const pad = usePad();
+  const mine = pad.notes.filter((n) => n.project_id === project);
+  // Bring the pad up, whether it is folded (a computer) or closed (a phone).
+  const reveal = () => {
+    if (window.matchMedia("(max-width: 760px)").matches) pad.setSheet(true);
+    else if (!pad.open) pad.setOpen(true);
+  };
+  return (
+    <section className="project-notes" aria-labelledby="project-notes-title">
+      <div className="project-notes-head">
+        <h2 id="project-notes-title">Scratch pad notes</h2>
+        <button
+          type="button"
+          className="btn btn-small"
+          onClick={() => {
+            pad.startNote(project);
+            reveal();
+          }}
+        >
+          New note here
+        </button>
+      </div>
+      {mine.length === 0 && <p className="empty-row">No notes for this project yet.</p>}
+      {mine.length > 0 && (
+        <ul>
+          {mine.map((note) => (
+            <li key={note.id}>
+              <button
+                type="button"
+                className="project-note-open"
+                onClick={() => {
+                  pad.openNote(note);
+                  reveal();
+                }}
+              >
+                {note.pinned && <Icon name="pin" />}
+                <span>{noteHeading(note)}</span>
+              </button>
+              {(note.title !== null || note.body.includes("\n")) && note.body.trim() !== "" && <NoteText body={note.body} />}
+              <p className="project-note-meta">
+                {note.kind && <span className="pad-pill pad-pill-kind">{KIND_LABEL[note.kind]}</span>}
+                {note.item && <span className="pad-pill">Task: {note.item.title}</span>}
+                <span className="pad-when">Edited {editedLabel(note.updated_at, pad.zone, pad.today)}</span>
+              </p>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 function CloseButtons({ onClose }: { onClose?: () => void }) {
   if (!onClose) return null;
   return (
@@ -497,7 +553,10 @@ function Editor({ onClose }: { onClose?: () => void }) {
 // What can be done with a saved note: make it a task (it stays, marked), or delete it.
 function NoteActions({ note }: { note: Note }) {
   const pad = usePad();
-  const [where, setWhere] = useState("");
+  // The task goes to the note's own project unless another place is chosen.
+  const [chosen, setChosen] = useState<string | null>(null);
+  const tagged = pad.draft?.project ?? "";
+  const where = chosen ?? (pad.projects.some((p) => p.id === tagged) ? tagged : "");
   const [busy, setBusy] = useState(false);
   const run = async (work: () => Promise<void>) => {
     setBusy(true);
@@ -518,7 +577,7 @@ function NoteActions({ note }: { note: Note }) {
         <div className="pad-make">
           <label>
             <span>Where the task goes</span>
-            <select value={where} onChange={(e) => setWhere(e.target.value)}>
+            <select value={where} onChange={(e) => setChosen(e.target.value)}>
               <option value="">Inbox</option>
               {pad.projects.map((p) => (
                 <option key={p.id} value={p.id}>

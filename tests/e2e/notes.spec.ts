@@ -437,8 +437,9 @@ test.describe("slice 65: project pages", () => {
       (${owner(email)}, null, 'Bakery sign is crooked', null, ${sqlText(projectId(email, "Night Bakery"))}),
       (${owner(email)}, null, 'No project at all', 'later', null)`);
     await page.goto(`/projects/${kite}`);
-    const section = page.getByRole("region", { name: "Notes" });
-    const cards = section.getByRole("listitem");
+    const section = page.getByRole("region", { name: "Scratch pad notes" });
+    // Each note is one card; a note's own bullet points are list items too, so count the cards.
+    const cards = section.locator(":scope > ul > li");
     await expect(cards).toHaveCount(1);
     await expect(cards).toContainText("Repair kits");
     await expect(cards.locator("strong")).toHaveText("repair");
@@ -465,9 +466,9 @@ test.describe("slice 65: project pages", () => {
     // A project with no notes says so, and with the pad folded the button opens it.
     addProject(email, "Empty Shelf");
     await page.goto(`/projects/${projectId(email, "Empty Shelf")}`);
-    await expect(page.getByRole("region", { name: "Notes" })).toContainText("No notes for this project yet.");
+    await expect(page.getByRole("region", { name: "Scratch pad notes" })).toContainText("No notes for this project yet.");
     await pad(page).getByRole("button", { name: "Fold the scratch pad away" }).click();
-    await page.getByRole("region", { name: "Notes" }).getByRole("button", { name: "New note here" }).click();
+    await page.getByRole("region", { name: "Scratch pad notes" }).getByRole("button", { name: "New note here" }).click();
     await expect(pad(page)).toBeVisible();
     await expect(tagsOf(page).project).toHaveValue(projectId(email, "Empty Shelf"));
   });

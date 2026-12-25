@@ -61,6 +61,22 @@
 .note-text p { margin: 0; min-height: 1lh; }
 }
 
+/* A project's page: its own notes from the pad. */
+.project-notes-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 24px; border-bottom: 1px solid var(--line); }
+.page .project-notes-head h2 { margin: 0; border: 0; }
+.project-notes-head .btn { margin-bottom: 4px; }
+.project-notes ul { list-style: none; margin: 12px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+.project-notes ul > li { display: grid; align-content: start; gap: 4px; min-width: 0; padding: 12px 14px; border-radius: var(--r-tile); background: var(--ground); box-shadow: var(--tile-shadow); }
+.project-note-open { display: flex; align-items: center; gap: 5px; min-width: 0; padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-size: 14px; line-height: 20px; font-weight: 600; text-align: left; cursor: pointer; }
+.project-note-open > span { min-width: 0; overflow-wrap: anywhere; }
+.project-note-open:hover { color: var(--green); }
+.project-note-open:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
+.project-note-open svg.i { flex: none; width: 12px; height: 12px; fill: currentColor; color: var(--green); }
+.project-notes .note-text { max-height: 110px; overflow: hidden; font-size: 13px; line-height: 19px; color: var(--text-2); overflow-wrap: anywhere; }
+.project-notes .note-text ul { display: block; margin: 2px 0; padding-left: 18px; list-style: disc; }
+.project-notes .note-text ul > li { display: list-item; padding: 0; border-radius: 0; background: none; box-shadow: none; }
+.project-note-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 4px 0 0; font-size: 12px; line-height: 18px; color: var(--text-3); }
+
 /* Inside the pad. */
 .pad-list, .pad-editor { display: flex; flex-direction: column; min-height: 0; min-width: 0; flex: 1; }
 .pad-head { display: flex; align-items: center; gap: 6px; padding: 12px 10px 8px 16px; }
