@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { dayLabel, editedLabel, groupByDay } from "@/lib/notes/days";
 import { NOTE_MAX, NOTE_TITLE_MAX, noteHeading, noteTask, parsePadNote } from "@/lib/notes/input";
+import { copyTitle, noteStamp } from "@/lib/notes/input";
 
 const P1 = "11111111-1111-4111-8111-111111111111";
 
@@ -89,5 +90,22 @@ describe("noteTask", () => {
   it("uses the note's own title when it has one, and keeps the words as the task's notes", () => {
     expect(noteTask({ title: "Stall fee", body: "Ask Dana\nand the van" })).toEqual({ title: "Stall fee", notes: "Ask Dana\nand the van" });
     expect(noteTask({ title: "Stall fee", body: "" })).toEqual({ title: "Stall fee", notes: null });
+  });
+});
+
+describe("keeping both versions", () => {
+  it("names the copy after the note, within the title limit", () => {
+    expect(copyTitle({ title: "Launch list", body: "x" })).toBe("Launch list (copy)");
+    expect(copyTitle({ title: null, body: "\n**First** line\nsecond" })).toBe("First line (copy)");
+    const long = copyTitle({ title: "t".repeat(120), body: "" });
+    expect(long).toHaveLength(120);
+    expect(long.endsWith("… (copy)")).toBe(true);
+  });
+  it("gives the same fingerprint only to the same title and words", () => {
+    const a = noteStamp({ title: "T", body: "words" });
+    expect(noteStamp({ title: "T", body: "words" })).toBe(a);
+    expect(noteStamp({ title: "T", body: "words!" })).not.toBe(a);
+    expect(noteStamp({ title: null, body: "T\nwords" })).not.toBe(a);
+    expect(a).toMatch(/^\d{1,6}\.[0-9a-z]{1,8}$/);
   });
 });

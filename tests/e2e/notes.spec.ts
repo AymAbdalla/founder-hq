@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type BrowserContext, type Locator, type Page } from "@playwright/test";
 import { localSql, sqlRows, sqlText } from "../support/db";
 import { signInNewAccount } from "../support/session";
 
@@ -498,5 +498,172 @@ test.describe("slice 65: project pages", () => {
     await page.getByRole("region", { name: "Scratch pad notes" }).getByRole("button", { name: "New note here" }).click();
     await expect(pad(page)).toBeVisible();
     await expect(tagsOf(page).project).toHaveValue(projectId(email, "Empty Shelf"));
+  });
+});
+
+// Findings 1 to 5 of the independent check of 68bbb7a.
+test.describe("nothing typed is lost", () => {
+  const offline = async (context: BrowserContext, page: Page, off: boolean) => {
+    await context.setOffline(off);
+    // What a browser tells the page when the connection comes back.
+    if (!off) await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  };
+
+  test("words typed while HQ can't be reached save by themselves once it is back, and the note can't be left unsaved by accident", async ({ page, context }) => {
+    const email = await signInNewAccount(page, "pad-offline");
+    await page.goto("/board");
+    await write(page, "First words");
+    await context.setOffline(true);
+    await words(page).pressSequentially(" and more");
+    await expect(pad(page).getByRole("status")).toHaveText("Not saved");
+    expect(stored(email)).toMatchObject([{ body: "First words" }]);
+
+    // Leaving the note now would drop " and more": the note stays open and says so.
+    await back(page);
+    await expect(pad(page).getByRole("alert")).toContainText("This note is not saved yet, so it stays open.");
+    await expect(words(page)).toHaveText("First words and more");
+    await expect(listed(page)).toHaveCount(0);
+    // Back online, it saves without another key being pressed.
+    await offline(context, page, false);
+    await saved(page);
+    expect(stored(email)).toMatchObject([{ body: "First words and more" }]);
+    await expect(pad(page).getByRole("alert")).toHaveCount(0);
+    await back(page);
+    await expect(listed(page)).toHaveText([/First words and more/]);
+
+    // Try again does the same by hand, and the person can still choose to leave without saving.
+    await listed(page).getByRole("button").click();
+    await context.setOffline(true);
+    await words(page).pressSequentially(" then this");
+    await expect(pad(page).getByRole("status")).toHaveText("Not saved");
+    await back(page);
+    await context.setOffline(false);
+    await pad(page).getByRole("button", { name: "Try again" }).click();
+    await saved(page);
+    expect(stored(email)).toMatchObject([{ body: "First words and more then this" }]);
+    await context.setOffline(true);
+    await words(page).pressSequentially(" DROP");
+    await expect(pad(page).getByRole("status")).toHaveText("Not saved");
+    await back(page);
+    await pad(page).getByRole("button", { name: "Leave without saving" }).click();
+    await expect(listed(page)).toHaveText([/First words and more then this/]);
+    await expect(listed(page)).not.toContainText(["DROP"]);
+    await context.setOffline(false);
+    await page.reload();
+    expect(stored(email)).toMatchObject([{ body: "First words and more then this" }]);
+  });
+
+  test("words typed just before a reload, a new address or closing the tab are saved, once", async ({ page, context }) => {
+    const email = await signInNewAccount(page, "pad-unload");
+    await page.goto("/board");
+    await write(page, "Start");
+    await words(page).pressSequentially(" then reload");
+    await page.reload();
+    await expect.poll(() => stored(email).map((n) => n.body)).toEqual(["Start then reload"]);
+
+    // A brand-new note that has never been saved, then a typed address.
+    await pad(page).getByRole("button", { name: "New note" }).click();
+    await words(page).pressSequentially("Brand new");
+    await page.goto("/sign-in");
+    await expect.poll(() => stored(email).map((n) => n.body)).toEqual(["Start then reload", "Brand new"]);
+
+    // Closing the tab.
+    const tab = await context.newPage();
+    await tab.goto("/board");
+    await listed(tab).filter({ hasText: "Brand new" }).getByRole("button").click();
+    await words(tab).pressSequentially(" and closed");
+    await tab.close({ runBeforeUnload: false });
+    await expect.poll(() => stored(email).map((n) => n.body)).toEqual(["Start then reload", "Brand new and closed"]);
+  });
+
+  test("a second tab holding an old copy does not overwrite newer words: it warns and keeps both", async ({ page, context }) => {
+    const email = await signInNewAccount(page, "pad-two-tabs");
+    await page.goto("/board");
+    await pad(page).getByRole("button", { name: "New note" }).click();
+    await pad(page).getByRole("textbox", { name: "Title" }).fill("Launch list");
+    await words(page).fill("Line one");
+    await saved(page);
+    const second = await context.newPage();
+    await second.goto("/board");
+    await listed(second).getByRole("button").click();
+    await expect(words(second)).toHaveText("Line one");
+
+    // Tab one adds two lines. Tab two still shows the old words and types into them.
+    await words(page).press("End");
+    await words(page).pressSequentially(" plus two more lines from tab one");
+    await saved(page);
+    await words(second).press("End");
+    await words(second).pressSequentially(" X");
+    await expect(pad(second).getByRole("alert")).toHaveText(
+      "This note was changed somewhere else while it was open here. Nothing was overwritten: what you typed here is saved as a separate note, and the other version is still in your list.",
+    );
+    await expect.poll(() => stored(email).map((n) => [n.title, n.body])).toEqual([
+      ["Launch list", "Line one plus two more lines from tab one"],
+      ["Launch list (copy)", "Line one X"],
+    ]);
+    // Tab two is now on the copy, and goes on saving into it.
+    await expect(pad(second).getByRole("textbox", { name: "Title" })).toHaveValue("Launch list (copy)");
+    await words(second).pressSequentially("Y");
+    await saved(second);
+    expect(stored(email).map((n) => n.body)).toEqual(["Line one plus two more lines from tab one", "Line one XY"]);
+    await back(second);
+    await expect(listed(second)).toHaveCount(2);
+  });
+
+  test("coming back to a tab brings in notes and words changed in another one", async ({ page, context }) => {
+    await signInNewAccount(page, "pad-tab-shown");
+    await page.goto("/board");
+    await write(page, "Shared note");
+    const second = await context.newPage();
+    await second.goto("/board");
+    await listed(second).getByRole("button").click();
+    await words(page).press("End");
+    await words(page).pressSequentially(" with more");
+    await saved(page);
+    await back(page);
+    await write(page, "Made in tab one");
+    // Tab two is looked at again.
+    await second.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    await expect(words(second)).toHaveText("Shared note with more");
+    await back(second);
+    await expect(listed(second)).toHaveText([/Made in tab one/, /Shared note with more/]);
+  });
+
+  test("the save a closing page sends is refused when it comes from another site", async ({ page }) => {
+    await signInNewAccount(page, "pad-forged");
+    const forged = await page.request.post("/notes/save", { headers: { origin: "https://elsewhere.example", "sec-fetch-site": "cross-site" }, data: { id: null, title: "", body: "Forged", project: "", kind: "" } });
+    expect(forged.status()).toBe(403);
+  });
+});
+
+test.describe("phone controls and the bold shortcut", () => {
+  test("on a phone every control in an open note is at least 44 pixels tall", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await signInNewAccount(page, "pad-phone-44");
+    await page.goto("/inbox");
+    await page.getByRole("button", { name: "Note", exact: true }).click();
+    await write(page, "Tall enough to tap");
+    const controls = pad(page).locator(".pad-editor").locator("button:visible, select:visible, input:visible, summary:visible");
+    const sizes = await controls.evaluateAll((els) => els.map((el) => ({ name: el.getAttribute("aria-label") ?? el.textContent?.trim() ?? el.tagName, height: Math.round(el.getBoundingClientRect().height) })));
+    expect(sizes.length).toBeGreaterThanOrEqual(10);
+    expect(sizes.filter((s) => s.height < 44)).toEqual([]);
+  });
+
+  test("the bold shortcut is handled by HQ itself, not left to the browser", async ({ page }) => {
+    const email = await signInNewAccount(page, "pad-shortcut");
+    await page.goto("/board");
+    await pad(page).getByRole("button", { name: "New note" }).click();
+    await words(page).click();
+    await page.keyboard.type("Make this bold");
+    for (let i = 0; i < 4; i++) await page.keyboard.press("Shift+ArrowLeft");
+    // A key event the browser does not act on by itself, as in the engine where the shortcut did nothing.
+    const handled = await words(page).evaluate((el) => {
+      const mac = /Mac|iPhone|iPad/.test(navigator.platform);
+      return !el.dispatchEvent(new KeyboardEvent("keydown", { key: "b", metaKey: mac, ctrlKey: !mac, bubbles: true, cancelable: true }));
+    });
+    expect(handled).toBe(true);
+    await expect(words(page).locator("b, strong")).toHaveText("bold");
+    await saved(page);
+    expect(stored(email)).toMatchObject([{ body: "Make this **bold**" }]);
   });
 });

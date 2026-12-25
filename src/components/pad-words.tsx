@@ -191,8 +191,16 @@ export function Words({ first, onChange, ref }: { first: string; onChange: (body
         }}
         onDrop={(e) => e.preventDefault()}
         onKeyDown={(e) => {
+          const shortcut = /Mac|iPhone|iPad/.test(navigator.platform) ? e.metaKey : e.ctrlKey;
+          if (!shortcut || e.altKey) return;
+          const key = e.key.toLowerCase();
+          // Bold is done here and not left to the browser, so the shortcut works in every browser.
+          if (key === "b") {
+            e.preventDefault();
+            command("bold");
+          }
           // Italic and underline are not kept, so their shortcuts do nothing.
-          if ((e.metaKey || e.ctrlKey) && (e.key === "i" || e.key === "u")) e.preventDefault();
+          if (key === "i" || key === "u") e.preventDefault();
         }}
       />
     </>

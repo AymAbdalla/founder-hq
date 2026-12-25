@@ -51,3 +51,20 @@ export function noteTask(note: { title: string | null; body: string }): { title:
   const title = first.length > TITLE_MAX ? `${first.slice(0, TITLE_MAX - 1)}…` : first;
   return { title, notes: text === "" || title === text ? null : text };
 }
+
+// A short fingerprint of a note's title and words. A page that is closing sends its last save
+// while an earlier one may still be on its way; the fingerprint lets the server recognise that
+// earlier save as this page's own and not as a change made somewhere else.
+export function noteStamp(note: { title: string | null; body: string }): string {
+  const text = `${note.title ?? ""}\n${note.body}`;
+  let hash = 5381;
+  for (let i = 0; i < text.length; i++) hash = ((hash * 33) ^ text.charCodeAt(i)) >>> 0;
+  return `${text.length}.${hash.toString(36)}`;
+}
+
+// What the copy is called when two versions of a note are both kept.
+export function copyTitle(note: { title: string | null; body: string }): string {
+  const end = " (copy)";
+  const name = noteHeading(note) || "Note";
+  return `${name.length > NOTE_TITLE_MAX - end.length ? `${name.slice(0, NOTE_TITLE_MAX - end.length - 1)}…` : name}${end}`;
+}

@@ -130,6 +130,9 @@
 .pad-count { margin: 0; padding: 0 18px 6px; font-size: 12px; color: var(--text-3); font-variant-numeric: tabular-nums; }
 .pad-count[data-over] { color: var(--red); font-weight: 600; }
 .pad-problem { margin: 0 14px 8px; padding: 6px 10px; border: 1px solid var(--red); border-radius: 10px; font-size: 13px; line-height: 19px; color: var(--text); }
+.pad-problem p { margin: 0; }
+.pad-problem .pad-problem-choices { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 2px; }
+.pad-notice { border-color: var(--line-strong); background: var(--ground-2); }
 
 .pad-actions { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 12px; padding: 10px 14px; border-top: 1px solid var(--line); }
 .pad-make { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px; }
@@ -148,12 +151,14 @@
 @media (max-width: 760px) {
   .pad-head { padding-top: calc(12px + env(safe-area-inset-top)); }
   .pad-words { font-size: 16px; line-height: 24px; }
-  .pad-tags select { height: 40px; font-size: 16px; }
-  .pad-search { height: 40px; }
+  .pad-tags select { height: 44px; font-size: 16px; }
+  .pad-search { height: 44px; }
   .pad-search input { font-size: 16px; }
-  .pad-kinds button { height: 34px; }
-  .pad-filters select { height: 40px; }
-  .pad-icon, .pad-make select, .pad-delete summary { width: auto; min-width: 40px; height: 40px; min-height: 40px; }
-  .pad-actions .btn, .pad-head .btn { height: 40px; }
+  .pad-kinds button { height: 38px; }
+  .pad-filters select { height: 44px; }
+  /* Everything pressed with a thumb is 44 pixels tall, as on HQ's other phone screens. */
+  .pad-icon, .pad .pad-tools .pad-icon, .pad-wide .pad-tools .pad-icon, .pad-make select, .pad-delete summary { width: auto; min-width: 44px; height: 44px; min-height: 44px; }
+  .pad-actions .btn, .pad-head .btn, .pad-problem .btn { height: 44px; }
+  .pad .pad-title, .pad-wide .pad-title { min-height: 44px; }
   .pad-actions { padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
 }

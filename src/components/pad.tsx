@@ -2,10 +2,10 @@
 
 import { usePathname } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { deleteNoteAction, makeTaskAction, pinNoteAction, savePadNoteAction } from "@/app/(hq)/notes/actions";
+import { deleteNoteAction, listNotesAction, makeTaskAction, pinNoteAction, savePadNoteAction } from "@/app/(hq)/notes/actions";
 import type { Note } from "@/lib/notes/data";
 import { dayLabel, editedLabel, groupByDay } from "@/lib/notes/days";
-import { KIND_LABEL, NOTE_KINDS, NOTE_MAX, NOTE_TITLE_MAX, noteHeading, parsePadNote } from "@/lib/notes/input";
+import { KIND_LABEL, NOTE_KINDS, NOTE_MAX, NOTE_TITLE_MAX, noteHeading, noteStamp, parsePadNote } from "@/lib/notes/input";
 import { plainText } from "@/lib/notes/marks";
 import { AppLink } from "./app-link";
 import { NoteText } from "./note-text";
@@ -37,6 +37,10 @@ type Pad = {
   today: string;
   draft: Draft | null;
   status: Status;
+  notice: string | null;
+  held: boolean;
+  leaveUnsaved: () => void;
+  saveNow: () => void;
   open: boolean;
   sheet: boolean;
   setOpen: (open: boolean) => void;
@@ -58,9 +62,14 @@ function usePad(): Pad {
 
 const COOKIE = "hq-pad";
 const SAVE_AFTER_MS = 700;
-const OFFLINE = "HQ couldn't be reached. Your words are still here; they save when you type again.";
+const RETRY_AFTER_MS = 4000;
+const OFFLINE = "HQ couldn't be reached. Your words are still here, and HQ keeps trying to save them.";
+const KEPT_BOTH =
+  "This note was changed somewhere else while it was open here. Nothing was overwritten: what you typed here is saved as a separate note, and the other version is still in your list.";
 const byEdited = (a: Note, b: Note) => (a.updated_at < b.updated_at ? 1 : a.updated_at > b.updated_at ? -1 : 0);
 const draftOf = (key: number, note: Note): Draft => ({ key, id: note.id, title: note.title ?? "", body: note.body, project: note.project_id ?? "", kind: note.kind ?? "" });
+const hasWords = (draft: Draft) => draft.title.trim() !== "" || draft.body.trim() !== "";
+type Saved = { ok: true; note: Note; other?: Note } | { ok: false; message: string };
 
 export function PadProvider({
   notes: fromServer,
@@ -86,6 +95,10 @@ export function PadProvider({
   }
   const [draft, setDraft] = useState<Draft | null>(null);
   const [status, setStatus] = useState<Status>({ state: "idle" });
+  // A line that stays while the note is open: both versions were kept.
+  const [notice, setNotice] = useState<string | null>(null);
+  // The person asked to leave a note whose words could not be saved.
+  const [held, setHeld] = useState(false);
   const [open, setOpenState] = useState(startOpen);
   const [sheet, setSheet] = useState(false);
   const [filters, setAllFilters] = useState<Filters>({ search: "", kind: "", project: "" });
@@ -93,67 +106,133 @@ export function PadProvider({
 
   // Saving runs outside rendering: the latest words, the wait before a save, the saves still
   // on their way (one after another, so an older save never lands on top of a newer one), and
-  // the id a brand-new note was given by its first save.
+  // what is known about each open note: the id a brand-new note is saved under, and the
+  // last-edited time HQ last gave for it.
   const latest = useRef<Draft | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const retry = useRef<ReturnType<typeof setTimeout> | null>(null);
   const queue = useRef<Promise<void>>(Promise.resolve());
   const ids = useRef(new Map<number, string>());
+  const newIds = useRef(new Map<number, string>());
+  const bases = useRef(new Map<number, string>());
   const keys = useRef(0);
+  // True from the first key until HQ has the latest words.
+  const unsaved = useRef(false);
+  // The last save was refused or did not arrive.
+  const failed = useRef(false);
+  // The fingerprint of a save that is on its way.
+  const flying = useRef<string | null>(null);
 
   const put = useCallback((note: Note) => setNotes((list) => [note, ...list.filter((n) => n.id !== note.id)].sort(byEdited)), []);
 
+  // What goes to HQ for one save.
+  const payload = useCallback((snapshot: Draft) => {
+    const id = snapshot.id ?? ids.current.get(snapshot.key) ?? null;
+    if (id === null && !newIds.current.has(snapshot.key)) newIds.current.set(snapshot.key, crypto.randomUUID());
+    return {
+      id,
+      title: snapshot.title,
+      body: snapshot.body,
+      project: snapshot.project,
+      kind: snapshot.kind,
+      base: bases.current.get(snapshot.key) ?? null,
+      newId: id === null ? (newIds.current.get(snapshot.key) ?? null) : null,
+      own: flying.current,
+    };
+  }, []);
+
+  // What HQ answered.
+  const settle = useCallback(
+    (snapshot: Draft, result: Saved) => {
+      const current = () => latest.current?.key === snapshot.key;
+      if (!result.ok) {
+        if (current()) {
+          failed.current = true;
+          setStatus({ state: "problem", message: result.message });
+        }
+        return;
+      }
+      ids.current.set(snapshot.key, result.note.id);
+      bases.current.set(snapshot.key, result.note.updated_at);
+      put(result.note);
+      if (result.other) put(result.other);
+      if (!current()) return;
+      const now = latest.current!;
+      if (now.id !== result.note.id || result.other) {
+        // A new note has its id now; or the words were kept as a copy, which is now the open note.
+        const title = result.other && now.title === snapshot.title ? (result.note.title ?? "") : now.title;
+        latest.current = { ...now, id: result.note.id, title };
+        setDraft((d) => (d && d.key === snapshot.key ? { ...d, id: result.note.id, title } : d));
+      }
+      if (result.other) setNotice(KEPT_BOTH);
+      const same = now.title === snapshot.title && now.body === snapshot.body && now.project === snapshot.project && now.kind === snapshot.kind;
+      if (!same) return;
+      unsaved.current = false;
+      failed.current = false;
+      setHeld(false);
+      // Still typing: the next save is already waiting, so it is not "saved" yet.
+      if (timer.current === null) setStatus({ state: "saved" });
+    },
+    [put],
+  );
+
+  const flushRef = useRef<() => Promise<void>>(() => Promise.resolve());
   const save = useCallback(
     (snapshot: Draft) => {
       queue.current = queue.current.then(async () => {
-        const id = snapshot.id ?? ids.current.get(snapshot.key) ?? null;
-        const current = () => latest.current?.key === snapshot.key;
+        const sent = parsePadNote({ title: snapshot.title, body: snapshot.body, project: snapshot.project, kind: snapshot.kind });
         try {
-          const result = await savePadNoteAction({ id, title: snapshot.title, body: snapshot.body, project: snapshot.project, kind: snapshot.kind });
-          if (!result.ok) {
-            if (current()) setStatus({ state: "problem", message: result.message });
-            return;
-          }
-          ids.current.set(snapshot.key, result.note.id);
-          put(result.note);
-          if (!current()) return;
-          if (latest.current && latest.current.id === null) {
-            latest.current = { ...latest.current, id: result.note.id };
-            setDraft((d) => (d && d.key === snapshot.key ? { ...d, id: result.note.id } : d));
-          }
-          // Still typing: the next save is already waiting, so it is not "saved" yet.
-          if (timer.current === null) setStatus({ state: "saved" });
+          const input = payload(snapshot);
+          flying.current = sent.ok ? noteStamp(sent.value) : null;
+          settle(snapshot, await savePadNoteAction(input));
         } catch {
-          if (current()) setStatus({ state: "problem", message: OFFLINE });
+          if (latest.current?.key !== snapshot.key) return;
+          failed.current = true;
+          setStatus({ state: "problem", message: OFFLINE });
+          // Try again by itself; coming back online tries at once.
+          if (retry.current !== null) clearTimeout(retry.current);
+          retry.current = setTimeout(() => void flushRef.current(), RETRY_AFTER_MS);
+        } finally {
+          flying.current = null;
         }
       });
       return queue.current;
     },
-    [put],
+    [payload, settle],
   );
 
   // Send what is typed now, without waiting. An empty note is never sent.
   const flush = useCallback((): Promise<void> => {
     if (timer.current !== null) clearTimeout(timer.current);
-    const pending = timer.current !== null;
+    if (retry.current !== null) clearTimeout(retry.current);
+    const due = timer.current !== null || failed.current;
     timer.current = null;
+    retry.current = null;
     const now = latest.current;
-    if (!now || !pending) return queue.current;
+    if (!now || !due || !unsaved.current) return queue.current;
     const checked = parsePadNote({ title: now.title, body: now.body, project: now.project, kind: now.kind });
     if (!checked.ok) {
       const everSaved = now.id !== null || ids.current.has(now.key);
-      const empty = now.title.trim() === "" && now.body.trim() === "";
-      setStatus(empty && !everSaved ? { state: "idle" } : { state: "problem", message: checked.message });
+      const empty = !hasWords(now);
+      failed.current = !(empty && !everSaved);
+      setStatus(failed.current ? { state: "problem", message: checked.message } : { state: "idle" });
       return queue.current;
     }
+    failed.current = false;
     return save(now);
   }, [save]);
+  useEffect(() => {
+    flushRef.current = flush;
+  }, [flush]);
 
   const edit = useCallback(
     (patch: Partial<Omit<Draft, "key" | "id">>) => {
       if (!latest.current) return;
       const next = { ...latest.current, ...patch };
       latest.current = next;
+      unsaved.current = true;
       setDraft(next);
+      setHeld(false);
       setStatus({ state: "saving" });
       if (timer.current !== null) clearTimeout(timer.current);
       timer.current = setTimeout(() => void flush(), SAVE_AFTER_MS);
@@ -161,18 +240,53 @@ export function PadProvider({
     [flush],
   );
 
+  const swap = useCallback((next: Draft | null) => {
+    if (timer.current !== null) clearTimeout(timer.current);
+    if (retry.current !== null) clearTimeout(retry.current);
+    timer.current = null;
+    retry.current = null;
+    unsaved.current = false;
+    failed.current = false;
+    latest.current = next;
+    setDraft(next);
+    setNotice(null);
+    setHeld(false);
+    setStatus({ state: "idle" });
+  }, []);
+  // Show another note, or the list. Words that are not saved yet are sent first, and a note
+  // whose words could not be saved stays open until they are, or the person says to leave.
   const show = useCallback(
-    (next: Draft | null) => {
-      void flush();
-      latest.current = next;
-      setDraft(next);
-      setStatus({ state: "idle" });
+    (make: () => Draft | null) => {
+      const leaving = latest.current;
+      if (!leaving || !unsaved.current) return swap(make());
+      void flush().then(() => {
+        if (latest.current?.key !== leaving.key) return;
+        if (unsaved.current && failed.current && hasWords(latest.current)) return setHeld(true);
+        // Typed again while that save was on its way: send it too, then go.
+        if (unsaved.current && hasWords(latest.current)) void flush();
+        swap(make());
+      });
     },
-    [flush],
+    [flush, swap],
   );
-  const startNote = useCallback((project = "") => show({ key: ++keys.current, id: null, title: "", body: "", project, kind: "" }), [show]);
-  const openNote = useCallback((note: Note) => show(draftOf(++keys.current, note)), [show]);
-  const closeNote = useCallback(() => show(null), [show]);
+  const open1 = useCallback(
+    (note: Note): Draft => {
+      const key = ++keys.current;
+      bases.current.set(key, note.updated_at);
+      return draftOf(key, note);
+    },
+    [],
+  );
+  const startNote = useCallback((project = "") => show(() => ({ key: ++keys.current, id: null, title: "", body: "", project, kind: "" })), [show]);
+  const openNote = useCallback((note: Note) => show(() => open1(note)), [show, open1]);
+  const closeNote = useCallback(() => show(() => null), [show]);
+  const leaveUnsaved = useCallback(() => swap(null), [swap]);
+  const saveNow = useCallback(() => {
+    if (!latest.current) return;
+    setStatus({ state: "saving" });
+    failed.current = true;
+    void flush();
+  }, [flush]);
 
   const setOpen = useCallback(
     (next: boolean) => {
@@ -184,21 +298,22 @@ export function PadProvider({
     [flush],
   );
 
-  const removeNote = useCallback(async (id: string) => {
-    if (timer.current !== null) clearTimeout(timer.current);
-    timer.current = null;
-    await queue.current;
-    try {
-      const result = await deleteNoteAction(id);
-      if (!result.ok) return setStatus({ state: "problem", message: result.message });
-      setNotes((list) => list.filter((n) => n.id !== id));
-      latest.current = null;
-      setDraft(null);
-      setStatus({ state: "idle" });
-    } catch {
-      setStatus({ state: "problem", message: OFFLINE });
-    }
-  }, []);
+  const removeNote = useCallback(
+    async (id: string) => {
+      if (timer.current !== null) clearTimeout(timer.current);
+      timer.current = null;
+      await queue.current;
+      try {
+        const result = await deleteNoteAction(id);
+        if (!result.ok) return setStatus({ state: "problem", message: result.message });
+        setNotes((list) => list.filter((n) => n.id !== id));
+        swap(null);
+      } catch {
+        setStatus({ state: "problem", message: OFFLINE });
+      }
+    },
+    [swap],
+  );
 
   // The pin shows at once and is put back if it could not be saved.
   const pinNote = useCallback(async (id: string, pinned: boolean) => {
@@ -230,18 +345,61 @@ export function PadProvider({
     [flush, put],
   );
 
-  // Leaving the tab or closing it sends what is typed straight away.
+  // A page that is reloading, closing or going to another address cancels an ordinary save.
+  // Its last words go as a request the browser finishes by itself.
+  const sendOnLeave = useCallback(() => {
+    const now = latest.current;
+    if (!now || !unsaved.current) return;
+    if (!parsePadNote({ title: now.title, body: now.body, project: now.project, kind: now.kind }).ok) return;
+    const input = payload(now);
+    void fetch("/notes/save", { method: "POST", keepalive: true, headers: { "content-type": "application/json" }, body: JSON.stringify(input) })
+      .then((response) => response.json() as Promise<Saved>)
+      // The page is usually gone by now. If it is still here (it was kept for the Back button), take the answer.
+      .then((result) => settle(now, result))
+      .catch(() => undefined);
+  }, [payload, settle]);
+
+  // A tab that is looked at again brings in what was changed elsewhere.
+  const catchUp = useCallback(async () => {
+    try {
+      const fresh = await listNotesAction();
+      if (!fresh.ok) return;
+      setNotes(fresh.notes);
+      const now = latest.current;
+      if (!now || unsaved.current) return;
+      const id = now.id ?? ids.current.get(now.key);
+      const stored = fresh.notes.find((n) => n.id === id);
+      // The open note has newer words and nothing is being typed here: show them.
+      if (stored && stored.updated_at !== bases.current.get(now.key) && latest.current === now) {
+        const next = open1(stored);
+        latest.current = next;
+        setDraft(next);
+        setStatus({ state: "idle" });
+      }
+    } catch {
+      // Not reachable just now; the next look tries again.
+    }
+  }, [open1]);
+
   useEffect(() => {
-    const onHide = () => {
+    const onVisibility = () => {
       if (document.visibilityState === "hidden") void flush();
+      else void catchUp();
     };
-    document.addEventListener("visibilitychange", onHide);
-    return () => document.removeEventListener("visibilitychange", onHide);
-  }, [flush]);
+    const onOnline = () => void flush();
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("pagehide", sendOnLeave);
+    window.addEventListener("online", onOnline);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("pagehide", sendOnLeave);
+      window.removeEventListener("online", onOnline);
+    };
+  }, [flush, sendOnLeave, catchUp]);
 
   const value = useMemo<Pad>(
-    () => ({ notes, filters, setFilters, pinNote, projects, zone, today, draft, status, open, sheet, setOpen, setSheet, startNote, openNote, closeNote, edit, removeNote, makeTask }),
-    [notes, filters, setFilters, pinNote, projects, zone, today, draft, status, open, sheet, setOpen, startNote, openNote, closeNote, edit, removeNote, makeTask],
+    () => ({ notes, filters, setFilters, pinNote, projects, zone, today, draft, status, notice, held, open, sheet, setOpen, setSheet, startNote, openNote, closeNote, leaveUnsaved, saveNow, edit, removeNote, makeTask }),
+    [notes, filters, setFilters, pinNote, projects, zone, today, draft, status, notice, held, open, sheet, setOpen, startNote, openNote, closeNote, leaveUnsaved, saveNow, edit, removeNote, makeTask],
   );
   return <PadContext.Provider value={value}>{children}</PadContext.Provider>;
 }
@@ -545,8 +703,26 @@ function Editor({ onClose }: { onClose?: () => void }) {
         </p>
       )}
       {pad.status.state === "problem" && (
-        <p role="alert" className="pad-problem">
-          {pad.status.message}
+        <div role="alert" className="pad-problem">
+          <p>
+            {pad.status.message}
+            {pad.held ? " This note is not saved yet, so it stays open." : ""}
+          </p>
+          {pad.held && (
+            <p className="pad-problem-choices">
+              <button type="button" className="btn btn-small" onClick={pad.saveNow}>
+                Try again
+              </button>
+              <button type="button" className="btn btn-small btn-quiet-danger" onClick={pad.leaveUnsaved}>
+                Leave without saving
+              </button>
+            </p>
+          )}
+        </div>
+      )}
+      {pad.notice && pad.status.state !== "problem" && (
+        <p role="alert" className="pad-problem pad-notice">
+          {pad.notice}
         </p>
       )}
       {note && <NoteActions key={note.id} note={note} />}

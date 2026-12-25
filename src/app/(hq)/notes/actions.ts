@@ -3,8 +3,9 @@
 import { refresh } from "next/cache";
 import { createItem } from "@/lib/items/data";
 import { parseItemInput } from "@/lib/items/input";
-import { deleteNote, getNote, markNoteMade, pinNote, saveNote, type Note } from "@/lib/notes/data";
-import { isNoteId, noteTask, parsePadNote } from "@/lib/notes/input";
+import { deleteNote, getNote, listNotes, markNoteMade, pinNote, type Note } from "@/lib/notes/data";
+import { isNoteId, noteTask } from "@/lib/notes/input";
+import { savePadNote, type PadNoteInput, type PadSaveResult } from "@/lib/notes/save";
 import { isProjectId } from "@/lib/projects/input";
 import { currentToday } from "@/lib/time-zone";
 
@@ -12,18 +13,18 @@ import { currentToday } from "@/lib/time-zone";
 // page: the pad keeps what was typed and says in words when something is refused.
 export type NoteActionResult = { ok: true; note: Note } | { ok: false; message: string };
 export type NoteDoneResult = { ok: true } | { ok: false; message: string };
-export type PadNoteInput = { id: string | null; title: string; body: string; project: string; kind: string };
 
 const MISSING = "That note doesn't exist any more.";
 
 // Saves what is typed in the pad. Called by itself a moment after typing stops.
-export async function savePadNoteAction(input: PadNoteInput): Promise<NoteActionResult> {
-  const id = input?.id ?? null;
-  if (id !== null && !isNoteId(id)) return { ok: false, message: MISSING };
-  const parsed = parsePadNote({ title: input?.title, body: input?.body, project: input?.project, kind: input?.kind });
-  if (!parsed.ok) return parsed;
-  const saved = await saveNote(id, parsed.value);
-  return saved.ok ? { ok: true, note: saved.value } : saved;
+export async function savePadNoteAction(input: PadNoteInput): Promise<PadSaveResult> {
+  return savePadNote(input);
+}
+
+// The notes as they are now, for a tab that is looked at again after a while.
+export async function listNotesAction(): Promise<{ ok: true; notes: Note[] } | { ok: false }> {
+  const notes = await listNotes();
+  return notes.ok ? { ok: true, notes: notes.value } : { ok: false };
 }
 
 export async function pinNoteAction(id: string, pinned: boolean): Promise<NoteDoneResult> {
