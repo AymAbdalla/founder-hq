@@ -466,12 +466,31 @@ proposed wording for checks 101 and 103 is shown to Aym with the build report.
 - Dec 24, 2026 (39a): the first-run screens now list "Connect an agent" as an optional step
   (spec P3), since the page exists. The old test that said it must not appear was replaced.
 
+- Dec 24, 2026 (40a): a tool names a task by its reference (HQ-12) and a project by the id
+  `list_projects` gives. Notes a tool writes are capped at 2,000 characters. Fields a tool
+  sends that are not on a tool's form (an account, a level) are dropped, not passed on.
+- Dec 24, 2026 (40a): "Added by <connection name>" shows on the task's own page only, not in
+  lists or on the board. The assign badge in slice 41a is the mark for lists.
+- Dec 24, 2026 (40b): Activity lists every change to a task from now on: mine, a tool's, and
+  HQ's own (for example a merged pull request). Tasks changed before this have no lines. The
+  database keeps a task's newest 200 lines; the page shows the newest 50.
+- Dec 24, 2026 (40b): on a task a tool added, the Activity line offers "Remove this item",
+  which opens the existing delete page that asks first. A one-click delete was not built,
+  because the task may have been edited since. The database function can remove it.
+- Dec 24, 2026 (40b): Undo is offered only on a tool's change. When that part of the task has
+  been changed again since, Undo does nothing and says so, so newer work is never overwritten.
+
 ### Deviations
 
 - Dec 24, 2026 (39a): slice 39a ships one tool, `list_projects`, enough to prove the connection
   end to end. The task tools arrive in 40a as planned.
 - Dec 24, 2026 (40b, decided during 39a): `add_note` moves from 40a to 40b, because a note added
   to a task is a change that must be listed and undoable, and that list is built in 40b.
+
+- Dec 24, 2026 (40a, 40b): the two slices share one commit. `add_note` and its tests sit in the
+  same files as the 40a tools, so splitting them would have meant committing a half state.
+- Dec 24, 2026 (40a): recording the name a tool gives itself when it connects was dropped. The
+  name the person typed is what HQ shows, and a self-given name is not to be trusted.
 
 ### Tradeoffs
 
@@ -484,6 +503,13 @@ proposed wording for checks 101 and 103 is shown to Aym with the build report.
   39b will show it as a 403 and this needs a narrow exception.
 - Dec 24, 2026 (39a): the Supabase command-line tool could not parse `if x >= case ... end then`
   in a function, so the rate-limit test is written as two plain comparisons. Same behaviour.
+
+- Dec 24, 2026 (40b): each Activity line keeps the old and the new text of the changed part, so
+  a task's notes can be stored several times over (up to 200 lines a task). It is private to
+  the account, read-only for it, and deleted with the task. This is what makes Undo possible.
+- Dec 24, 2026 (40b): after an undo the task's form starts again from the saved values, so any
+  unsaved typing in that form at that moment is lost. Without it the undone text stayed in the
+  notes box and the next Save put it back (found by the browser test).
 
 ### Open questions
 

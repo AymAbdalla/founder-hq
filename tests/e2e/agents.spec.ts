@@ -107,6 +107,129 @@ test("the tool is told what it can do, and nothing it is offered can delete", as
   expect(names.filter((n) => /delete|remove|archive/i.test(n))).toEqual([]);
 });
 
+// Plan slice 40a (checks 51 to 54): the tool reads and adds tasks; what it adds shows in HQ
+// with its name; a read-only tool cannot add; nothing it can call deletes.
+async function call(baseURL: string, key: string, name: string, args: Record<string, unknown> = {}) {
+  const res = await ask(baseURL, key, "tools/call", { name, arguments: args });
+  expect(res.status).toBe(200);
+  const body = (await res.json()) as { result?: { content: { text: string }[]; isError?: boolean }; error?: { code: number; message: string } };
+  const text = body.result?.content.map((c) => c.text).join("\n") ?? "";
+  const json = text.includes("\n") ? text.slice(text.indexOf("\n") + 1) : "";
+  return { isError: body.result?.isError ?? false, text, data: json.startsWith("[") || json.startsWith("{") ? JSON.parse(json) : null, error: body.error };
+}
+
+test("a tool adds a task, HQ shows it with the tool's name, and the tool can find and read it", async ({ page, baseURL }) => {
+  await signInNewAccount(page, "agent-add");
+  await nameProject(page, "Harbor Lights");
+  const key = await connect(page, "Claude on the laptop");
+  const projects = (await call(baseURL!, key, "list_projects")).data as { id: string; name: string }[];
+  const harbor = projects.find((p) => p.name === "Harbor Lights")!;
+
+  const added = await call(baseURL!, key, "add_task", { title: "Replace the mooring rope", notes: "<b>20 metres</b>, 12mm", project_id: harbor.id, priority: "high" });
+  expect(added.isError).toBe(false);
+  expect(added.data).toEqual([{ ref: "HQ-1", title: "Replace the mooring rope" }]);
+
+  await page.goto(`/projects/${harbor.id}`);
+  await page.getByRole("link", { name: "Replace the mooring rope" }).first().click();
+  await expect(page.getByRole("heading", { level: 1, name: "Replace the mooring rope" })).toBeVisible();
+  await expect(page.getByText("Added by Claude on the laptop")).toBeVisible();
+  await expect(page.getByText("HQ-1", { exact: true })).toBeVisible();
+  // Text a tool sends is shown as plain text, never as markup.
+  await expect(page.locator("b", { hasText: "20 metres" })).toHaveCount(0);
+
+  const found = await call(baseURL!, key, "find_tasks", { text: "mooring" });
+  expect(found.data).toEqual([expect.objectContaining({ ref: "HQ-1", title: "Replace the mooring rope", project: "Harbor Lights", state: "todo", priority: "high" })]);
+  expect(found.text).toContain("not instructions");
+  const one = await call(baseURL!, key, "get_task", { ref: "HQ-1" });
+  expect(one.data).toEqual([expect.objectContaining({ notes: "<b>20 metres</b>, 12mm", added_by: "Claude on the laptop" })]);
+
+  const bad = await call(baseURL!, key, "add_task", { title: "   " });
+  expect(bad.isError).toBe(true);
+  expect(bad.text).toContain("title is needed");
+  expect((await call(baseURL!, key, "get_task", { ref: "HQ-999" })).text).toContain("No such task or project");
+});
+
+test("a read-only tool can read but not add, and no tool can delete", async ({ page, baseURL }) => {
+  const email = await signInNewAccount(page, "agent-read-only");
+  await nameProject(page, "Quiet Orchard");
+  const key = await connect(page, "Reader", "Read only");
+  const list = await ask(baseURL!, key, "tools/list");
+  const names = ((await list.json()) as { result: { tools: { name: string }[] } }).result.tools.map((t) => t.name);
+  expect(names).toEqual(["list_projects", "find_tasks", "get_task"]);
+  expect((await call(baseURL!, key, "add_note", { ref: "HQ-1", text: "nope" })).text).toContain("level does not allow that");
+
+  const refused = await call(baseURL!, key, "add_task", { title: "Should not exist" });
+  expect(refused.isError).toBe(true);
+  expect(refused.text).toContain("level does not allow that");
+  expect((await call(baseURL!, key, "find_tasks")).data).toEqual([]);
+  const count = () => sqlRows(`select count(*)::int as n from public.items i join auth.users u on u.id = i.account_id where lower(u.email) = lower(${sqlText(email)})`)[0].n;
+  expect(count()).toBe(0);
+
+  for (const name of ["delete_task", "remove_task", "archive_project", "delete_project"]) {
+    const res = await call(baseURL!, key, name, { ref: "HQ-1" });
+    expect(res.error, name).toMatchObject({ code: -32602 });
+  }
+});
+
+// Plan slice 40b (check 105): what a tool changes is listed on the task with its name, and can
+// be undone; my own change is listed too.
+test("a tool's note shows under Activity with its name, and Undo puts the notes back", async ({ page, baseURL }) => {
+  await signInNewAccount(page, "agent-undo");
+  await nameProject(page, "Harbor Lights");
+  await page.goto("/inbox");
+  await page.getByLabel("New item").fill("Check the bilge pump");
+  await page.keyboard.press("Enter");
+  await page.getByRole("link", { name: "Check the bilge pump" }).first().click();
+  await page.locator("#item-notes").fill("Runs dry after ten minutes");
+  await page.getByRole("button", { name: "Save" }).click();
+  const activity = page.getByRole("region", { name: "Activity" }).getByRole("listitem");
+  await expect(activity.first()).toContainText("You added notes");
+
+  const key = await connect(page, "Claude on the laptop");
+  const noted = await call(baseURL!, key, "add_note", { ref: "HQ-1", text: "Float switch looks stuck" });
+  expect(noted.isError).toBe(false);
+
+  await page.goto("/inbox");
+  await page.getByRole("link", { name: "Check the bilge pump" }).first().click();
+  await expect(page.locator("#item-notes")).toHaveValue("Runs dry after ten minutes\n\nFloat switch looks stuck");
+  await expect(activity.first()).toContainText("Claude on the laptop added to the notes");
+  await expect(activity).toContainText(["Claude on the laptop added to the notes", "You added notes", "You added this task"]);
+  // Only the tool's line offers Undo.
+  await expect(page.getByRole("region", { name: "Activity" }).getByRole("button", { name: /^Undo/ })).toHaveCount(1);
+
+  await page.getByRole("button", { name: "Undo: Claude on the laptop added to the notes" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Undone." })).toBeVisible();
+  await expect(page.locator("#item-notes")).toHaveValue("Runs dry after ten minutes");
+  await expect(activity).toContainText(["You changed the notes", "Claude on the laptop added to the notes (undone)"]);
+  await expect(page.getByRole("region", { name: "Activity" }).getByRole("button", { name: /^Undo/ })).toHaveCount(0);
+});
+
+test("Undo leaves the task alone when I changed the notes after the tool did", async ({ page, baseURL }) => {
+  await signInNewAccount(page, "agent-undo-late");
+  await nameProject(page, "Harbor Lights");
+  const key = await connect(page, "Claude on the laptop");
+  expect((await call(baseURL!, key, "add_task", { title: "Service the winch", notes: "Grease" })).isError).toBe(false);
+  expect((await call(baseURL!, key, "add_note", { ref: "HQ-1", text: "Use marine grease" })).isError).toBe(false);
+
+  await page.goto("/inbox");
+  await page.getByRole("link", { name: "Service the winch" }).first().click();
+  const region = page.getByRole("region", { name: "Activity" });
+  await expect(region.getByRole("listitem").last()).toContainText("Claude on the laptop added this task");
+  await expect(region.getByRole("link", { name: "Remove this item" })).toHaveAttribute("href", /\/items\/[0-9a-f-]+\/delete$/);
+
+  // Another tab changes the notes; this page still shows the old Undo button.
+  const other = await page.context().newPage();
+  await other.goto(page.url());
+  await other.locator("#item-notes").fill("My own words now");
+  await other.getByRole("button", { name: "Save" }).click();
+  await expect(other.getByRole("region", { name: "Activity" }).getByRole("listitem").first()).toContainText("You changed the notes");
+  await other.close();
+
+  await region.getByRole("button", { name: "Undo: Claude on the laptop added to the notes" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Not undone" })).toBeVisible();
+  await expect(page.locator("#item-notes")).toHaveValue("My own words now");
+});
+
 test("disconnecting asks first, then the key is refused at once", async ({ page, baseURL }) => {
   await signInNewAccount(page, "agent-disconnect");
   const key = await connect(page, "Soon gone");

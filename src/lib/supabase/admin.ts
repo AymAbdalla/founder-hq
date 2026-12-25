@@ -177,7 +177,7 @@ export async function agentConnect(keyHash: string, from: string): Promise<Agent
 }
 
 // The database functions a tool's request may run. Nothing else can be named.
-export const AGENT_FUNCTIONS = ["agent_list_projects", "agent_find_tasks", "agent_get_task", "agent_add_task", "agent_add_note", "agent_note_client"] as const;
+export const AGENT_FUNCTIONS = ["agent_list_projects", "agent_find_tasks", "agent_get_task", "agent_add_task", "agent_add_note"] as const;
 export type AgentFunction = (typeof AGENT_FUNCTIONS)[number];
 // The reasons a function refuses in words of its own; anything else is a failure.
 export const AGENT_REFUSALS = ["not_connected", "level_too_low", "slow_down", "not_found", "bad_input", "archived_project"] as const;
