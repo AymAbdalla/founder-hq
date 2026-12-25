@@ -3,7 +3,7 @@
 import { refresh } from "next/cache";
 import { createItem } from "@/lib/items/data";
 import { parseItemInput } from "@/lib/items/input";
-import { deleteNote, getNote, listNotes, markNoteMade, pinNote, type Note } from "@/lib/notes/data";
+import { deleteNote, getNote, markNoteMade, pinNote, type Note } from "@/lib/notes/data";
 import { isNoteId, noteTask } from "@/lib/notes/input";
 import { savePadNote, type PadNoteInput, type PadSaveResult } from "@/lib/notes/save";
 import { isProjectId } from "@/lib/projects/input";
@@ -19,12 +19,6 @@ const MISSING = "That note doesn't exist any more.";
 // Saves what is typed in the pad. Called by itself a moment after typing stops.
 export async function savePadNoteAction(input: PadNoteInput): Promise<PadSaveResult> {
   return savePadNote(input);
-}
-
-// The notes as they are now, for a tab that is looked at again after a while.
-export async function listNotesAction(): Promise<{ ok: true; notes: Note[] } | { ok: false }> {
-  const notes = await listNotes();
-  return notes.ok ? { ok: true, notes: notes.value } : { ok: false };
 }
 
 // One note as it is now, for opening it: `note` is null when it no longer exists.

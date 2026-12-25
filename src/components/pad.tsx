@@ -2,7 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { deleteNoteAction, getNoteAction, listNotesAction, makeTaskAction, pinNoteAction, savePadNoteAction } from "@/app/(hq)/notes/actions";
+import { deleteNoteAction, getNoteAction, makeTaskAction, pinNoteAction, savePadNoteAction } from "@/app/(hq)/notes/actions";
 import type { Note } from "@/lib/notes/data";
 import { dayLabel, editedLabel, groupByDay } from "@/lib/notes/days";
 import { KIND_LABEL, NOTE_KINDS, NOTE_MAX, NOTE_TITLE_MAX, noteHeading, noteStamp, parsePadNote } from "@/lib/notes/input";
@@ -401,8 +401,10 @@ export function PadProvider({
   // A tab that is looked at again brings in what was changed elsewhere.
   const catchUp = useCallback(async () => {
     try {
-      const fresh = await listNotesAction();
-      if (!fresh.ok) return;
+      // A plain request, so it never waits in line with, or holds up, something just pressed.
+      const response = await fetch("/notes/list", { cache: "no-store", headers: { accept: "application/json" } });
+      const fresh = (await response.json()) as { ok: true; notes: Note[] } | { ok: false };
+      if (!fresh.ok || !Array.isArray(fresh.notes)) return;
       setNotes(fresh.notes);
       const now = latest.current;
       if (!now || unsaved.current) return;
