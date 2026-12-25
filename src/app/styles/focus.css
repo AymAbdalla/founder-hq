@@ -86,9 +86,10 @@
 }
 .focus-toast:empty { display: none; }
 
-/* Where the scratch pad slides over a narrow computer screen, the panel moves to the left
-   edge so neither covers the other (the pad is 372px wide; the panel ends at 374px). */
-@media (min-width: 761px) and (max-width: 999px) {
+/* Where the scratch pad's box opens over the corner of a narrow computer screen, the panel
+   moves to the left edge so neither covers the other (the panel ends at 374px; the box starts
+   at 408px or further right). From 1064px the box is clear of the panel where it stands. */
+@media (min-width: 761px) and (max-width: 1063px) {
   .app:has(> .pad[data-sheet]) .focus-panel { left: 14px; }
 }
 

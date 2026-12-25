@@ -207,7 +207,7 @@ test.describe("slice 66: beside the scratch pad", () => {
     a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y;
   const noSideways = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
 
-  for (const width of [761, 800, 900, 1024, 1280, 1459, 1460, 1600]) {
+  for (const width of [761, 800, 900, 1024, 1063, 1064, 1280, 1459, 1460, 1600, 1959, 1960, 2560]) {
     test(`at ${width} wide the open timer panel and the open scratch pad do not cover each other`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 });
       await begin(page, `focus-w${width}`);

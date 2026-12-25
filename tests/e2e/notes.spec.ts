@@ -2,8 +2,10 @@ import { expect, test, type BrowserContext, type Locator, type Page } from "@pla
 import { localSql, sqlRows, sqlText } from "../support/db";
 import { signInNewAccount } from "../support/session";
 
-// Plan slices 61 to 65 (spec P74): the scratch pad is a column beside every page. It stays open
-// while you move around, saves as you type, and folds away. On a phone a Note button opens it.
+// Plan slices 61 to 65 (spec P74): the scratch pad is beside every page. It stays open while
+// you move around, saves as you type, and folds away. On a phone a Note button opens it.
+// Since docs/plans/scratch-pad-box.md it is a box and not a column: open in the empty space
+// beside the page on a very wide screen, and in the bottom right corner on a narrower one.
 
 const owner = (email: string) => `(select id from auth.users where email = ${sqlText(email)})`;
 const projectId = (email: string, name: string) =>
@@ -25,8 +27,8 @@ async function write(page: Page, text: string) {
 const back = (page: Page) => pad(page).getByRole("button", { name: "All notes" }).click();
 const width = async (box: Locator) => (await box.boundingBox())!.width;
 
-// The pad has its own column from 1460px of screen. Most of these tests use a screen that wide.
-test.use({ viewport: { width: 1600, height: 900 } });
+// The box stands open beside the page from 1960px of screen. Most of these tests use a screen that wide.
+test.use({ viewport: { width: 2000, height: 1000 } });
 
 test.describe("slice 61: always there", () => {
   test("the pad is open beside every page, keeps a half-typed note while moving between pages, and saves by itself; another account sees none", async ({ page, browser }) => {
@@ -77,27 +79,76 @@ test.describe("slice 61: always there", () => {
     await other.close();
   });
 
-  test("the pad folds away to a tab, the page takes the room, and the choice is remembered", async ({ page }) => {
+  test("on a very wide screen the pad is an open box in the empty space: clear of the page and the screen edge, in view while scrolling", async ({ page }) => {
+    for (const screen of [1960, 2000, 2560]) {
+      await page.setViewportSize({ width: screen, height: 1000 });
+      await signInNewAccount(page, `pad-box-${screen}`);
+      await page.goto("/board");
+      await expect(pad(page)).toBeVisible();
+      const box = (await pad(page).boundingBox())!;
+      const content = (await page.locator("main.page").boundingBox())!;
+      expect(box.x, `clear of the page at ${screen}`).toBeGreaterThanOrEqual(content.x + content.width);
+      expect(screen - (box.x + box.width), `clear of the screen edge at ${screen}`).toBeGreaterThanOrEqual(16);
+      expect(box.y).toBeGreaterThanOrEqual(16);
+      expect(box.y + box.height).toBeLessThanOrEqual(1000 - 16);
+      expect(box.width).toBe(440);
+      // The page keeps its full width beside it.
+      expect(content.width).toBe(1220);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      // It stays where it is while the page scrolls.
+      await page.goto("/settings");
+      await page.evaluate(() => window.scrollTo(0, 400));
+      expect((await pad(page).boundingBox())!.y).toBe(box.y);
+    }
+  });
+
+  test("the box folds down to its title bar in the same place, the title bar opens it again, and the choice is remembered", async ({ page }) => {
     await signInNewAccount(page, "pad-fold");
     await page.goto("/board");
-    const main = page.locator("div.main");
-    const open = await width(main);
+    const open = (await pad(page).boundingBox())!;
     await pad(page).getByRole("button", { name: "Fold the scratch pad away" }).click();
     await expect(pad(page)).toBeHidden();
-    const tab = page.getByRole("button", { name: "Scratch pad", exact: true });
-    await expect(tab).toBeFocused();
-    expect(await width(main)).toBeGreaterThan(open + 300);
+    const bar = page.getByRole("button", { name: "Scratch pad", exact: true });
+    await expect(bar).toBeFocused();
+    const folded = (await bar.boundingBox())!;
+    expect(folded.y).toBe(open.y);
+    expect(folded.x + folded.width).toBe(open.x + open.width);
+    expect(folded.height).toBeLessThanOrEqual(48);
     await page.reload();
     await expect(pad(page)).toBeHidden();
-    await tab.click();
+    await bar.click();
     await expect(pad(page)).toBeVisible();
+    expect((await pad(page).boundingBox())!).toEqual(open);
     await page.reload();
     await expect(pad(page)).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });
 
-  test("on a narrower computer screen the pad starts folded, slides over the page when called, and keeps a half-typed note", async ({ page }) => {
-    for (const screen of [1024, 1440]) {
+  test("the strip in the box has a circle for each note, one to add a note and one for search and the list", async ({ page }) => {
+    await signInNewAccount(page, "pad-strip");
+    await page.goto("/board");
+    const strip = pad(page).getByRole("navigation", { name: "Jump to a note" });
+    await expect(strip.getByRole("button", { name: /^Open: / })).toHaveCount(0);
+    await write(page, "Ripstop order");
+    await back(page);
+    await write(page, "Zip colours\nred or teal");
+    await expect(strip.getByRole("button", { name: /^Open: / })).toHaveCount(2);
+    await expect(strip.getByRole("button", { name: "Open: Zip colours" })).toHaveAttribute("aria-current", "true");
+    await expect(strip.getByRole("button", { name: "Open: Zip colours" })).toHaveText("Z");
+    // A circle opens its note, from another note or from the list.
+    await strip.getByRole("button", { name: "Open: Ripstop order" }).click();
+    await expect(words(page)).toHaveText("Ripstop order");
+    await expect(strip.getByRole("button", { name: "Open: Ripstop order" })).toHaveAttribute("aria-current", "true");
+    await strip.getByRole("button", { name: "Search and list" }).click();
+    await expect(listed(page)).toHaveCount(2);
+    await expect(pad(page).getByLabel("Search the scratch pad")).toBeFocused();
+    await strip.getByRole("button", { name: "Add a note" }).click();
+    await expect(words(page)).toBeFocused();
+    await expect(words(page)).toHaveText("");
+  });
+
+  test("on a narrower computer screen the box starts folded in the bottom right corner, opens over that corner, and keeps a half-typed note", async ({ page }) => {
+    for (const screen of [1024, 1440, 1959]) {
       await page.setViewportSize({ width: screen, height: 800 });
       await signInNewAccount(page, `pad-narrow-${screen}`);
       await page.goto("/board");
@@ -105,12 +156,17 @@ test.describe("slice 61: always there", () => {
       await expect(pad(page)).toBeHidden();
       const main = page.locator("div.main");
       const before = await width(main);
-      const tab = page.getByRole("button", { name: "Scratch pad", exact: true });
-      await tab.click();
+      const bar = page.getByRole("button", { name: "Scratch pad", exact: true });
+      const corner = (await bar.boundingBox())!;
+      expect(screen - (corner.x + corner.width), `bar from the right at ${screen}`).toBe(20);
+      expect(800 - (corner.y + corner.height)).toBe(20);
+      await bar.click();
       await expect(pad(page)).toBeVisible();
       expect(await width(main), `page width at ${screen}`).toBe(before);
       const box = (await pad(page).boundingBox())!;
-      expect(box.x + box.width).toBe(screen);
+      expect(screen - (box.x + box.width)).toBe(20);
+      expect(800 - (box.y + box.height)).toBe(20);
+      expect(box.y).toBeGreaterThanOrEqual(16);
       // It stays up, with the words, while moving to another page.
       await pad(page).getByRole("button", { name: "New note" }).click();
       await words(page).fill("Half a thought");
@@ -120,8 +176,8 @@ test.describe("slice 61: always there", () => {
       // Escape puts it away; a reload starts folded again.
       await page.keyboard.press("Escape");
       await expect(pad(page)).toBeHidden();
-      await expect(tab).toBeFocused();
-      await tab.click();
+      await expect(bar).toBeFocused();
+      await bar.click();
       await pad(page).getByRole("button", { name: "Fold the scratch pad away" }).click();
       await expect(pad(page)).toBeHidden();
       await page.reload();
