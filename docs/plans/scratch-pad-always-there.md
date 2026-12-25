@@ -84,6 +84,15 @@ Slice 61 is the biggest and the riskiest: it changes the frame every page sits i
 
 ## Decisions during build
 
+- **The pad's own column starts at 1460 pixels of screen, not 1,100** (changes decision 1). Open beside the page at 1440 it left Today one card across and cut text on Projects, and two existing tests caught it. From 1460 the page keeps at least 888 pixels, more than any page's narrow-screen rule expects. Below that the pad starts folded and slides over the page when called; there it is not remembered as open.
+- **The pad is 340 pixels wide as a column**, 372 when it slides over.
+- **The edited time moves only when the title or words change.** Pinning, tagging or making a task does not reorder notes.
+- **The pad needs JavaScript.** The old Note form that worked without it is gone.
+- **Typing the marks by hand formats too**: `**word**` is bold, `==word==` is highlighted, a line starting with a dash and a space is a bullet.
+- **Search covers the 300 most recently edited notes**, in the browser.
+- **The project page section is called "Scratch pad notes"**, because that page already has "Notes" for the project's own notes field.
+- **A task made from a note gets plain text**: bold and highlight marks are taken out, bullets stay as dashes.
+
 ## Reference patterns looked at (Mobbin)
 
 Used for patterns only; the design is original and in look D's colours.
