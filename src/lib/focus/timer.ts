@@ -45,7 +45,9 @@ export type FocusEvent =
   | { type: "no-answer"; minutes: number }
   | { type: "break"; minutes: number; nudge: string }
   | { type: "break-over" }
-  | { type: "round"; round: FocusRound };
+  | { type: "round"; round: FocusRound }
+  // A finished round the server will never take. `clock` when this device's clock is the reason.
+  | { type: "unsaved"; clock: boolean };
 export type FocusStep = { state: FocusState; events: FocusEvent[] };
 
 const MIN = 60_000;

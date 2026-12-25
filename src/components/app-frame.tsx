@@ -1,5 +1,4 @@
 import { cookies } from "next/headers";
-import { signOut } from "@/app/actions";
 import { accountId } from "@/lib/account-id";
 import { isDemoAccount } from "@/lib/demo/account";
 import { listNotes } from "@/lib/notes/data";
@@ -11,15 +10,14 @@ import { FocusLayer, FocusOpener, FocusProvider } from "./focus-timer";
 import { FrameMark, FrameMarkProvider, NavLinks, NotificationsLink, RailProjects, SettingsLink } from "./frame-nav";
 import { Brand } from "./icons";
 import { PadColumn, PadProvider } from "./pad";
+import { SignOutForm } from "./sign-out";
 import { ThemeSwitch } from "./theme-switch";
 import { TimeZoneSync } from "./time-zone-sync";
 import { ViewportSync } from "./viewport-sync";
 
 function SignOut() {
   return (
-    <form action={signOut}>
-      <button type="submit" className="text-btn">Sign out</button>
-    </form>
+    <SignOutForm className="text-btn">Sign out</SignOutForm>
   );
 }
 

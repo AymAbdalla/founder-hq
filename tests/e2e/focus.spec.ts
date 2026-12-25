@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { localSql, sqlRows, sqlText } from "../support/db";
+import { codeFrom, countEmailsTo, latestEmailTo } from "../support/mail";
 import { signInNewAccount } from "../support/session";
 
 // Plan slice 66: the focus timer. A tile in the side menu (a button above the tabs on a phone)
@@ -366,5 +367,155 @@ test.describe("slice 67: the focus log", () => {
     await context.setOffline(false);
     await page.clock.fastForward("00:40");
     await expect.poll(() => logged(email)).toEqual([{ focus_minutes: 25, planned_minutes: 25, ended: "break", task: null }]);
+  });
+
+  // A round's own account signing in again, through the same sign-in page.
+  async function signInAgain(page: Page, email: string) {
+    // One sign-in email a minute per address: move the first one back in time.
+    localSql(`update private.sign_in_events set at = at - interval '2 minutes' where subject = encode(extensions.digest(lower(${sqlText(email)}), 'sha256'), 'hex')`);
+    localSql(`update auth.users set confirmation_sent_at = confirmation_sent_at - interval '2 minutes', recovery_sent_at = recovery_sent_at - interval '2 minutes' where lower(email) = lower(${sqlText(email)})`);
+    const sentBefore = await countEmailsTo(email);
+    await page.goto("/sign-in");
+    await page.getByLabel("Email").fill(email);
+    await page.getByRole("button", { name: "Email me a sign-in code" }).click();
+    await expect(page.getByText(`We sent a code to ${email}`)).toBeVisible();
+    await expect.poll(() => countEmailsTo(email)).toBe(sentBefore + 1);
+    await page.getByLabel("6-digit code").fill(codeFrom(await latestEmailTo(email)));
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await expect(page.locator("aside.rail")).toBeVisible();
+  }
+  const signOut = async (page: Page) => {
+    await page.locator("aside.rail").getByRole("button", { name: "Sign out" }).click();
+    await expect(page).toHaveURL(/\/sign-in/);
+  };
+  // What the browser keeps: the rounds still waiting to be saved, and everything it stores.
+  const waitingRounds = (page: Page) =>
+    page.evaluate(() => {
+      let count = 0;
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i) ?? "";
+        if (!key.startsWith("hq-focus-rounds")) continue;
+        const kept = JSON.parse(localStorage.getItem(key) ?? "{}") as { rounds?: unknown[] };
+        count += kept.rounds?.length ?? 0;
+      }
+      return count;
+    });
+  const everythingStored = (page: Page) => page.evaluate(() => JSON.stringify({ ...localStorage }));
+
+  test("a round that ends after the sign-in has gone waits, is never saved to another account, and is saved once when its own account signs in again", async ({ page, context }) => {
+    await page.clock.install({ time: Date.now() - BACK_MS });
+    const email = await signInNewAccount(page, "focus-log-d");
+    await page.goto("/board");
+    await opener(page).click();
+    await press(page, "Start focus");
+    await page.clock.fastForward("25:00");
+    await expect(ask(page)).toBeVisible();
+    // The sign-in runs out, or is ended from another tab, while the pop-up waits.
+    await context.clearCookies();
+    await ask(page).getByRole("button", { name: "Take the break" }).click();
+    await page.clock.fastForward("00:40");
+    expect(logged(email)).toEqual([]);
+    expect(await waitingRounds(page)).toBe(1);
+
+    // Someone else signs in on the same browser: the round is not theirs.
+    const other = await signInNewAccount(page, "focus-log-e");
+    await page.goto("/board");
+    await page.clock.fastForward("00:40");
+    await page.clock.fastForward("00:40");
+    expect(logged(other)).toEqual([]);
+    expect(logged(email)).toEqual([]);
+    await expect(opener(page)).not.toContainText(/\d\d:\d\d|Break/);
+
+    // Its own account signs in again: the round is saved, once.
+    await signOut(page);
+    await signInAgain(page, email);
+    await page.goto("/board");
+    await page.clock.fastForward("00:40");
+    await expect.poll(() => logged(email)).toEqual([{ focus_minutes: 25, planned_minutes: 25, ended: "break", task: null }]);
+    await page.clock.fastForward("00:40");
+    await page.reload();
+    await page.clock.fastForward("00:40");
+    expect(logged(email)).toHaveLength(1);
+    expect(logged(other)).toEqual([]);
+    expect(await waitingRounds(page)).toBe(0);
+  });
+
+  test("a tab left open for one account never saves its round to another account that has since signed in on the same browser", async ({ page, context }) => {
+    await page.clock.install({ time: Date.now() - BACK_MS });
+    const email = await signInNewAccount(page, "focus-log-i");
+    await page.goto("/board");
+    await opener(page).click();
+    await press(page, "Start focus");
+    await page.clock.fastForward("05:00");
+    // The first account's sign-in goes, and in a second tab someone else signs in.
+    await context.clearCookies();
+    const tab = await context.newPage();
+    const other = await signInNewAccount(tab, "focus-log-j");
+    await tab.goto("/board");
+    await expect(opener(tab)).toBeVisible();
+    // The other account never sees the first one's timer; the first one's minutes wait for it.
+    await expect.poll(() => waitingRounds(page)).toBe(1);
+    // The first tab is still open and keeps trying to send its round.
+    await page.clock.fastForward("00:40");
+    await page.clock.fastForward("00:40");
+    await tab.waitForTimeout(1000);
+    expect(logged(other)).toEqual([]);
+    expect(logged(email)).toEqual([]);
+    expect(await waitingRounds(page)).toBe(1);
+    await tab.close();
+  });
+
+  test("a round from a browser whose clock is ten minutes fast is kept for a later try", async ({ page }) => {
+    await page.clock.install({ time: Date.now() + 10 * 60_000 });
+    const email = await signInNewAccount(page, "focus-log-f");
+    await page.goto("/board");
+    await opener(page).click();
+    await ownSplit(page, "5", "1");
+    await press(page, "Start focus");
+    await page.clock.fastForward("05:00");
+    await ask(page).getByRole("button", { name: "Take the break" }).click();
+    await expect(opener(page)).toContainText("Break");
+    await page.clock.fastForward("00:40");
+    await page.clock.fastForward("00:40");
+    expect(logged(email)).toEqual([]);
+    expect(await waitingRounds(page)).toBe(1);
+  });
+
+  test("a round from a browser whose clock is days ahead is not saved, and the screen says so", async ({ page }) => {
+    await page.clock.install({ time: Date.now() + 2 * 24 * 60 * 60_000 });
+    const email = await signInNewAccount(page, "focus-log-g");
+    await page.goto("/board");
+    await opener(page).click();
+    await ownSplit(page, "5", "1");
+    await press(page, "Start focus");
+    await page.clock.fastForward("05:00");
+    await ask(page).getByRole("button", { name: "Take the break" }).click();
+    await expect(page.locator(".focus-toast")).toContainText("clock is ahead");
+    expect(logged(email)).toEqual([]);
+    expect(await waitingRounds(page)).toBe(0);
+  });
+
+  test("signing out clears the stored timer and its task's title, and the minutes worked so far are saved at the next sign-in", async ({ page }) => {
+    await page.clock.install({ time: Date.now() - BACK_MS });
+    const email = await signInNewAccount(page, "focus-log-h");
+    localSql(`insert into public.items (account_id, title) values (${owner(email)}, 'Plan the quiet launch')`);
+    await page.goto("/inbox");
+    await page.getByRole("button", { name: "Focus on: Plan the quiet launch" }).click();
+    await press(page, "Start focus");
+    await expect(opener(page)).toContainText("Plan the quiet launch");
+    await page.clock.fastForward("03:10");
+    expect(await everythingStored(page)).toContain("Plan the quiet launch");
+
+    await signOut(page);
+    expect(await page.evaluate(() => localStorage.getItem("hq-focus"))).toBeNull();
+    expect(await everythingStored(page)).not.toContain("Plan the quiet launch");
+    expect(await waitingRounds(page)).toBe(1);
+
+    await signInAgain(page, email);
+    await page.goto("/board");
+    await expect(opener(page)).not.toContainText(/\d\d:\d\d/);
+    await page.clock.fastForward("00:40");
+    await expect.poll(() => logged(email)).toEqual([{ focus_minutes: 3, planned_minutes: 25, ended: "stopped", task: "Plan the quiet launch" }]);
+    expect(await waitingRounds(page)).toBe(0);
   });
 });

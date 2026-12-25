@@ -8,12 +8,14 @@ import type { FocusRound } from "./timer";
 // as the signed-in user, so row-level security decides what is visible. Database text is never
 // passed on.
 
-// `again` says whether sending the same round later could work.
-export type LogResult = { ok: true } | { ok: false; again: boolean };
+// `again` says whether sending the same round later could work. `why` is "clock" when the round
+// was refused for good because the browser's clock is far ahead.
+export type LogResult = { ok: true } | { ok: false; again: boolean; why?: "clock" };
 
 const SAME_ID = "23505";
 const DEMO_FULL = "P0001";
 // The task is gone or is not this account's: refused by the row rules or the link to items.
+// The caller has already made sure someone is signed in, so a refusal here is about the task.
 const NO_TASK = ["42501", "23503"];
 
 export async function logRound(round: FocusRound): Promise<LogResult> {

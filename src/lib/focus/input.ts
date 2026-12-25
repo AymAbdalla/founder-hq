@@ -28,6 +28,20 @@ export function parseRound(raw: unknown, now: number): FocusRound | null {
   return { id: v.id, itemId: v.itemId, startedAt: v.startedAt, endedAt: v.endedAt, planned: v.planned, minutes: v.minutes, ended };
 }
 
+// A browser whose clock runs ahead sends a round that seems to end in the future. If the real
+// time catches up within a day the round is good then, so it should wait ("wait"); a clock
+// further out than that is given up on ("far"). Null when the round is not early at all: it is
+// either fine as it is or wrong in some other way.
+const EARLY_WAIT_MS = 24 * 60 * MIN;
+export function earlyRound(raw: unknown, now: number): "wait" | "far" | null {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return null;
+  const end = (raw as Record<string, unknown>).endedAt;
+  if (typeof end !== "number" || end <= now + AHEAD_MS) return null;
+  // Would it be taken at the moment it says it ended?
+  if (!parseRound(raw, end)) return null;
+  return end - now <= EARLY_WAIT_MS ? "wait" : "far";
+}
+
 export type FocusTotals = { minutes: number; rounds: number };
 // Today's focus: the minutes of every round that ended today in the person's time zone, and
 // how many of those rounds ran their whole planned time.
