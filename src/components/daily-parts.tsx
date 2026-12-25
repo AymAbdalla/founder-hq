@@ -1,3 +1,4 @@
+import { RulesShell } from "./daily-rules-shell";
 import { AppLink } from "@/components/app-link";
 import { addDays } from "@/lib/dates";
 import { resumeAction, deleteRuleAction, updateRuleAction } from "@/app/(hq)/daily/actions";
@@ -86,8 +87,7 @@ export function FinishedRow({ view }: { view: ChallengeView }) {
 
 export function RulesSection({ rules }: { rules: Rule[] }) {
   return (
-    <section aria-labelledby="rules-h" className="drules">
-      <h2 id="rules-h">Rules</h2>
+    <RulesShell hasRules={rules.length > 0}>
       <p className="muted drules-lede">Standing rules you live by. They aren&apos;t ticked off each day.</p>
       {rules.length === 0 && <p className="empty-row">No rules yet. A rule is a line like “Ship something small every week”.</p>}
       {AREAS.map((area) => {
@@ -119,7 +119,7 @@ export function RulesSection({ rules }: { rules: Rule[] }) {
           </section>
         );
       })}
-    </section>
+    </RulesShell>
   );
 }
 

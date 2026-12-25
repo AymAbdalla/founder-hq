@@ -41,6 +41,8 @@ export function CardLink({
   status,
   counts,
   last,
+  about,
+  progress,
 }: {
   href: string;
   name: string;
@@ -49,6 +51,9 @@ export function CardLink({
   status?: string;
   counts: React.ReactNode;
   last?: string;
+  // The Projects list adds the project's one-line description and how far along it is.
+  about?: string;
+  progress?: { done: number; total: number };
 }) {
   return (
     <AppLink href={href} className="tc-card" data-pc={color ?? undefined} aria-label={label}>
@@ -56,7 +61,17 @@ export function CardLink({
         {name}
         {status && <span className="tc-status">{status}</span>}
       </span>
+      {about && <span className="tc-about">{about}</span>}
+      {progress && progress.total > 0 && (
+        <span className="tc-progress">
+          <span>
+            {progress.done} of {progress.total} done
+          </span>
+          <progress max={progress.total} value={progress.done} aria-hidden="true" />
+        </span>
+      )}
       {counts}
+      {last && progress && <span className="tc-next">Next</span>}
       {last && <span className="tc-top">{last}</span>}
     </AppLink>
   );
@@ -84,11 +99,13 @@ export function ProjectCardLink({ card }: { card: ProjectCard<Item> }) {
 export function ProjectListCard({
   project,
   counts,
+  done,
   next,
   detail,
 }: {
-  project: { id: string; name: string; color: ProjectColor | null; status: ProjectStatus };
+  project: { id: string; name: string; color: ProjectColor | null; status: ProjectStatus; summary?: string | null };
   counts: OpenCounts;
+  done: number;
   next: string | null;
   detail?: Pick<ProjectSummary, "latest" | "week"> & { zone: string };
 }) {
@@ -116,6 +133,8 @@ export function ProjectListCard({
         </span>
       }
       last={next ?? undefined}
+      about={project.summary ?? undefined}
+      progress={{ done, total: done + counts.open }}
     />
   );
   if (!detail) return card;

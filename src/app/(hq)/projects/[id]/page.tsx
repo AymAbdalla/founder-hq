@@ -77,14 +77,21 @@ export default async function ProjectPage({
       </p>
       {project.summary && <p className="lede">{project.summary}</p>}
 
+      {/* Edit and Flow chart are everyday; Pause, Archive and Delete wait in the More menu. A
+          paused or archived project offers its way back (Resume, Reopen) straight away. */}
       <div className="actions">
         <AppLink href={`/projects/${project.id}/edit`} className="btn btn-small">Edit</AppLink>
         <AppLink href={`/projects/${project.id}/flow`} className="btn btn-small">Flow chart</AppLink>
-        {project.status === "active" && statusButton("paused", "Pause")}
         {project.status === "paused" && statusButton("active", "Resume")}
-        {project.status !== "archived" && statusButton("archived", "Archive")}
         {project.status === "archived" && statusButton("active", "Reopen")}
-        <AppLink href={`/projects/${project.id}/delete`} className="btn btn-small btn-quiet-danger">Delete</AppLink>
+        <details className="more">
+          <summary className="btn btn-small">More</summary>
+          <div className="more-menu">
+            {project.status === "active" && statusButton("paused", "Pause")}
+            {project.status !== "archived" && statusButton("archived", "Archive")}
+            <AppLink href={`/projects/${project.id}/delete`} className="btn btn-small btn-quiet-danger">Delete</AppLink>
+          </div>
+        </details>
       </div>
 
       <DoneGrid doneAts={doneHere} timeZone={zone} today={today} weeks={53} span="the last year" />

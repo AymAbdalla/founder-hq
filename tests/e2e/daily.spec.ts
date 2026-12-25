@@ -346,6 +346,13 @@ test("rules: add, edit and delete, grouped by area", async ({ page }) => {
   await expect(page.getByRole("alert").filter({ hasText: "Write the rule." })).toBeVisible();
 
   // Edit moves a rule to another area.
+  // The friendly look: a rule's Edit and Delete wait behind the Edit rules button.
+  await expect(page.getByText("Edit rule: Ship something small every week")).toBeHidden();
+  await expect(page.getByRole("button", { name: "Delete rule: Ship something small every week" })).toBeHidden();
+  const editRules = page.getByRole("button", { name: "Edit rules" });
+  await expect(editRules).toHaveAttribute("aria-pressed", "false");
+  await editRules.click();
+  await expect(editRules).toHaveAttribute("aria-pressed", "true");
   await page.getByText("Edit rule: Ship something small every week").click();
   const editor = page.getByRole("region", { name: "Work" }).locator("details");
   await editor.getByLabel("Area").selectOption("character");

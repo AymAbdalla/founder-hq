@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { signInNewAccount } from "../support/session";
+import { openProjectMore } from "../support/project-page";
 
 // Plan slice 5: Projects. Spec 3.2 (P6 to P9), P16 (one row per project, status tabs, search),
 // P48 (a failed save keeps what was typed), checks 4, 13 (data part), 58 and 60.
@@ -80,6 +81,7 @@ test("pausing, archiving and reopening move a project between the status tabs (c
   await newProject(page, { name: "Sidecar" });
   const menu = page.getByRole("navigation", { name: "Your projects" });
 
+  await openProjectMore(page);
   await page.getByRole("button", { name: "Pause" }).click();
   await expect(page.getByText("Paused", { exact: true })).toBeVisible();
   await page.goto("/projects?status=paused");
@@ -89,6 +91,7 @@ test("pausing, archiving and reopening move a project between the status tabs (c
 
   await page.goto("/projects?status=paused");
   await projectRows(page).first().click();
+  await openProjectMore(page);
   await page.getByRole("button", { name: "Archive" }).click();
   await expect(page.getByText("Archived", { exact: true })).toBeVisible();
   await expect(menu.getByRole("link", { name: "Sidecar" })).toHaveCount(0);
@@ -106,11 +109,13 @@ test("pausing, archiving and reopening move a project between the status tabs (c
 test("deleting asks first; cancel keeps the project and confirm removes it", async ({ page }) => {
   await signInNewAccount(page, "proj-delete");
   await newProject(page, { name: "Paper Plane" });
+  await openProjectMore(page);
   await page.getByRole("link", { name: "Delete" }).click();
   await expect(page.getByRole("heading", { name: "Delete Paper Plane?" })).toBeVisible();
   await page.getByRole("link", { name: "Cancel" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Paper Plane" })).toBeVisible();
 
+  await openProjectMore(page);
   await page.getByRole("link", { name: "Delete" }).click();
   await page.getByRole("button", { name: "Delete project" }).click();
   await expect(page).toHaveURL(/\/projects$/);
@@ -225,4 +230,33 @@ test("a new project gets a color by itself, and the edit page changes it", async
   // A second project takes the next unused colour.
   await newProject(page, { name: "Tin Whistle" });
   await expect(page.locator('.project-head [data-pc="blue"]')).toHaveCount(1);
+});
+
+// The friendly look: a project's page shows Edit and Flow chart; the rarer, weightier actions
+// (Pause, Archive, Delete) sit in a More menu.
+test("a project page keeps Pause, Archive and Delete in a More menu", async ({ page }) => {
+  await signInNewAccount(page, "proj-more");
+  await newProject(page, { name: "Paper Plane" });
+  await expect(page.getByRole("link", { name: "Edit", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Flow chart" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Pause" })).toBeHidden();
+  await expect(page.getByRole("button", { name: "Archive" })).toBeHidden();
+  await expect(page.getByRole("link", { name: "Delete" })).toBeHidden();
+  const more = page.locator("details.more > summary");
+  await expect(more).toHaveText("More");
+  await more.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("button", { name: "Pause" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Archive" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Delete" })).toBeVisible();
+  // A paused project offers Resume straight away, outside the menu.
+  await page.getByRole("button", { name: "Pause" }).click();
+  await expect(page.getByText("Paused", { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Resume" })).toBeVisible();
+  // Phone: the menu's choices are 44px tall and nothing scrolls sideways.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openProjectMore(page);
+  for (const item of [page.getByRole("button", { name: "Archive" }), page.getByRole("link", { name: "Delete" })]) expect((await item.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });

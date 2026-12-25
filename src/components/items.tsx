@@ -19,7 +19,7 @@ export async function pickerProjects(): Promise<PickerProject[]> {
 
 const KIND_ICON: Partial<Record<Item["kind"], IconName>> = { reminder: "bell", idea: "idea", feature: "feature" };
 
-function dayLabel(date: string, today: string): string {
+export function dayLabel(date: string, today: string): string {
   if (date === today) return "Today";
   if (date === addDays(today, 1)) return "Tomorrow";
   if (date === addDays(today, -1)) return "Yesterday";

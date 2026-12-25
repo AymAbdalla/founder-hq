@@ -84,6 +84,15 @@ export function projectCards<T extends CardItem>(
   return { cards, noProject: loose ? make(null, loose) : null };
 }
 
+// The one task Today puts first (the Do next card): the most urgent of everything Today shows,
+// with the reason it is first. Nothing when nothing is overdue, due today or undated.
+export function doNext<T extends CardItem>(items: T[], today: string): { item: T; why: Bucket } | null {
+  const scope = todayScope(items, today);
+  if (scope.length === 0) return null;
+  const item = mostUrgent(scope, today);
+  return { item, why: bucketOf(item, today) };
+}
+
 const isHigh = (i: CardItem) => i.priority === "high";
 const isRest = (i: CardItem) => i.priority === "medium" || i.priority === "low";
 

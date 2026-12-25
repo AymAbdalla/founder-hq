@@ -59,7 +59,7 @@ for (const [mode, t] of Object.entries(modes)) {
       ["red", "page"], ["amber", "page"], ["green", "page"],
       ["red", "ground-2"], ["green", "green-tint"],
       // The friendly look: the signal colour (the Do next card and its button), the done chip.
-      ["signal-ink", "signal"], ["signal-line", "ground"], ["signal-line", "page"], ["signal-line", "ground-2"], ["amber", "signal-tint"], ["text", "signal-tint"], ["text-2", "signal-tint"], ["good", "good-tint"], ["good", "ground"], ["green-ink-2", "green"], ["text", "seg-on"], ["text", "green-tint"],
+      ["signal-ink", "signal"], ["signal-line", "ground"], ["signal-line", "page"], ["signal-line", "ground-2"], ["signal-line", "signal-tint"], ["text-2", "ground"], ["amber", "signal-tint"], ["text", "signal-tint"], ["text-2", "signal-tint"], ["good", "good-tint"], ["good", "ground"], ["green-ink-2", "green"], ["text", "seg-on"], ["text", "green-tint"],
     ];
     for (const [fg, bg] of text) {
       it(`${fg} on ${bg} is at least 4.5:1`, () => {

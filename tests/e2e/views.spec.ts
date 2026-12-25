@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { localSql, sqlText } from "../support/db";
 import { signInNewAccount } from "../support/session";
+import { openProjectMore } from "../support/project-page";
 
 // Plan slice 8: the views. Spec 3.4 (done-work grid), P14 to P20; checks 5, 13 (Everything
 // part), 22 to 25, 27, 28 (keyboard part) and 61. VoiceOver (the rest of 28) is a manual run.
@@ -139,6 +140,7 @@ test("an archived project's items are hidden from Today and found in Everything 
   await expect(page.getByRole("link", { name: "Old Shop: 1 due today" })).toContainText("Return the shop keys");
 
   await page.getByRole("navigation", { name: "Your projects" }).getByRole("link", { name: "Old Shop" }).click();
+  await openProjectMore(page);
   await page.getByRole("button", { name: "Archive" }).click();
   await expect(page.getByText("Archived", { exact: true })).toBeVisible();
   await page.goto("/");

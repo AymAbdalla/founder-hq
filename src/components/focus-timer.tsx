@@ -184,6 +184,17 @@ export function FocusStart({ id, title }: { id: string; title: string }) {
   );
 }
 
+// For a button elsewhere on the page that starts on a task (Today's Do next card): opens the
+// timer with that task chosen. Null where there is no timer.
+export function useFocusOn(): ((item: { id: string; title: string }) => void) | null {
+  const focus = useContext(FocusContext);
+  if (!focus) return null;
+  return (item) => {
+    focus.store.act((state) => setItem(state, item));
+    focus.setOpen(true);
+  };
+}
+
 function TaskPicker() {
   const { store, tasks } = useFocus();
   const chosen = useSnap().state.item;

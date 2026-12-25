@@ -293,6 +293,21 @@ svg.i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor;
 .btn.btn-quiet-danger { color: var(--red); }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 8px; }
 .actions form { display: contents; }
+/* A small menu that opens under its button (a project page's More). */
+.more { position: relative; }
+.more > summary { list-style: none; }
+.more > summary::-webkit-details-marker { display: none; }
+.more > summary::after { content: ""; width: 6px; height: 6px; margin: -3px 0 0 8px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+.more[open] > summary { background: var(--ground-2); }
+.more-menu { position: absolute; left: 0; top: calc(100% + 6px); z-index: 6; display: flex; flex-direction: column; gap: 2px; min-width: 168px; padding: 6px; border-radius: 12px; background: var(--ground); box-shadow: 0 0 0 1.5px var(--line-strong), var(--shadow); }
+.more-menu .btn.btn-small { justify-content: flex-start; width: 100%; height: 36px; border-color: transparent; }
+@media (max-width: 760px) {
+  /* On a phone the menu spans the row of buttons, so it never runs off the screen. */
+  .actions:has(.more) { position: relative; }
+  .more { position: static; }
+  .more-menu { left: 0; right: 0; }
+  .more-menu .btn.btn-small { height: 44px; }
+}
 
 /* Projects list */
 .empty-state { padding: 18px 0; border-top: 1px solid var(--line); max-width: 60ch; }

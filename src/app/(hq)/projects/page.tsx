@@ -105,6 +105,7 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
                       key={p.id}
                       project={p}
                       counts={openCounts(byProject.get(p.id) ?? [], today)}
+                      done={(byProject.get(p.id) ?? []).filter((i) => i.done_at !== null).length}
                       next={summary.next?.title ?? null}
                       detail={details ? { latest: summary.latest, week: summary.week, zone } : undefined}
                     />
