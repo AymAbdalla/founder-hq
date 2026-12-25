@@ -41,6 +41,7 @@ const PATHS = {
   back: <path d="M10 3.5 5.5 8l4.5 4.5" />,
   fold: <path d="m6 3.5 4.5 4.5L6 12.5" />,
   close: <path d="m4 4 8 8M12 4l-8 8" />,
+  pin: <path d="m8 2 1.8 3.8 4.2.5-3.1 2.9.8 4.1L8 11.3l-3.7 2 .8-4.1L2 6.3l4.2-.5z" />,
   tick: <path d="m3.5 8.3 2.9 2.9 6-6.4" />,
   bell: (
     <>

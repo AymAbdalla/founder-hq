@@ -2,7 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { deleteNoteAction, makeTaskAction, savePadNoteAction } from "@/app/(hq)/notes/actions";
+import { deleteNoteAction, makeTaskAction, pinNoteAction, savePadNoteAction } from "@/app/(hq)/notes/actions";
 import type { Note } from "@/lib/notes/data";
 import { dayLabel, editedLabel, groupByDay } from "@/lib/notes/days";
 import { KIND_LABEL, NOTE_KINDS, NOTE_MAX, noteHeading, parsePadNote } from "@/lib/notes/input";
@@ -20,8 +20,15 @@ export type PadProject = { id: string; name: string; color: string | null };
 type Draft = { key: number; id: string | null; title: string; body: string; project: string; kind: string };
 type Status = { state: "idle" } | { state: "saving" } | { state: "saved" } | { state: "problem"; message: string };
 
+// What the list is narrowed to. Kept with the pad, so it is still set after a note is opened.
+type Filters = { search: string; kind: string; project: string };
+const NO_PROJECT = "none";
+
 type Pad = {
   notes: Note[];
+  filters: Filters;
+  setFilters: (patch: Partial<Filters>) => void;
+  pinNote: (id: string, pinned: boolean) => Promise<void>;
   projects: PadProject[];
   zone: string;
   today: string;
@@ -78,6 +85,8 @@ export function PadProvider({
   const [status, setStatus] = useState<Status>({ state: "idle" });
   const [open, setOpenState] = useState(startOpen);
   const [sheet, setSheet] = useState(false);
+  const [filters, setAllFilters] = useState<Filters>({ search: "", kind: "", project: "" });
+  const setFilters = useCallback((patch: Partial<Filters>) => setAllFilters((f) => ({ ...f, ...patch })), []);
 
   // Saving runs outside rendering: the latest words, the wait before a save, the saves still
   // on their way (one after another, so an older save never lands on top of a newer one), and
@@ -188,6 +197,21 @@ export function PadProvider({
     }
   }, []);
 
+  // The pin shows at once and is put back if it could not be saved.
+  const pinNote = useCallback(async (id: string, pinned: boolean) => {
+    const set = (value: boolean) => setNotes((list) => list.map((n) => (n.id === id ? { ...n, pinned: value } : n)));
+    set(pinned);
+    try {
+      const result = await pinNoteAction(id, pinned);
+      if (result.ok) return;
+      set(!pinned);
+      setStatus({ state: "problem", message: result.message });
+    } catch {
+      set(!pinned);
+      setStatus({ state: "problem", message: OFFLINE });
+    }
+  }, []);
+
   const makeTask = useCallback(
     async (id: string, project: string) => {
       await flush();
@@ -213,8 +237,8 @@ export function PadProvider({
   }, [flush]);
 
   const value = useMemo<Pad>(
-    () => ({ notes, projects, zone, today, draft, status, open, sheet, setOpen, setSheet, startNote, openNote, closeNote, edit, removeNote, makeTask }),
-    [notes, projects, zone, today, draft, status, open, sheet, setOpen, startNote, openNote, closeNote, edit, removeNote, makeTask],
+    () => ({ notes, filters, setFilters, pinNote, projects, zone, today, draft, status, open, sheet, setOpen, setSheet, startNote, openNote, closeNote, edit, removeNote, makeTask }),
+    [notes, filters, setFilters, pinNote, projects, zone, today, draft, status, open, sheet, setOpen, startNote, openNote, closeNote, edit, removeNote, makeTask],
   );
   return <PadContext.Provider value={value}>{children}</PadContext.Provider>;
 }
@@ -304,8 +328,21 @@ function CloseButtons({ onClose }: { onClose?: () => void }) {
 function List({ onClose }: { onClose?: () => void }) {
   const pad = usePad();
   const here = useHereProject();
-  const { notes } = pad;
-  const days = groupByDay(notes, pad.zone).map((g) => ({ label: dayLabel(g.day, pad.today), notes: g.notes }));
+  const { notes, filters } = pad;
+  const search = filters.search.trim().toLowerCase();
+  const shown = notes.filter(
+    (n) =>
+      (filters.kind === "" || n.kind === filters.kind) &&
+      (filters.project === "" || (filters.project === NO_PROJECT ? n.project_id === null : n.project_id === filters.project)) &&
+      (search === "" || `${n.title ?? ""}\n${n.body}`.toLowerCase().includes(search)),
+  );
+  // Pinned notes first, whatever their date; the rest under the day they were last edited.
+  const pinned = shown.filter((n) => n.pinned);
+  const days = [
+    ...(pinned.length > 0 ? [{ label: "Pinned", notes: pinned }] : []),
+    ...groupByDay(shown.filter((n) => !n.pinned), pad.zone).map((g) => ({ label: dayLabel(g.day, pad.today), notes: g.notes })),
+  ];
+  const all = notes.length.toLocaleString("en-US");
   return (
     <div className="pad-list">
       <div className="pad-head">
@@ -315,7 +352,32 @@ function List({ onClose }: { onClose?: () => void }) {
         </button>
         <CloseButtons onClose={onClose} />
       </div>
+      <div className="pad-find">
+        <label className="pad-search">
+          <Icon name="all" />
+          <input type="search" aria-label="Search notes" placeholder="Search notes" value={filters.search} onChange={(e) => pad.setFilters({ search: e.target.value })} />
+        </label>
+        <div className="pad-filters">
+          <div className="pad-kinds" role="group" aria-label="Type">
+            {[["", "All"], ["idea", "Ideas"], ["note", "Notes"], ["later", "Later"]].map(([value, label]) => (
+              <button key={value} type="button" aria-pressed={filters.kind === value} onClick={() => pad.setFilters({ kind: value })}>
+                {label}
+              </button>
+            ))}
+          </div>
+          <select aria-label="Filter by project" value={filters.project} onChange={(e) => pad.setFilters({ project: e.target.value })}>
+            <option value="">All projects</option>
+            {pad.projects.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+            <option value={NO_PROJECT}>No project</option>
+          </select>
+        </div>
+      </div>
       <div className="pad-scroll">
+        {notes.length > 0 && shown.length === 0 && <p className="pad-empty">Nothing matches. Clear the search or the filters.</p>}
         {notes.length === 0 && <p className="pad-empty">No notes yet. Press New note and start typing: it saves by itself.</p>}
         {days.map((group) => (
           <section key={group.label}>
@@ -328,7 +390,7 @@ function List({ onClose }: { onClose?: () => void }) {
           </section>
         ))}
       </div>
-      <p className="pad-foot-note">{notes.length === 1 ? "1 note" : `${notes.length.toLocaleString("en-US")} notes`}</p>
+      <p className="pad-foot-note">{shown.length === notes.length ? (notes.length === 1 ? "1 note" : `${all} notes`) : `${shown.length.toLocaleString("en-US")} of ${all} notes`}</p>
     </div>
   );
 }
@@ -340,7 +402,10 @@ function NoteRow({ note }: { note: Note }) {
   return (
     <li>
       <button type="button" className="pad-note" aria-current={pad.draft?.id === note.id ? "true" : undefined} onClick={() => pad.openNote(note)}>
-        <span className="pad-note-title">{heading}</span>
+        <span className="pad-note-title">
+          {note.pinned && <Icon name="pin" />}
+          <span>{heading}</span>
+        </span>
         {note.title !== null && note.body.trim() !== "" && <span className="pad-note-words">{note.body}</span>}
         <span className="pad-note-meta">
           {project && (
@@ -384,6 +449,11 @@ function Editor({ onClose }: { onClose?: () => void }) {
         <p role="status" className="pad-status">
           {pad.status.state === "problem" ? "Not saved" : said}
         </p>
+        {note && (
+          <button type="button" className="pad-icon pad-pin" aria-label="Pin this note" aria-pressed={note.pinned} onClick={() => void pad.pinNote(note.id, !note.pinned)}>
+            <Icon name="pin" />
+          </button>
+        )}
         <CloseButtons onClose={onClose} />
       </div>
       <div className="pad-tags">

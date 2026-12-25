@@ -296,9 +296,9 @@ test.describe("slice 63: finding things", () => {
     await expect(kinds.getByRole("button", { name: "All" })).toHaveAttribute("aria-pressed", "true");
     await kinds.getByRole("button", { name: "Ideas" }).click();
     await expect(listed(page)).toHaveCount(2);
-    await pad(page).getByLabel("Project", { exact: true }).selectOption({ label: "Kite Shop" });
+    await pad(page).getByLabel("Filter by project").selectOption({ label: "Kite Shop" });
     await expect(listed(page)).toHaveText([/Sell repair kits/]);
-    await pad(page).getByLabel("Project", { exact: true }).selectOption({ label: "No project" });
+    await pad(page).getByLabel("Filter by project").selectOption({ label: "No project" });
     await expect(listed(page)).toHaveText([/Repair the bakery sign/]);
     await search.fill("zebra");
     await expect(listed(page)).toHaveCount(0);
@@ -306,7 +306,7 @@ test.describe("slice 63: finding things", () => {
     // The filters are still set after opening a note and coming back, and after changing page.
     await search.fill("");
     await kinds.getByRole("button", { name: "Later" }).click();
-    await pad(page).getByLabel("Project", { exact: true }).selectOption({ label: "All projects" });
+    await pad(page).getByLabel("Filter by project").selectOption({ label: "All projects" });
     await listed(page).getByRole("button").click();
     await rail(page, "Today").click();
     await back(page);
