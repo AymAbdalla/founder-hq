@@ -13,20 +13,22 @@
 .pad-opener svg.i { width: 14px; height: 14px; }
 
 @media (min-width: 761px) {
-  .pad[data-open] { display: flex; height: 100vh; width: 372px; border-left: 1px solid var(--line); }
-  .pad[data-open] + .pad-opener { display: none; }
   /* Folded: a tab on the right edge, reading top to bottom. */
   .pad-opener { right: 0; top: 50%; translate: 0 -50%; writing-mode: vertical-rl; padding: 14px 7px; border-radius: 12px 0 0 12px; }
   .pad-opener svg.i, .pad-opener-phone, .pad-close { display: none; }
 }
-/* A wide screen gives the pad its own column, and the page gets narrower. */
-@media (min-width: 1101px) {
-  .app:has(> .pad[data-open]) { grid-template-columns: 232px minmax(0, 1fr) 372px; }
-  .pad[data-open] { grid-column: 3; grid-row: 1; position: sticky; top: 0; }
+/* A wide screen gives the pad its own column. It starts at 1460px so the page beside it keeps
+   at least 888px, more than every page's own narrow-screen rule expects (the widest is 1100px
+   of screen, which is 868px of page). */
+@media (min-width: 1460px) {
+  .app:has(> .pad[data-open]) { grid-template-columns: 232px minmax(0, 1fr) 340px; }
+  .pad[data-open] { display: flex; height: 100vh; width: 340px; border-left: 1px solid var(--line); grid-column: 3; grid-row: 1; position: sticky; top: 0; }
+  .pad[data-open] + .pad-opener { display: none; }
 }
-/* A narrower one slides it over the page. */
-@media (min-width: 761px) and (max-width: 1100px) {
-  .pad[data-open] { position: fixed; right: 0; top: 0; z-index: 20; box-shadow: var(--shadow); }
+/* A narrower one slides it over the page when it is called up, and it goes away again. */
+@media (min-width: 761px) and (max-width: 1459px) {
+  .pad[data-sheet] { display: flex; position: fixed; right: 0; top: 0; z-index: 20; height: 100vh; width: 372px; border-left: 1px solid var(--line); box-shadow: var(--shadow); }
+  .pad[data-sheet] + .pad-opener { display: none; }
 }
 @media (max-width: 760px) {
   .pad[data-sheet] { display: flex; position: fixed; inset: 0; z-index: 30; }

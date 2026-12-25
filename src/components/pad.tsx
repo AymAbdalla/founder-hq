@@ -248,27 +248,31 @@ export function PadProvider({
 
 // The pad in the frame: a column on a computer, the whole screen on a phone. On the Scratch
 // pad page the page itself shows the pad, so the frame's copy steps aside.
+// Below this width the pad has no column of its own: it slides over the page when called up
+// (the whole screen on a phone) and goes away again. Keep in step with notes.css.
+const slidesOver = () => window.matchMedia("(max-width: 1459px)").matches;
+
 export function PadColumn() {
   const pad = usePad();
   const path = usePathname();
   const opener = useRef<HTMLButtonElement>(null);
   const { sheet, setSheet } = pad;
-  // On a phone, Escape closes the pad.
+  // Where the pad slides over the page, Escape closes it.
   useEffect(() => {
     if (!sheet) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
       setSheet(false);
-      opener.current?.focus();
+      // The button that opens it again is drawn once the pad has gone.
+      setTimeout(() => opener.current?.focus(), 0);
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [sheet, setSheet]);
   if (path === "/notes") return null;
 
-  const isPhone = () => window.matchMedia("(max-width: 760px)").matches;
   const close = () => {
-    if (isPhone()) pad.setSheet(false);
+    if (slidesOver()) pad.setSheet(false);
     else pad.setOpen(false);
     // The button that opens it again is drawn once the pad has gone.
     setTimeout(() => opener.current?.focus(), 0);
@@ -283,7 +287,7 @@ export function PadColumn() {
         type="button"
         className="pad-opener"
         onClick={() => {
-          if (isPhone()) pad.setSheet(true);
+          if (slidesOver()) pad.setSheet(true);
           else pad.setOpen(true);
         }}
       >
@@ -321,7 +325,7 @@ export function ProjectNotes({ project }: { project: string }) {
   const mine = pad.notes.filter((n) => n.project_id === project);
   // Bring the pad up, whether it is folded (a computer) or closed (a phone).
   const reveal = () => {
-    if (window.matchMedia("(max-width: 760px)").matches) pad.setSheet(true);
+    if (slidesOver()) pad.setSheet(true);
     else if (!pad.open) pad.setOpen(true);
   };
   return (
@@ -413,7 +417,7 @@ function List({ onClose }: { onClose?: () => void }) {
       <div className="pad-find">
         <label className="pad-search">
           <Icon name="all" />
-          <input type="search" aria-label="Search notes" placeholder="Search notes" value={filters.search} onChange={(e) => pad.setFilters({ search: e.target.value })} />
+          <input type="search" aria-label="Search the scratch pad" placeholder="Search" value={filters.search} onChange={(e) => pad.setFilters({ search: e.target.value })} />
         </label>
         <div className="pad-filters">
           <div className="pad-kinds" role="group" aria-label="Type">

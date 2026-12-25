@@ -25,6 +25,9 @@ async function write(page: Page, text: string) {
 const back = (page: Page) => pad(page).getByRole("button", { name: "All notes" }).click();
 const width = async (box: Locator) => (await box.boundingBox())!.width;
 
+// The pad has its own column from 1460px of screen. Most of these tests use a screen that wide.
+test.use({ viewport: { width: 1600, height: 900 } });
+
 test.describe("slice 61: always there", () => {
   test("the pad is open beside every page, keeps a half-typed note while moving between pages, and saves by itself; another account sees none", async ({ page, browser }) => {
     const email = await signInNewAccount(page, "pad-a");
@@ -93,14 +96,38 @@ test.describe("slice 61: always there", () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });
 
-  test("on a narrower computer screen the pad slides over the page instead of squeezing it", async ({ page }) => {
-    await page.setViewportSize({ width: 1024, height: 768 });
-    await signInNewAccount(page, "pad-narrow");
-    await page.goto("/board");
-    const main = page.locator("div.main");
-    const open = await width(main);
-    await pad(page).getByRole("button", { name: "Fold the scratch pad away" }).click();
-    expect(await width(main)).toBe(open);
+  test("on a narrower computer screen the pad starts folded, slides over the page when called, and keeps a half-typed note", async ({ page }) => {
+    for (const screen of [1024, 1440]) {
+      await page.setViewportSize({ width: screen, height: 800 });
+      await signInNewAccount(page, `pad-narrow-${screen}`);
+      await page.goto("/board");
+      // Folded to begin with, so the page keeps all its room.
+      await expect(pad(page)).toBeHidden();
+      const main = page.locator("div.main");
+      const before = await width(main);
+      const tab = page.getByRole("button", { name: "Scratch pad", exact: true });
+      await tab.click();
+      await expect(pad(page)).toBeVisible();
+      expect(await width(main), `page width at ${screen}`).toBe(before);
+      const box = (await pad(page).boundingBox())!;
+      expect(box.x + box.width).toBe(screen);
+      // It stays up, with the words, while moving to another page.
+      await pad(page).getByRole("button", { name: "New note" }).click();
+      await words(page).fill("Half a thought");
+      await rail(page, "Today").click();
+      await expect(page).toHaveURL(/\/$/);
+      await expect(words(page)).toHaveText("Half a thought");
+      // Escape puts it away; a reload starts folded again.
+      await page.keyboard.press("Escape");
+      await expect(pad(page)).toBeHidden();
+      await expect(tab).toBeFocused();
+      await tab.click();
+      await pad(page).getByRole("button", { name: "Fold the scratch pad away" }).click();
+      await expect(pad(page)).toBeHidden();
+      await page.reload();
+      await expect(pad(page)).toBeHidden();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    }
   });
 
   test("on a phone the Note button is above the tabs, opens the pad over the whole screen, and nothing scrolls sideways", async ({ page }) => {
@@ -288,7 +315,7 @@ test.describe("slice 63: finding things", () => {
     await expect(listed(page)).toHaveCount(4);
     await expect(pad(page).locator(".pad-foot-note")).toHaveText("4 notes");
 
-    const search = pad(page).getByRole("searchbox", { name: "Search notes" });
+    const search = pad(page).getByRole("searchbox", { name: "Search the scratch pad" });
     await search.fill("REPAIR");
     await expect(listed(page)).toHaveCount(2);
     await expect(pad(page).locator(".pad-foot-note")).toHaveText("2 of 4 notes");
