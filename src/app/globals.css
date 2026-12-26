@@ -623,6 +623,13 @@ details.numbers th { font-weight: 500; color: var(--text-3); }
 @media (max-width: 1024px) {
   .ptable .c-latest { display: none; }
 }
+/* Between a phone and a full computer screen an Inbox row has no room for its "move to a
+   project" form beside the title, so the form drops to its own line under it. */
+@media (min-width: 761px) and (max-width: 1100px) {
+  .row:has(> .assign) { flex-wrap: wrap; row-gap: 4px; }
+  .row:has(> .assign) .row-main { flex: 1 1 240px; }
+  .row > .assign { flex-basis: 100%; padding-left: 30px; }
+}
 @media (max-width: 760px) {
   .heat-wrap { --cell: 11px; --gap: 3px; }
   .ptable th:nth-child(2), .ptable td:nth-child(2) { display: none; }
