@@ -6,7 +6,9 @@ import { confirmItsYou, sendPasswordCode, type ConfirmState, type PasswordSaveSt
 const noCode: PasswordSaveState = { message: "", saved: false, at: 0, codeSentTo: "" };
 const start: ConfirmState = { message: "", confirmed: false };
 
-export function ConfirmForm({ provider, label, hasPassword }: { provider: string; label: string; hasPassword: boolean }) {
+// `continueHref` is where the person goes once they have shown it is them, and `continueLabel`
+// is what that link says. Both are chosen by the page, from a fixed list, never from the address.
+export function ConfirmForm({ continueHref, continueLabel, hasPassword }: { continueHref: string; continueLabel: string; hasPassword: boolean }) {
   const [sent, send, sending] = useActionState(sendPasswordCode, noCode);
   const [state, confirm, confirming] = useActionState(confirmItsYou, start);
   // Kept in the page's memory so a refused try doesn't wipe what was typed.
@@ -18,7 +20,7 @@ export function ConfirmForm({ provider, label, hasPassword }: { provider: string
       <div className="confirm-you">
         <p role="status" className="status">Thanks, that&apos;s you. This lasts a few minutes.</p>
         {/* A plain link, not a prefetching one: following it starts a sign-in at the provider. */}
-        <a className="btn btn-primary" href={`/auth/${provider}?link=1`}>Continue to {label}</a>
+        <a className="btn btn-primary" href={continueHref}>{continueLabel}</a>
       </div>
     );
   }

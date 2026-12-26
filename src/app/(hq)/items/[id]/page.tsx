@@ -4,10 +4,12 @@ import { AppFrame } from "@/components/app-frame";
 import { ItemForm } from "@/components/item-form";
 import { ItemNotFound, dueText, loadItem, pickerProjects } from "@/components/items";
 import { requireSignedIn } from "@/components/signed-in";
+import { addedByLabel, listActivity } from "@/lib/agents/connections";
+import { canUndo, describeActivity } from "@/lib/items/activity";
 import { listItems } from "@/lib/items/data";
 import { KIND_LABEL, PRIORITY_LABEL, STATE_LABEL, itemRef } from "@/lib/items/input";
-import { currentToday } from "@/lib/time-zone";
-import { addHoldAction, addWaitAction, removeHoldAction, removeWaitAction, setDoneFromPageAction, updateItemAction } from "../actions";
+import { currentTimeZone, currentToday } from "@/lib/time-zone";
+import { addHoldAction, addWaitAction, removeHoldAction, removeWaitAction, setDoneFromPageAction, undoActivityAction, updateItemAction } from "../actions";
 
 export const metadata = { title: "Item · Founder HQ" };
 
@@ -20,19 +22,25 @@ const ERRORS: Record<string, string> = {
   "hold-pick": "Choose an item that waits on this one.",
   wait: "Couldn't add that. Try again.",
   "wait-remove": "Couldn't remove that. Try again.",
+  undo: "Couldn't undo that. Try again.",
+  "undo-changed": "Not undone: that part of the item has been changed again since, so it was left as it is.",
+  "undo-already": "That was already undone.",
 };
+const NOTES: Record<string, string> = { undone: "Undone. The item is back to how it was before that change." };
 
 // Spec P10 to P12 and "Waiting on": one item, every field editable, the items it waits on,
 // and the way to delete it.
-export default async function ItemPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string }> }) {
+export default async function ItemPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string; done?: string }> }) {
   await connection();
   await requireSignedIn();
   const { id } = await params;
-  const { error } = await searchParams;
+  const { error, done: note } = await searchParams;
   const { item, failed } = await loadItem(id);
   if (!item) return <ItemNotFound failed={failed} />;
 
-  const [projects, open, today] = await Promise.all([pickerProjects(), listItems({ open: true }), currentToday()]);
+  const [projects, open, today, addedBy, activity] = await Promise.all([pickerProjects(), listItems({ open: true }), currentToday(), addedByLabel(item.id), listActivity(item.id)]);
+  const timeZone = await currentTimeZone();
+  const when = (iso: string) => new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", timeZone });
   const message = error && Object.hasOwn(ERRORS, error) ? ERRORS[error] : null;
   const done = item.done_at !== null;
   const due = dueText(item, today);
@@ -65,6 +73,11 @@ export default async function ItemPage({ params, searchParams }: { params: Promi
           {message}
         </p>
       )}
+      {note && Object.hasOwn(NOTES, note) && (
+        <p role="status" className="status">
+          {NOTES[note]}
+        </p>
+      )}
       <p className="facts">
         <span>{done ? "Done" : "Open"}</span>
         {item.state === "doing" && <span>{STATE_LABEL.doing}</span>}
@@ -72,6 +85,7 @@ export default async function ItemPage({ params, searchParams }: { params: Promi
         <span>{KIND_LABEL[item.kind]}</span>
         {item.priority && <span>{PRIORITY_LABEL[item.priority]} priority</span>}
         {due.text && <span className={due.tone}>{due.text}</span>}
+        {addedBy && <span>Added by {addedBy}</span>}
         {!done && waitingOn.length > 0 && <span>Waiting on: {waitingOn.map((w) => w.title).join(", ")}</span>}
         {!done && holdingUp.length > 0 && <span>Holding up: {holdingUp.map((h) => h.title).join(", ")}</span>}
       </p>
@@ -87,6 +101,9 @@ export default async function ItemPage({ params, searchParams }: { params: Promi
       </div>
 
       <ItemForm
+        // After an undo the form starts again from the saved values, so the text the tool
+        // wrote is not still sitting in the box waiting to be saved back.
+        key={note === "undone" ? item.updated_at : "form"}
         save={updateItemAction.bind(null, item.id)}
         projects={projects}
         currentProject={item.project ? { id: item.project.id, name: item.project.name } : null}
@@ -197,6 +214,43 @@ export default async function ItemPage({ params, searchParams }: { params: Promi
             </button>
           </form>
         )}
+      </section>
+
+      <section className="waits" aria-labelledby="activity-head">
+        <h2 id="activity-head">Activity</h2>
+        {activity.length === 0 ? (
+          <p className="empty-row">Nothing recorded yet.</p>
+        ) : (
+          <ul className="rows activity-rows">
+            {activity.map((line) => {
+              const said = describeActivity(line);
+              return (
+                <li key={line.id} className={line.undone_at ? "row done" : "row"}>
+                  <span className="row-main">
+                    <span>
+                      <b>{said.who}</b> {said.what}
+                      {line.undone_at ? " (undone)" : ""}
+                    </span>
+                  </span>
+                  <span className="due">{when(line.at)}</span>
+                  {canUndo(line) &&
+                    (line.action === "added" ? (
+                      <AppLink className="link-btn" href={`/items/${item.id}/delete`}>
+                        Remove this item
+                      </AppLink>
+                    ) : (
+                      <form action={undoActivityAction.bind(null, item.id, line.id)}>
+                        <button type="submit" className="link-btn" aria-label={`Undo: ${said.who} ${said.what}`}>
+                          Undo
+                        </button>
+                      </form>
+                    ))}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        <p className="muted small">The newest 50 changes. A change made by an AI tool can be undone here.</p>
       </section>
     </AppFrame>
   );
