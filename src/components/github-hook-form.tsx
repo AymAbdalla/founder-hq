@@ -6,7 +6,7 @@ import { HOOK_LABEL_MAX } from "@/lib/github/hook-limits";
 
 const OFFLINE = "Not made: HQ couldn't be reached. Try again when you're back online.";
 
-function CopyField({ id, label, value }: { id: string; label: string; value: string }) {
+export function CopyField({ id, label, value }: { id: string; label: string; value: string }) {
   const [copied, setCopied] = useState(false);
   async function copy() {
     try {

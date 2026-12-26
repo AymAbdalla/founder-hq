@@ -1,0 +1,11 @@
+/* Agents settings and the task activity list (plan slices 39a to 40b). Kept small on purpose:
+   layout only, colours and type come from the shared tokens. */
+.agent-row { align-items: flex-start; flex-wrap: wrap; padding: 10px 2px; }
+.agent-row .row-main { gap: 2px; flex: 1 1 260px; }
+.agent-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; }
+.agent-actions .btn, .agent-level select { min-height: 44px; }
+.agent-level { display: flex; gap: 6px; }
+.agent-replace { display: contents; }
+.agent-replace .agent-key { flex-basis: 100%; }
+.agent-key h4 { margin: 14px 0 4px; font-size: 14px; }
+.agent-rows + p, .agent-rows + .lede { margin-top: 14px; }

@@ -4,6 +4,7 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { MAX_DATE, MIN_DATE } from "@/lib/calendar";
 import { isDateString, isTimeZone, todayIn } from "@/lib/dates";
+import { undoActivity } from "@/lib/agents/connections";
 import { addWait, createItem, deleteItem, getItem, moveItem, removeWait, setItemDone, setItemDueDate, setItemPriority, setItemState, updateItem } from "@/lib/items/data";
 import { isItemId, isItemState, isPriority, parseItemInput } from "@/lib/items/input";
 import { createProject } from "@/lib/projects/data";
@@ -140,6 +141,16 @@ export async function deleteItemAction(id: string): Promise<void> {
   const deleted = await deleteItem(id);
   if (deleted.ok) refresh();
   redirect(deleted.ok ? back : `/items/${id}?error=delete`);
+}
+
+// Plan slice 40b: undo one change an AI tool made to this item. The database refuses when the
+// field has been changed again since, so nothing newer is ever overwritten.
+const UNDO_ERRORS: Record<string, string> = { changed_since: "undo-changed", already: "undo-already" };
+export async function undoActivityAction(id: string, activityId: string): Promise<void> {
+  if (!isItemId(id) || !isItemId(activityId)) redirect("/");
+  const outcome = await undoActivity(activityId);
+  if (outcome === "undone") refresh();
+  redirect(outcome === "undone" ? `/items/${id}?done=undone` : `/items/${id}?error=${UNDO_ERRORS[outcome] ?? "undo"}`);
 }
 
 const WAIT_ERRORS: Record<string, string> = {
