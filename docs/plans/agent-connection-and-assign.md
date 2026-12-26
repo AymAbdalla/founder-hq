@@ -267,7 +267,8 @@ on purpose twice (a grey that is too pale, then a box that is too wide); it fail
 and the styles were put back.
 
 **Migrations and go-live.** The hosted database has every migration up to
-`20261225180000_focus_sessions`. The four migrations of this work carry earlier dates:
+`20261225180000_focus_sessions`. Four migrations of this work carry earlier dates, and a
+fifth, added Dec 26, carries a later one:
 
 | Migration | Adds |
 | --- | --- |
@@ -275,13 +276,15 @@ and the styles were put back.
 | `20261225110000_agent_tools` | one column on items (`added_by_connection`), a guard trigger, the find, read and add tools |
 | `20261225120000_item_activity` | the activity list, its trigger on items, add a note, undo |
 | `20261225130000_agent_limit_fixes` | the fixed limit check and the count of refused calls |
+| `20261226100000_item_activity_short_text` | (added Dec 26) the activity list keeps a short piece of text on a person's and HQ's lines, the whole text only on a tool's, and 20 lines a task for a demo account |
 
-The files keep their names, because the shared local database already holds them under those
-names. Go-live (slice 41d) therefore has to do this, in order, each with Aym's yes:
+The four earlier files keep their names, because the shared local database already holds them
+under those names. Go-live (slice 41d) therefore has to do this, in order, each with Aym's yes:
 
 1. Copy the hosted data and check the copy.
-2. Run `supabase db push --linked --include-all --dry-run` and see exactly these four listed.
-   A plain push refuses them because their dates are before the newest hosted one;
+2. Run `supabase db push --linked --include-all --dry-run` and see exactly these five listed,
+   in the order of the table. A plain push refuses the first four because their dates are
+   before the newest hosted one;
    `--include-all` is the option that lets earlier-dated migrations in.
 3. Run the same push without `--dry-run`. Nothing else is applied.
 4. Deploy.
@@ -292,6 +295,22 @@ newer migrations changed. That order was also run: in a throwaway copy of the lo
 structure, with the two newer migrations already in, the four were removed and applied again
 with stop-on-error, and all four went in. The copy was deleted afterwards. The hosted database
 was not touched.
+
+**Fixes after the recheck of Dec 26.** Three, asked for by Aym:
+
+- A key that was made is now always shown. The refresh after Create key re-ran the connect
+  page, which sent the person away when the account had just reached five connections, or
+  when the sign-in was between 5 and 10 minutes old, and the key was never seen. The refresh
+  stays, because without it the Agents list is up to 30 seconds out of date. Making a key now
+  sets a mark for one minute (cookie `hq-key-made`, on the connect page's path only), and the
+  connect page skips those two courtesy checks while the mark is there. The database still
+  refuses a sixth connection and a stale sign-in. Two browser tests in
+  `tests/e2e/agents.spec.ts` cover the fifth connection and a six-minute-old sign-in.
+- The activity list keeps a short piece (200 characters) of the old and new text on a
+  person's and on HQ's lines, the whole text only on a tool's lines, which Undo needs, and a
+  demo account keeps 20 lines a task. This is the fifth migration above. It was applied to the
+  local database only.
+- The go-live list above names five migrations.
 
 **Still open.** Slice 39b (a real tool against HQ) and everything after it are as before.
 

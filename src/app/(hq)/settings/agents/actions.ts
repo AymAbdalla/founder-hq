@@ -1,10 +1,12 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { CONNECTION_LABEL_MAX, CONNECTION_LIMIT, isAgent, isLevel } from "@/lib/agents/levels";
+import { CONNECTION_LABEL_MAX, CONNECTION_LIMIT, KEY_MADE_COOKIE, isAgent, isLevel } from "@/lib/agents/levels";
 import { logEvent } from "@/lib/log";
 import { ownOrigin } from "@/lib/own-origin";
+import { authCookieOptions } from "@/lib/supabase/config";
 import { isProjectId } from "@/lib/projects/input";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -44,6 +46,11 @@ export async function createConnectionAction(form: FormData): Promise<KeyResult>
   if (error) return refusal(error, "create");
   const row = (Array.isArray(data) ? data[0] : null) as { id?: string; key?: string } | null;
   if (!row?.id || !row.key) return { ok: false, message: "Couldn't make the connection. Try again." };
+  // The refresh below re-runs the connect page so the Agents list is up to date. That page
+  // sends the person away when the account is at its limit or the sign-in is no longer fresh,
+  // which would take the key off the screen before it was read. This short-lived mark tells
+  // the page a key was just made here, so it stays put. The database still enforces both rules.
+  (await cookies()).set(KEY_MADE_COOKIE, "1", { ...authCookieOptions, path: "/settings/agents/new", sameSite: "strict", maxAge: 60 });
   refresh();
   return shown(label, row.key);
 }

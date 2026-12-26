@@ -1,3 +1,4 @@
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { AgentConnectForm } from "@/components/agent-key-forms";
@@ -5,7 +6,7 @@ import { AppFrame } from "@/components/app-frame";
 import { AppLink } from "@/components/app-link";
 import { requireSignedIn } from "@/components/signed-in";
 import { listConnections, signedInRecently } from "@/lib/agents/connections";
-import { CONNECTION_LIMIT } from "@/lib/agents/levels";
+import { CONNECTION_LIMIT, KEY_MADE_COOKIE } from "@/lib/agents/levels";
 import { isDemoAccount } from "@/lib/demo/account";
 
 export const metadata = { title: "Connect an agent · Founder HQ" };
@@ -17,8 +18,14 @@ export default async function ConnectAgentPage() {
   await connection();
   await requireSignedIn();
   if (await isDemoAccount()) redirect("/settings/agents");
-  if ((await listConnections()).connections.length >= CONNECTION_LIMIT) redirect("/settings/agents");
-  if (!(await signedInRecently())) redirect("/settings/sign-in/confirm?for=agent-new");
+  // A key made a moment ago is still on this page, in the browser only. Leaving now would lose
+  // it, so the two checks below are skipped for that minute. They are a courtesy: the database
+  // refuses a sixth connection and a stale sign-in whatever this page shows.
+  const keyJustMade = (await cookies()).has(KEY_MADE_COOKIE);
+  if (!keyJustMade) {
+    if ((await listConnections()).connections.length >= CONNECTION_LIMIT) redirect("/settings/agents");
+    if (!(await signedInRecently())) redirect("/settings/sign-in/confirm?for=agent-new");
+  }
 
   return (
     <AppFrame current="/settings">

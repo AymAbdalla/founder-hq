@@ -350,6 +350,57 @@ test("a sign-in that isn't fresh must confirm it's you before a key is made", as
   expect((await ask(baseURL!, key, "ping")).status).toBe(200);
 });
 
+// The key is on screen only in the page that made it. Making it must not reload that page:
+// a reload would find the account at its limit, or its sign-in no longer fresh, and leave.
+test("the fifth connection's key is shown, though the account is then at its limit", async ({ page, baseURL }) => {
+  const email = await signInNewAccount(page, "agent-fifth");
+  for (const name of ["One", "Two", "Three", "Four"]) await connect(page, name);
+  const key = await connect(page, "Five");
+  await expect(page.getByText("This is the only time the key is shown.")).toBeVisible();
+  await expect(page).toHaveURL(/\/settings\/agents\/new$/);
+  // Still there a moment later, and it works.
+  await page.waitForTimeout(1500);
+  await expect(page.getByLabel("Connection key")).toHaveValue(key);
+  expect((await ask(baseURL!, key, "ping")).status).toBe(200);
+
+  await page.getByRole("link", { name: "Done" }).click();
+  await expect(page.getByRole("heading", { name: /Connected\s*5 of 5/ })).toBeVisible();
+  await expect(page.getByRole("listitem").filter({ hasText: "Five" })).toContainText("Read and add");
+  await expect(page.getByRole("link", { name: "Connect an agent" })).toHaveCount(0);
+  await expect(page.getByText("You have 5 connections, the most allowed.")).toBeVisible();
+
+  // For a minute after a key is made the connect page stays open. A sixth is still refused,
+  // in words, by the database.
+  await page.goto("/settings/agents/new");
+  await expect(page.getByRole("heading", { level: 1, name: "Connect an agent" })).toBeVisible();
+  await page.getByLabel("Name (for example the tool and the computer)").fill("Six");
+  await page.getByRole("button", { name: "Create key" }).click();
+  await expect(page.getByText("You can have up to 5 connections. Disconnect one you no longer use first.")).toBeVisible();
+  // Once the minute is over, the page sends an account at its limit back to the list.
+  await page.context().clearCookies({ name: "hq-key-made" });
+  await page.goto("/settings/agents/new");
+  await expect(page).toHaveURL(/\/settings\/agents$/);
+  expect(sqlRows(`select 1 from public.agent_connections c join auth.users u on u.id = c.account_id where lower(u.email) = lower(${sqlText(email)}) and c.revoked_at is null`)).toHaveLength(5);
+});
+
+test("a key made when the sign-in is six minutes old is shown, not lost to Confirm it's you", async ({ page, baseURL }) => {
+  const email = await signInNewAccount(page, "agent-six-minutes");
+  await page.goto("/settings/agents/new");
+  await expect(page.getByRole("heading", { level: 1, name: "Connect an agent" })).toBeVisible();
+  // The form was opened with a fresh sign-in; six minutes pass before Create key is pressed.
+  localSql(`update auth.sessions set created_at = created_at - interval '6 minutes' where user_id = (select id from auth.users where lower(email) = lower(${sqlText(email)}))`);
+  await page.getByLabel("Name (for example the tool and the computer)").fill("Six minutes in");
+  await page.getByRole("button", { name: "Create key" }).click();
+  await expect(page.getByText("This is the only time the key is shown.")).toBeVisible();
+  const key = await page.getByLabel("Connection key").inputValue();
+  expect(key).toMatch(KEY_SHAPE);
+  await page.waitForTimeout(1500);
+  await expect(page).toHaveURL(/\/settings\/agents\/new$/);
+  await expect(page.getByLabel("Connection key")).toHaveValue(key);
+  expect((await ask(baseURL!, key, "ping")).status).toBe(200);
+  expect(sqlRows(`select 1 from public.agent_connections c join auth.users u on u.id = c.account_id where lower(u.email) = lower(${sqlText(email)})`)).toHaveLength(1);
+});
+
 test("a read-only connection can be chosen, and its level is shown and can be changed", async ({ page }) => {
   await signInNewAccount(page, "agent-level");
   await connect(page, "Reader", "Read only");

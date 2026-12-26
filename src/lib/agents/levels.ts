@@ -20,3 +20,7 @@ export const isAgent = (v: unknown): v is Agent => typeof v === "string" && (AGE
 
 export const CONNECTION_LABEL_MAX = 80;
 export const CONNECTION_LIMIT = 5;
+
+// Set for a minute when a key is made, on the connect page's path only. While it is there the
+// connect page does not send the person elsewhere, so the key stays on screen (it is shown once).
+export const KEY_MADE_COOKIE = "hq-key-made";

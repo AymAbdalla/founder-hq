@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { newSignedInAccount, type TestAccount } from "../support/accounts";
+import { anonymousClient, newSignedInAccount, type TestAccount } from "../support/accounts";
 import { localSql, sqlRows, sqlText } from "../support/db";
 
 // Plan slice 40b (docs/plans/agent-connection-and-assign.md; spec P44, P72, check 105): every
@@ -92,6 +92,77 @@ describe("what gets listed", () => {
     const rows = await activity(a, item.id);
     expect(rows).toHaveLength(200);
     expect(rows.at(-1)!.new_value).toBe("Busy task 205");
+  });
+});
+
+// How much the list may hold. A line of mine or of HQ's keeps a short piece of the old and new
+// text: it is only ever read back as words such as "changed the notes". A tool's line keeps the
+// whole text, because Undo puts it back.
+describe("how much text a line keeps", () => {
+  const long = (letter: string, n: number) => letter.repeat(n);
+
+  it("my change to long notes keeps at most 200 characters of the old and the new text", async () => {
+    const item = await newItem(a, { title: "Long notes", notes: long("a", 9000) });
+    expect((await a.db.from("items").update({ notes: long("b", 9000) }).eq("id", item.id)).error).toBeNull();
+    const last = (await activity(a, item.id)).at(-1)!;
+    expect(last).toMatchObject({ actor: "me", field: "notes" });
+    expect(last.old_value).toBe(long("a", 200));
+    expect(last.new_value).toBe(long("b", 200));
+    // The task itself keeps every character.
+    expect((await a.db.from("items").select("notes").eq("id", item.id).single()).data!.notes).toHaveLength(9000);
+  });
+
+  it("short text is kept whole, and a cleared field is still empty", async () => {
+    const item = await newItem(a, { title: "Short notes", notes: "Two coats" });
+    expect((await a.db.from("items").update({ notes: null }).eq("id", item.id)).error).toBeNull();
+    expect((await activity(a, item.id)).at(-1)).toMatchObject({ field: "notes", old_value: "Two coats", new_value: null });
+  });
+
+  it("the short pieces still tell adding to long notes from changing them", async () => {
+    const before = long("a", 500);
+    const added = await newItem(a, { title: "Added to", notes: before });
+    expect((await a.db.from("items").update({ notes: `${before} and more` }).eq("id", added.id)).error).toBeNull();
+    const grew = (await activity(a, added.id)).at(-1)!;
+    expect(grew.new_value!.startsWith(grew.old_value!)).toBe(true);
+
+    // Changed far past the first 200 characters: the two pieces must not look like an addition.
+    const changed = await newItem(a, { title: "Changed late", notes: before });
+    expect((await a.db.from("items").update({ notes: `${long("a", 300)}${long("z", 200)}` }).eq("id", changed.id)).error).toBeNull();
+    const edit = (await activity(a, changed.id)).at(-1)!;
+    expect(edit.old_value!.length).toBeLessThanOrEqual(200);
+    expect(edit.new_value!.length).toBeLessThanOrEqual(200);
+    expect(edit.new_value!.startsWith(edit.old_value!)).toBe(false);
+  });
+
+  it("HQ's own change keeps a short piece too", async () => {
+    const item = await newItem(a, { title: "Changed by HQ", notes: long("c", 3000) });
+    localSql(`update public.items set notes = repeat('d', 3000) where id = ${sqlText(item.id)}`);
+    const last = (await activity(a, item.id)).at(-1)!;
+    expect(last).toMatchObject({ actor: "system", old_value: long("c", 200), new_value: long("d", 200) });
+  });
+
+  it("a tool's line keeps the whole text, and Undo puts every character back", async () => {
+    const before = long("e", 6000);
+    const item = await newItem(a, { title: "Tool on long notes", notes: before });
+    addNote(tool, item.ref_number, long("f", 1500));
+    const line = (await activity(a, item.id)).at(-1)!;
+    expect(line.old_value).toBe(before);
+    expect(line.new_value).toHaveLength(6000 + 2 + 1500);
+    expect((await undo(a, line.id)).data).toBe("undone");
+    expect((await a.db.from("items").select("notes").eq("id", item.id).single()).data!.notes).toBe(before);
+  });
+
+  it("a demo account keeps the newest 20 lines of a task, and its edits still save", async () => {
+    const demo = anonymousClient();
+    expect((await demo.auth.signInAnonymously()).error).toBeNull();
+    const made = await demo.from("items").insert({ title: "Demo task", notes: long("g", 9000) }).select("id").single();
+    expect(made.error).toBeNull();
+    for (let i = 1; i <= 25; i++) expect((await demo.from("items").update({ title: `Demo task ${i}`, notes: long(i % 2 ? "h" : "g", 9000) }).eq("id", made.data!.id)).error).toBeNull();
+    const rows = (await demo.from("item_activity").select("field, old_value, new_value").eq("item_id", made.data!.id).order("seq")).data!;
+    expect(rows).toHaveLength(20);
+    expect(rows.at(-1)).toMatchObject({ field: "notes", new_value: long("h", 200) });
+    const kept = sqlRows(`select coalesce(sum(octet_length(coalesce(old_value, '')) + octet_length(coalesce(new_value, ''))), 0)::int as bytes from public.item_activity where item_id = ${sqlText(made.data!.id)}`);
+    expect(Number(kept[0].bytes)).toBeLessThanOrEqual(20 * 400);
   });
 });
 
