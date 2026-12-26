@@ -232,6 +232,7 @@ test("the demo starts with a made-up challenge partway through, an earlier attem
   await page.locator("#new-rule-body").fill("My own demo rule");
   await page.getByRole("button", { name: "Add rule" }).click();
   await expect(page.getByText("My own demo rule", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Edit rules" }).click();
   await page.getByRole("button", { name: "Delete rule: Say thank you first" }).click();
   await expect(page.getByText("Say thank you first", { exact: true })).toHaveCount(0);
   await banner(page).getByRole("button", { name: "Reset demo" }).click();

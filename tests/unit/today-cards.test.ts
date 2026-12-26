@@ -3,6 +3,7 @@ import {
   cardAddress,
   cardHref,
   cardPageGroups,
+  doNext,
   masterCounts,
   openCounts,
   openCountsLabel,
@@ -223,5 +224,35 @@ describe("openCountsLabel", () => {
     expect(openCountsLabel({ open: 5, overdue: 1, today: 2, undated: 0 })).toBe("5 open, 1 overdue, 2 due today");
     expect(openCountsLabel({ open: 4, overdue: 0, today: 0, undated: 4 })).toBe("4 open, 4 with no date");
     expect(openCountsLabel({ open: 0, overdue: 0, today: 0, undated: 0 })).toBe("No open tasks");
+  });
+});
+
+describe("doNext (the one task Today puts first)", () => {
+  it("is the most urgent task of everything Today shows: overdue before today before undated, then priority, then the oldest date", () => {
+    const list = [
+      item("undated high", { priority: "high" }),
+      item("today high", { priority: "high", due_date: TODAY }),
+      item("late low", { priority: "low", due_date: "2026-10-20" }),
+      item("late high, newer", { priority: "high", due_date: "2026-11-01" }),
+      item("late high, older", { priority: "high", due_date: "2026-10-28" }),
+    ];
+    expect(doNext(list, TODAY)).toMatchObject({ item: { title: "late high, older" }, why: "overdue" });
+    expect(doNext(list.slice(0, 2), TODAY)).toMatchObject({ item: { title: "today high" }, why: "today" });
+    expect(doNext(list.slice(0, 1), TODAY)).toMatchObject({ item: { title: "undated high" }, why: "undated" });
+  });
+  it("leaves out what Today leaves out, and is nothing when nothing is in scope", () => {
+    expect(doNext([], TODAY)).toBeNull();
+    expect(
+      doNext(
+        [
+          item("tomorrow", { due_date: "2026-11-03", priority: "high" }),
+          item("done", { due_date: TODAY, done_at: "2026-11-02T08:00:00Z" }),
+          item("waits", { due_date: TODAY, waitsOn: [{ id: "x", title: "X", done: false }] }),
+          item("archived", { due_date: TODAY, project: proj(P3, "Old", null, "archived"), project_id: P3 }),
+          item("idea", { kind: "idea" }),
+        ],
+        TODAY,
+      ),
+    ).toBeNull();
   });
 });

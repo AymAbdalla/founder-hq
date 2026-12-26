@@ -15,7 +15,32 @@
 .settings-list a { color: var(--text); font-weight: 550; text-decoration: none; }
 .settings-list a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .settings-list span { color: var(--text-2); font-size: 13px; }
+/* Settings: Appearance. A theme's swatch carries data-scheme, so it shows that theme's own colours. */
+.appearance { max-width: 640px; margin-top: 8px; }
+.look-field { border: 0; margin: 12px 0 0; padding: 16px 18px; min-width: 0; background: var(--ground); border-radius: var(--r-tile); box-shadow: var(--tile-shadow); }
+.look-field legend { float: left; width: 100%; padding: 0; margin: 0 0 10px; font-weight: 600; }
+.look-field .hint { clear: both; margin: 10px 0 0; color: var(--text-2); font-size: 13px; }
+.scheme-choices { clear: both; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.scheme-choice { position: relative; display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 8px 12px 8px 8px; border: 1.5px solid var(--line); border-radius: 12px; cursor: pointer; }
+.scheme-choice:hover { border-color: var(--line-strong); }
+.scheme-choice input, .mode-choice input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
+.scheme-choice:has(input:checked) { border-color: var(--text); box-shadow: 0 0 0 1px var(--text); }
+.scheme-choice:has(input:checked) .scheme-name { font-weight: 600; }
+.scheme-choice:has(input:checked) .scheme-name::after { content: " · on"; font-weight: 400; color: var(--text-2); }
+.scheme-choice:has(input:focus-visible), .mode-choice:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+.scheme-name { min-width: 0; overflow-wrap: anywhere; }
+.swatch { flex: none; display: grid; grid-template-columns: 14px 1fr; width: 76px; height: 48px; border-radius: 8px; overflow: hidden; border: 1px solid var(--line-strong); background: var(--page); }
+.sw-rail { background: var(--rail); border-right: 1px solid var(--rail-edge); }
+.sw-page { display: grid; grid-template-rows: 12px 1fr; gap: 4px; padding: 5px; }
+.sw-signal { border-radius: 3px; background: var(--signal); border: 1px solid var(--signal-line); }
+.sw-tile { display: flex; align-items: center; padding: 0 4px; border-radius: 3px; background: var(--ground); border: 1px solid var(--line); }
+.sw-accent { width: 60%; height: 5px; border-radius: 3px; background: var(--green); }
+.mode-choices { clear: both; display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px; border-radius: 12px; background: var(--ground-2); max-width: 100%; }
+.mode-choice { position: relative; display: inline-flex; align-items: center; min-height: 38px; padding: 0 14px; border-radius: 9px; color: var(--text-2); cursor: pointer; }
+.mode-choice:has(input:checked) { background: var(--seg-on); color: var(--text); font-weight: 600; box-shadow: var(--seg-shadow); }
 @media (max-width: 760px) {
+  .scheme-choices { grid-template-columns: 1fr; }
+  .mode-choice { min-height: 44px; }
   .page-head { flex-wrap: wrap; }
   .view-switch { flex-basis: 100%; margin-left: 0; }
   .view-switch a { min-height: 36px; flex: 1; }

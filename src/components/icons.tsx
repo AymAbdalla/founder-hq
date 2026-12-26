@@ -37,6 +37,12 @@ const PATHS = {
       <path d="m10.5 10.5 3.5 3.5" />
     </>
   ),
+  timer: (
+    <>
+      <circle cx="8" cy="9" r="5" />
+      <path d="M8 6.4V9l1.8 1.2M6.5 1.8h3M8 1.8V4" />
+    </>
+  ),
   plus: <path d="M8 3v10M3 8h10" />,
   back: <path d="M10 3.5 5.5 8l4.5 4.5" />,
   fold: <path d="m6 3.5 4.5 4.5L6 12.5" />,

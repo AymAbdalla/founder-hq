@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { signInNewAccount } from "../support/session";
+import { openProjectMore } from "../support/project-page";
 
 // Plan slice 6: items and the add box. Spec 3.3 (P10 to P12, "Waiting on"), P8 (deleting a
 // project with items), P7 (archived projects leave the pickers), P48 (a failed save keeps
@@ -247,11 +248,13 @@ test("deleting a project asks what happens to its items; moving them sends them 
   await addItem(page, { title: "Buy heavier paper" });
   await addItem(page, { title: "Test the long fold", kind: "Idea" });
 
+  await openProjectMore(page);
   await page.getByRole("link", { name: "Delete" }).click();
   await expect(page.getByRole("group", { name: /its 2 items/ })).toBeVisible();
   await page.getByRole("link", { name: "Cancel" }).click();
   await expect(row(group(page, "To-dos and reminders"), "Buy heavier paper")).toBeVisible();
 
+  await openProjectMore(page);
   await page.getByRole("link", { name: "Delete" }).click();
   await expect(page.getByLabel("Move them to the Inbox")).toBeChecked();
   await page.getByRole("button", { name: "Delete project" }).click();
@@ -265,6 +268,7 @@ test("deleting a project with “delete them too” removes its items", async ({
   await signInNewAccount(page, "items-projdelete-all");
   await newProject(page, "Sidecar");
   await addItem(page, { title: "Sketch the case" });
+  await openProjectMore(page);
   await page.getByRole("link", { name: "Delete" }).click();
   await page.getByLabel("Delete them too").check();
   await page.getByRole("button", { name: "Delete project" }).click();
@@ -276,6 +280,7 @@ test("deleting a project with “delete them too” removes its items", async ({
 test("archived projects leave the add box's project picker (check 13, picker part)", async ({ page }) => {
   await signInNewAccount(page, "items-archived");
   await newProject(page, "Old Shop");
+  await openProjectMore(page);
   await page.getByRole("button", { name: "Archive" }).click();
   await expect(page.getByText("Archived", { exact: true })).toBeVisible();
   await newProject(page, "New Shop");

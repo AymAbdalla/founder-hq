@@ -461,11 +461,73 @@ export function PadProvider({
   return <PadContext.Provider value={value}>{children}</PadContext.Provider>;
 }
 
-// The pad in the frame: a column on a computer, the whole screen on a phone. On the Scratch
-// pad page the page itself shows the pad, so the frame's copy steps aside.
-// Below this width the pad has no column of its own: it slides over the page when called up
-// (the whole screen on a phone) and goes away again. Keep in step with notes.css.
-const slidesOver = () => window.matchMedia("(max-width: 1459px)").matches;
+// The pad in the frame: a box on a computer, the whole screen on a phone. On the Scratch pad
+// page the page itself shows the pad, so the frame's copy steps aside.
+// From 1960px of screen the box stands open in the empty space beside the page, and whether it
+// was left open or folded is remembered. Below that there is no empty space: the box starts
+// folded in the bottom right corner, opens over that corner when called up (the whole screen
+// on a phone) and goes away again. Keep in step with notes.css.
+const slidesOver = () => window.matchMedia("(max-width: 1959px)").matches;
+
+// How many notes get a circle in the box's strip; the rest are in the list.
+const STRIP_NOTES = 12;
+const circleLetter = (heading: string) => /[\p{L}\p{N}]/u.exec(heading)?.[0].toUpperCase() ?? "•";
+
+// The slim strip down the left of the box: a circle to add a note, one for search and the
+// full list, and one for each of the latest notes (pinned ones first).
+function Strip() {
+  const pad = usePad();
+  const here = useHereProject();
+  const find = useRef(false);
+  const nav = useRef<HTMLElement>(null);
+  const toSearch = () => nav.current?.closest(".pad")?.querySelector<HTMLInputElement>(".pad-search input")?.focus();
+  // "Search and list" puts the cursor in the search box once the list is drawn.
+  useEffect(() => {
+    if (!find.current || pad.draft) return;
+    find.current = false;
+    toSearch();
+  }, [pad.draft]);
+  const notes = [...pad.notes.filter((n) => n.pinned), ...pad.notes.filter((n) => !n.pinned)].slice(0, STRIP_NOTES);
+  return (
+    <nav ref={nav} className="pad-strip" aria-label="Jump to a note">
+      <button type="button" className="pad-dot pad-dot-tool" aria-label="Add a note" title="Add a note" onClick={() => pad.startNote(here)}>
+        <Icon name="plus" />
+      </button>
+      <button
+        type="button"
+        className="pad-dot pad-dot-tool"
+        aria-label="Search and list"
+        title="Search and list"
+        aria-pressed={pad.draft === null}
+        onClick={() => {
+          if (!pad.draft) return toSearch();
+          find.current = true;
+          pad.closeNote();
+        }}
+      >
+        <Icon name="all" />
+      </button>
+      {notes.length > 0 && <span className="pad-strip-rule" />}
+      {notes.map((note) => {
+        const heading = noteHeading(note);
+        return (
+          <button
+            key={note.id}
+            type="button"
+            className="pad-dot"
+            aria-label={`Open: ${heading}`}
+            title={heading}
+            aria-current={pad.draft?.id === note.id ? "true" : undefined}
+            data-pinned={note.pinned || undefined}
+            onClick={() => pad.openNote(note)}
+          >
+            {circleLetter(heading)}
+          </button>
+        );
+      })}
+    </nav>
+  );
+}
 
 export function PadColumn() {
   const pad = usePad();
@@ -495,7 +557,17 @@ export function PadColumn() {
   return (
     <>
       <aside className="pad" aria-label="Scratch pad" data-open={pad.open || undefined} data-sheet={pad.sheet || undefined}>
-        {pad.draft ? <Editor onClose={close} /> : <List onClose={close} />}
+        {/* The box's title bar. A phone has no box: the list and the note carry their own Close. */}
+        <div className="pad-bar">
+          <span>Scratch pad</span>
+          <button type="button" className="pad-icon" aria-label="Fold the scratch pad away" onClick={close}>
+            <Icon name="fold" />
+          </button>
+        </div>
+        <div className="pad-body">
+          <Strip />
+          {pad.draft ? <Editor onClose={close} /> : <List onClose={close} />}
+        </div>
       </aside>
       <button
         ref={opener}

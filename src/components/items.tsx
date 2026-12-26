@@ -4,6 +4,7 @@ import { getItem, isWaiting, type Item } from "@/lib/items/data";
 import { KIND_LABEL, isItemId } from "@/lib/items/input";
 import { listProjects } from "@/lib/projects/data";
 import { AppFrame } from "./app-frame";
+import { FocusStart } from "./focus-timer";
 import { Icon, type IconName } from "./icons";
 import { ItemCheck } from "./item-check";
 import { ItemPriority } from "./item-priority";
@@ -18,7 +19,7 @@ export async function pickerProjects(): Promise<PickerProject[]> {
 
 const KIND_ICON: Partial<Record<Item["kind"], IconName>> = { reminder: "bell", idea: "idea", feature: "feature" };
 
-function dayLabel(date: string, today: string): string {
+export function dayLabel(date: string, today: string): string {
   if (date === today) return "Today";
   if (date === addDays(today, 1)) return "Tomorrow";
   if (date === addDays(today, -1)) return "Yesterday";
@@ -85,6 +86,7 @@ export function ItemRow({
       )}
       {!done && <ItemPriority id={item.id} title={item.title} priority={item.priority} />}
       <span className={`due ${due.tone}`.trim()}>{due.text}</span>
+      {!done && <FocusStart id={item.id} title={item.title} />}
       {extra}
     </li>
   );

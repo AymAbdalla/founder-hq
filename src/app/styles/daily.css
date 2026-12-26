@@ -61,10 +61,14 @@
 
 /* Rules */
 .drules { margin-top: 8px; max-width: 720px; }
+.drules-head { display: flex; align-items: center; gap: 12px; margin-top: 26px; }
+.drules-head h2 { margin: 0; flex: 1; }
+.drules:not([data-editing]) .drule-edit, .drules:not([data-editing]) .drule > form { display: none; }
+.drules-head .btn[aria-pressed="true"] { background: var(--text); border-color: var(--text); color: var(--ground); }
 .drules-lede { margin: 6px 0 4px; }
 .drules-group h3, .drule-add h3 { font-size: 13px; font-weight: 600; color: var(--text-2); margin: 16px 0 4px; }
 .drules-list { list-style: none; margin: 0; padding: 0; }
-.drule { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.drule { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-height: 44px; padding: 6px 0; border-bottom: 1px solid var(--line); }
 .drule-body { flex: 1 1 240px; min-width: 0; overflow-wrap: anywhere; }
 .drule-edit { flex: none; }
 .drule-edit[open] { flex-basis: 100%; order: 3; }
@@ -100,7 +104,7 @@
 /* The card on Today: one link, quiet, a few lines */
 .dcard { display: flex; flex-direction: column; gap: 6px; padding: 16px 18px; border-radius: var(--r-tile); box-shadow: var(--tile-shadow); background: var(--ground); color: var(--text); text-decoration: none; min-width: 0; }
 .dcard:hover { background: var(--ground-2); }
-.dcard-title { font-weight: 600; font-size: 13px; color: var(--text-2); }
+.dcard-title { font: 700 16px/1.3 var(--head); color: var(--text); }
 .dcard-lines { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .dcard-line { display: flex; flex-wrap: wrap; gap: 0 10px; align-items: baseline; }
 .dcard-name { font-weight: 560; overflow-wrap: anywhere; }
@@ -115,6 +119,7 @@
   .dmd-check .check input { inset: -13px; width: 44px; height: 44px; }
   .dch-fix summary, .dend summary, .dfinished summary { min-height: 44px; }
   .drule-edit > summary { height: 44px; }
+  .drules-head .btn.btn-small { min-height: 44px; }
   .dch .btn.btn-small, .dform .btn.btn-small, .drule .btn.btn-small, .dmanage-row .btn.btn-small, .dend .btn.btn-small, .dcard { min-height: 44px; }
   .btn.btn-small.daily-new { height: 44px; }
   .dmanage-main { flex-basis: 100%; }

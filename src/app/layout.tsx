@@ -1,11 +1,14 @@
 import type { Metadata, Viewport } from "next";
+import localFont from "next/font/local";
 import { cookies } from "next/headers";
+import { MODE_COOKIE, SCHEME_COOKIE, SCHEMES, modeFrom, schemeFrom } from "@/lib/appearance";
 import "./globals.css";
 import "./styles/views.css";
 import "./styles/board.css";
 import "./styles/calendar.css";
 import "./styles/flow.css";
 import "./styles/notes.css";
+import "./styles/focus.css";
 import "./styles/stats.css";
 import "./styles/import.css";
 import "./styles/github.css";
@@ -30,14 +33,29 @@ export const metadata: Metadata = {
   },
 };
 
-export const viewport: Viewport = { themeColor: "#101a33" };
+// Headings are set in Bricolage Grotesque, served from HQ itself (src/app/fonts).
+const headFont = localFont({ src: "./fonts/bricolage-grotesque.woff2", variable: "--font-head", weight: "200 800", display: "swap" });
+
+async function appearance() {
+  const jar = await cookies();
+  return { scheme: schemeFrom(jar.get(SCHEME_COOKIE)?.value), mode: modeFrom(jar.get(MODE_COOKIE)?.value) };
+}
+
+// The browser's own bar on a phone takes the colour of the top bar, in light and in dark.
+export async function generateViewport(): Promise<Viewport> {
+  const { scheme, mode } = await appearance();
+  const [light, dark] = SCHEMES.find((option) => option.id === scheme)?.bar ?? SCHEMES[0].bar;
+  if (mode === "light") return { themeColor: light };
+  if (mode === "dark") return { themeColor: dark };
+  return { themeColor: [{ media: "(prefers-color-scheme: light)", color: light }, { media: "(prefers-color-scheme: dark)", color: dark }] };
+}
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  // The theme switch stores "light" or "dark" in a cookie. With no cookie, CSS follows the device.
-  const saved = (await cookies()).get("hq-theme")?.value;
-  const theme = saved === "light" || saved === "dark" ? saved : undefined;
+  // Settings stores the colour theme and "light" or "dark" in cookies. With no light or dark
+  // cookie, CSS follows the device.
+  const { scheme, mode } = await appearance();
   return (
-    <html lang="en" data-theme={theme}>
+    <html lang="en" data-scheme={scheme} data-theme={mode === "device" ? undefined : mode} className={headFont.variable}>
       <body>{children}</body>
     </html>
   );

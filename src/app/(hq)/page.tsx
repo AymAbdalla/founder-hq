@@ -6,17 +6,20 @@ import { FirstProject } from "./first-project";
 import { DoneGrid } from "@/components/done-grid";
 import { AchievementsCard } from "@/components/achievements-card";
 import { DailyCard } from "@/components/daily-card";
-import { pickerProjects } from "@/components/items";
+import { DoNext } from "@/components/do-next";
+import { FocusCard } from "@/components/focus-card";
+import { dayLabel, pickerProjects } from "@/components/items";
 import { requireSignedIn } from "@/components/signed-in";
 import { DoneToday, MasterCardLink, ProjectCardLink } from "@/components/today-cards";
 import { ViewSwitch } from "@/components/view-switch";
 import { todayIn } from "@/lib/dates";
 import { listDone, listItems } from "@/lib/items/data";
-import { masterCounts, projectCards } from "@/lib/items/today-cards";
+import { doNext, masterCounts, projectCards } from "@/lib/items/today-cards";
 import { listProjects } from "@/lib/projects/data";
 import { currentTimeZone, hoursAgo } from "@/lib/time-zone";
 
-// Today (plan slice 33): two master cards (high priority; medium and low), one card per project
+// Today (plan slice 33; the Do next card comes from docs/plans/friendly-look.md): the one most
+// urgent task first, then two master cards (high priority; medium and low), one card per project
 // with something overdue, due today or undated, and a card for items with no project. Each
 // card opens its own short page. There is no long list here. Done today sits folded under the
 // cards, then the done-work grid for the last year (spec 3.4). A brand-new account sees the
@@ -46,6 +49,8 @@ export default async function Home() {
   const order = await listProjects();
   const { cards, noProject } = projectCards(allOpen, today, order.ok ? order.value.map((p) => p.id) : []);
   const master = masterCounts(allOpen, today);
+  const next = doNext(allOpen, today);
+  const nextWhy = next === null ? "" : next.why === "overdue" ? `overdue since ${dayLabel(next.item.due_date ?? today, today)}` : next.why === "today" ? "due today" : "no date";
   const date = new Date(`${today}T00:00:00Z`).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" });
 
   return (
@@ -58,10 +63,21 @@ export default async function Home() {
       {/* Look D: on a computer the side comes second in the row but stays first in the page's
           order, so a keyboard and a phone meet Daily, Achievements and Stats first, as before. */}
       <div className="today">
+        {/* First in the page's order, so a phone and a keyboard meet it first. */}
+        {next && (
+          <DoNext
+            id={next.item.id}
+            title={next.item.title}
+            why={nextWhy}
+            priority={next.item.priority}
+            project={next.item.project ? { id: next.item.project.id, name: next.item.project.name, color: next.item.project.color } : null}
+          />
+        )}
         <div className="today-side">
           <div className="today-cards">
             <DailyCard />
             <AchievementsCard />
+            <FocusCard zone={zone} today={today} />
           </div>
           <p className="today-more">
             <AppLink href="/stats">Stats</AppLink>

@@ -117,11 +117,11 @@ test.describe("Today cards", () => {
     await expect(pantry.locator(".tc-counts > span")).toHaveText(["1 overdue", "2 today", "1 no date"]);
     await expect(pantry).toContainText("Fix duplicate items after syncing");
     await expect(pantry).toHaveAttribute("data-pc", "blue");
-    // "Overdue" is in the red token as well as a word.
+    // "Overdue" is in the theme's late colour (the friendly look) as well as a word.
     const late = pantry.getByText("1 overdue");
     expect(await late.evaluate((el) => getComputedStyle(el).color)).toBe(await page.evaluate(() => {
       const probe = document.createElement("span");
-      probe.style.color = "var(--red)";
+      probe.style.color = "var(--late)";
       document.body.append(probe);
       const c = getComputedStyle(probe).color;
       probe.remove();
@@ -160,8 +160,8 @@ test.describe("Today cards", () => {
     const rest = card(page, "Medium and low");
     await expect(high).toHaveAttribute("aria-label", "High priority: 2 need you now, 1 more upcoming or undated");
     await expect(high.locator(".tc-big")).toHaveText("2");
-    // Look D: the High priority tile is filled with the accent while something needs you now.
-    await expect(high).toHaveCSS("background-color", "rgb(35, 72, 197)");
+    // The friendly look: the Do next card is the one filled tile; High priority is a plain tile.
+    await expect(high).toHaveCSS("background-color", "rgb(255, 255, 255)");
     await expect(high).toContainText("1 more upcoming or undated");
     await expect(rest).toHaveAttribute("aria-label", "Medium and low: 2 need you now, 2 more upcoming or undated");
     await expect(rest.locator(".tc-big")).toHaveText("2");
@@ -416,6 +416,14 @@ test("the Projects list uses the same cards: every project, counts in words, nex
     await expect(pantry.locator(".tc-counts > span")).toHaveText(["4 open", "1 overdue", "2 today"]);
     await expect(pantry.locator(".tc-top")).toHaveText("Fix duplicate items");
     await expect(pantry).toHaveAttribute("data-pc", "blue");
+    // The friendly look: how far along the project is, in words and as a bar. One of five is done.
+    localSql(`insert into public.items (account_id, project_id, title, done_at) select account_id, id, 'Pick the name', now() from public.projects where account_id = ${owner(s.email)} and name = 'Pocket Pantry'`);
+    await page.reload();
+    await expect(pantry.locator(".tc-progress")).toContainText("1 of 5 done");
+    await expect(pantry.locator(".tc-progress progress")).toHaveJSProperty("value", 1);
+    await expect(pantry.locator(".tc-progress progress")).toHaveJSProperty("max", 5);
+    // A project with no tasks has no bar.
+    await expect(list.getByRole("link", { name: /^Empty Shell:/ }).locator(".tc-progress")).toHaveCount(0);
     const empty = list.getByRole("link", { name: /^Empty Shell:/ });
     await expect(empty).toHaveAttribute("aria-label", "Empty Shell: No open tasks");
     await expect(empty.locator(".tc-top")).toHaveCount(0);
@@ -437,6 +445,56 @@ test("the Projects list uses the same cards: every project, counts in words, nex
       await expect(list.getByRole("link").first()).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
       for (const c of await list.getByRole("link").all()) expect((await c.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    }
+  } finally {
+    await s.context.close();
+  }
+});
+
+// The friendly look: one "Do next" card at the top of Today names the most urgent task, with a
+// button to start a focus round on it and one to mark it done.
+test("Do next: the most urgent task, in words; Mark done moves it on; Start focus opens the timer on it", async ({ browser, baseURL }) => {
+  const s = await newSession(browser, String(baseURL), "tcards-next");
+  const page = s.page;
+  try {
+    // A new account has nothing to do next.
+    await page.goto("/");
+    await expect(page.getByRole("region", { name: "Do next" })).toHaveCount(0);
+    seed(s.email, PROJECTS, ITEMS);
+    await page.goto("/");
+    const next = page.getByRole("region", { name: "Do next" });
+    await expect(next.getByRole("link", { name: "Fix duplicate items after syncing" })).toBeVisible();
+    // Why it is first is said in words, never by colour alone; so are its project and priority.
+    await expect(next.locator(".next-why")).toHaveText(/^Do next · overdue since /i);
+    await expect(next).toContainText("Pocket Pantry");
+    await expect(next).toContainText("High");
+    // It comes before the add box and the cards, and it is the one filled tile.
+    const box = (await next.boundingBox())!;
+    expect(box.y).toBeLessThan((await page.getByRole("region", { name: "By priority" }).boundingBox())!.y);
+    await expect(next).toHaveCSS("background-color", "rgb(255, 243, 196)");
+    // Buttons are at least 40px tall on a computer.
+    for (const name of ["Start focus", "Mark done"]) expect((await next.getByRole("button", { name: new RegExp(`^${name}`) }).boundingBox())!.height).toBeGreaterThanOrEqual(40);
+
+    // Start focus opens the timer with this task chosen.
+    await next.getByRole("button", { name: /^Start focus/ }).click();
+    const timer = page.getByRole("region", { name: "Focus timer" });
+    await expect(timer).toBeVisible();
+    await expect(timer).toContainText("Fix duplicate items after syncing");
+
+    // Mark done saves it, and the next most urgent task takes its place.
+    await next.getByRole("button", { name: /^Mark done/ }).click();
+    await expect(next.getByRole("link", { name: "Print the pre-order cards" })).toBeVisible();
+    expect(sqlRows(`select count(*)::int as n from public.items where account_id = ${owner(s.email)} and title = 'Fix duplicate items after syncing' and done_at is not null`)[0].n).toBe(1);
+
+    // Phone: the card fits, and its buttons are 44px tall.
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto("/");
+      await expect(next).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      for (const b of await next.getByRole("button").all()) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      // On a phone it is the first thing under the page's title, above the Daily tile.
+      expect((await next.boundingBox())!.y).toBeLessThan((await page.getByRole("link", { name: /Daily/ }).first().boundingBox())!.y);
     }
   } finally {
     await s.context.close();

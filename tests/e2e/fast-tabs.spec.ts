@@ -1,6 +1,7 @@
 import { expect, test, type Page, type Request } from "@playwright/test";
 import { codeFrom, latestEmailTo, testEmail } from "../support/mail";
 import { signInNewAccount } from "../support/session";
+import { openProjectMore } from "../support/project-page";
 
 // Plan slice 22 (docs/plans/item-priority-and-speed.md): a tapped tab answers at once, a tab
 // you just left is remembered for 30 seconds, and every save clears what is remembered.
@@ -195,6 +196,7 @@ test("project saves show on every remembered tab and in the side menu", async ({
   // Archive: leaves the side menu and the active list.
   await visitEveryTab(page);
   await side.getByRole("link", { name: "Hauling Co" }).click();
+  await openProjectMore(page);
   await page.getByRole("button", { name: "Archive" }).click();
   await expect(page.getByRole("button", { name: "Reopen" })).toBeVisible();
   await expect(side.getByRole("link", { name: "Hauling Co" })).toHaveCount(0);
@@ -204,6 +206,7 @@ test("project saves show on every remembered tab and in the side menu", async ({
   // Delete.
   await page.getByRole("link", { name: /Archived/ }).click();
   await list.getByRole("link", { name: "Hauling Co" }).click();
+  await openProjectMore(page);
   await page.getByRole("link", { name: "Delete" }).click();
   await page.getByRole("button", { name: /Delete/ }).click();
   await expect(title(page, "Projects")).toBeVisible();
@@ -327,6 +330,7 @@ test("deleting a project shows on every remembered tab and in the side menu", as
   await visitEveryTab(page);
   const side = page.getByRole("navigation", { name: "Your projects" });
   await side.getByRole("link", { name: "Weekend Hauling" }).click();
+  await openProjectMore(page);
   await page.getByRole("link", { name: "Delete" }).click();
   await page.getByRole("button", { name: /Delete/ }).click();
   await expect(title(page, "Projects")).toBeVisible();
