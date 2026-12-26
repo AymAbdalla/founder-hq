@@ -246,6 +246,55 @@ in HQ, or deselecting a repository, deletes what HQ stored about it (P33).
 Start (slice 50) and GitHub do not need each other. Start's routine names its repository inside
 Claude; the GitHub match just fills in the project's repository for the prompt.
 
+## On the live version (added Dec 25)
+
+Slices 39a, 40a and 40b were built on the Dec 24 release. Since then the live version gained the
+scratch pad on every page, the focus timer, the Do next card and four colour themes with a light
+or dark choice (`build-public-hq` at 60453d1). The local branch `agent-connection-on-live` starts
+from that commit and merges `agent-connection-and-assign` (1a166f2) into it. The old branch is
+left as it was.
+
+**What the merge needed.** Two record files, `docs/agents/build.md` and `docs/agents/status.md`,
+were changed on both sides; both sides are kept. Every code file merged by itself.
+
+**The look.** The agent screens draw their colours and type from the shared tokens, so they took
+the current design without a change to their own files. A new browser test,
+`tests/e2e/agents-look.spec.ts`, holds that in place: in each of the four themes, light and
+dark, every piece of text on the Agents page, the confirm box, the key shown once and a task's
+Activity list has a contrast of at least 4.5 to 1, and nothing scrolls sideways at 390, 800 and
+1280 pixels wide. The test passed the first time, so it was shown to bite by breaking the styles
+on purpose twice (a grey that is too pale, then a box that is too wide); it failed both times
+and the styles were put back.
+
+**Migrations and go-live.** The hosted database has every migration up to
+`20261225180000_focus_sessions`. The four migrations of this work carry earlier dates:
+
+| Migration | Adds |
+| --- | --- |
+| `20261225100000_agent_connections` | connections, their keys, the call and miss counts |
+| `20261225110000_agent_tools` | one column on items (`added_by_connection`), a guard trigger, the find, read and add tools |
+| `20261225120000_item_activity` | the activity list, its trigger on items, add a note, undo |
+| `20261225130000_agent_limit_fixes` | the fixed limit check and the count of refused calls |
+
+The files keep their names, because the shared local database already holds them under those
+names. Go-live (slice 41d) therefore has to do this, in order, each with Aym's yes:
+
+1. Copy the hosted data and check the copy.
+2. Run `supabase db push --linked --include-all --dry-run` and see exactly these four listed.
+   A plain push refuses them because their dates are before the newest hosted one;
+   `--include-all` is the option that lets earlier-dated migrations in.
+3. Run the same push without `--dry-run`. Nothing else is applied.
+4. Deploy.
+
+The four touch only their own tables and functions and the items table (one new column, two
+triggers). They do not name the notes table or the focus rounds table, which are what the two
+newer migrations changed. That order was also run: in a throwaway copy of the local database's
+structure, with the two newer migrations already in, the four were removed and applied again
+with stop-on-error, and all four went in. The copy was deleted afterwards. The hosted database
+was not touched.
+
+**Still open.** Slice 39b (a real tool against HQ) and everything after it are as before.
+
 ## Slices
 
 Each slice is built test-first, ends with `npm run check` and the browser tests, and is
